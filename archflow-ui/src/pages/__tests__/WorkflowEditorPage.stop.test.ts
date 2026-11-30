@@ -41,7 +41,7 @@ vi.mock('../../components/copilot/CopilotGenerateBridge', () => ({
 vi.mock('../../components/PublishModal', () => ({ PublishModal: () => null }))
 vi.mock('../../components/NodePalette', () => ({ NodePalette: () => null }))
 vi.mock('../../components/PropertyPanel', () => ({ PropertyPanel: () => null }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 
 import { WorkflowEditor } from '../WorkflowEditorPage'
 import { useFlowStore } from '../../components/FlowCanvas/store/useFlowStore'

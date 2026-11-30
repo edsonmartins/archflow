@@ -92,7 +92,9 @@ archflow:
   security:
     jwt:
       secret: ${ARCHFLOW_JWT_SECRET}
-      expiration: 3600
+      # A duração do token de acesso vem de access-token-expiration-seconds (application.yml:
+      # ARCHFLOW_JWT_TTL, padrão 900 s). Aqui havia "expiration: 3600", chave que nenhum código lê —
+      # o prod sempre rodou com 15 min, e a tela de usuários diz isso (RCHFLW-215).
     # Production MUST reject unauthenticated requests on protected paths.
     auth:
       enabled: true

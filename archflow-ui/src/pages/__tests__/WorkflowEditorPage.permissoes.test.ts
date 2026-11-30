@@ -48,7 +48,7 @@ vi.mock('../../components/PropertyPanel', () => ({
 vi.mock('../../components/CodeEditor/YamlEditor', () => ({
   default: (p: { readOnly?: boolean }) => h('div', { 'data-testid': 'yaml-editor', 'data-readonly': String(!!p.readOnly) }),
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: showMock } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: showMock, hide: vi.fn() } }))
 
 import { WorkflowEditor } from '../WorkflowEditorPage'
 import { useFlowStore } from '../../components/FlowCanvas/store/useFlowStore'

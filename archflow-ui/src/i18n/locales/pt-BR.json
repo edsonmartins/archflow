@@ -438,6 +438,9 @@
             "execUnknownMsg": "Status final: {{status}}",
             "execStartError": "Não foi possível iniciar a execução",
             "runBlocked": "Execução impedida",
+            "runBlockedEmpty": "O fluxo não tem nenhum passo: arraste ao menos um nó da paleta para o canvas.",
+            "aiDraftDiscarded": "O fluxo gerado pela IA foi descartado.",
+            "aiDraftDiscardFailed": "Não foi possível apagar o fluxo gerado pela IA; ele continua na lista de fluxos.",
             "runBlockedNotExecutable": "Ainda não suportado na execução: {{nodes}}. Remova ou troque esses nós para executar.",
             "runBlockedMissing": "Campo obrigatório vazio: {{fields}}.",
             "runBlockedInvalidExpression": "Expressão que o motor não avalia: {{fields}}.",
@@ -586,6 +589,8 @@
                 "nodeIdHint": "A saída do passo fica sob o id, não sob o nome. Use nas expressões:",
                 "upstreamRefs": "Saídas dos nós anteriores",
                 "upstreamRefsHint": "Clique para inserir a referência na expressão.",
+                "upstreamRefDecisionAnswer": "a resposta — para escolher o ramo",
+                "upstreamRefDecisionRoute": "a confiança (AUTO/REVIEW/ESCALATE) — para mandar a uma pessoa",
                 "catalogOffline": "Catálogo offline — exibindo apenas componentes embutidos",
                 "assistantType": "Tipo de assistente",
                 "agentType": "Tipo de agente",
@@ -2373,6 +2378,7 @@
             }
         },
         "conversation": {
+            "delivery": {"pending": "Enviando", "sent": "Enviada", "delivered": "Entregue", "read": "Lida", "failed": "Não entregue"},
             "subtitle": "Leia o histórico, responda no canal do cliente ou transfira para um humano.",
             "transcript": "Mensagens",
             "messageCount": "{{count}} mensagens",

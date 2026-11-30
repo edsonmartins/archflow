@@ -13,6 +13,7 @@ import {
 import { confirmAction } from '../../../lib/confirm'
 import { mensagemDeUsuarioDoWorkspace } from '../../../lib/workspaceUserError'
 import { formatInstant } from '../../../lib/format'
+import { useAuthStore } from '../../../stores/auth-store'
 import { PageHeader } from '../../../components/PageHeader'
 import { SectionCard } from '../../../components/SectionCard'
 import {
@@ -35,6 +36,9 @@ const permissionKey = (permission: string) => permission === '*:*' ? 'all' : per
 export default function UserManagement() {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage ?? i18n.language
+  // Na própria linha o servidor recusa trocar a função (SELF_ROLE_CHANGE) e remover (SELF_REMOVE): a tela não
+  // oferece o que só serviria para abrir o diálogo e ouvir "não" (RCHFLW-215).
+  const meuId = useAuthStore((s) => s.user?.id ?? null)
   const [users, setUsers] = useState<TenantUser[]>([])
   const [roles, setRoles] = useState<WorkspaceRole[]>([])
   const [loading, setLoading] = useState(true)
@@ -150,14 +154,15 @@ export default function UserManagement() {
         ? t('admin.tenant.users.inviteExpires', { when: formatInstant(r.invitationExpiresAt as string | null, locale) })
         : (r.lastAccessAt ? formatInstant(r.lastAccessAt as string, locale) : '—') }),
     colunaAcoes([
-      { nome: 'edit', icone: 'pencil', rotulo: t('admin.tenant.users.editTooltip') },
+      { nome: 'edit', icone: 'pencil', rotulo: t('admin.tenant.users.editTooltip'),
+        mostrar: (r) => r.id !== meuId },
       { nome: 'revoke', icone: 'x', rotulo: t('admin.tenant.users.revokeInvite'), cor: 'red',
         mostrar: (r) => r.status === 'invited' },
       { nome: 'remove', icone: 'trash', rotulo: t('admin.tenant.users.remove'), cor: 'red',
-        mostrar: (r) => r.status !== 'invited' },
+        mostrar: (r) => r.status !== 'invited' && r.id !== meuId },
     ]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [t, locale])
+  ], [t, locale, meuId])
 
   const invitedCount = users.filter((u) => u.status === 'invited').length
   const link = invitation ? invitationLink(invitation.invitationToken) : ''

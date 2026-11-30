@@ -22,7 +22,7 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 vi.mock('../../../../services/scoped-apikey-api', () => ({ scopedApiKeyApi: apiMock }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../../../lib/confirm', () => ({ confirmAction: vi.fn() }))
 
 import ScopedApiKeysPage from '../ScopedApiKeysPage'

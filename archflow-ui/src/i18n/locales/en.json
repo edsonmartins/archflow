@@ -438,6 +438,9 @@
             "execUnknownMsg": "Final status: {{status}}",
             "execStartError": "Could not start execution",
             "runBlocked": "Run blocked",
+            "runBlockedEmpty": "The flow has no steps: drag at least one node from the palette onto the canvas.",
+            "aiDraftDiscarded": "The AI-generated flow was discarded.",
+            "aiDraftDiscardFailed": "Could not delete the AI-generated flow; it is still in the flow list.",
             "runBlockedNotExecutable": "Not yet supported at run time: {{nodes}}. Remove or replace these nodes to run.",
             "runBlockedMissing": "Required field is empty: {{fields}}.",
             "runBlockedInvalidExpression": "Expression the engine cannot evaluate: {{fields}}.",
@@ -586,6 +589,8 @@
                 "nodeIdHint": "The step output is stored under the id, not the name. Use in expressions:",
                 "upstreamRefs": "Upstream node outputs",
                 "upstreamRefsHint": "Click to insert the reference into the expression.",
+                "upstreamRefDecisionAnswer": "the answer — to pick the branch",
+                "upstreamRefDecisionRoute": "the confidence (AUTO/REVIEW/ESCALATE) — to send to a person",
                 "catalogOffline": "Offline catalog — showing built-in components only",
                 "assistantType": "Assistant type",
                 "agentType": "Agent type",
@@ -2373,6 +2378,7 @@
             }
         },
         "conversation": {
+            "delivery": {"pending": "Sending", "sent": "Sent", "delivered": "Delivered", "read": "Read", "failed": "Not delivered"},
             "subtitle": "Read the history, reply on the customer's channel or hand off to a human.",
             "transcript": "Messages",
             "messageCount": "{{count}} messages",

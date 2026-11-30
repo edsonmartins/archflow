@@ -27,7 +27,7 @@ vi.mock('../../services/api', () => ({
   executionApi: executionApiMock,
   ApiError: class extends Error {},
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../components/VTable', async () => {
   const { createElement } = await import('react')
   return {

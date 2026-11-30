@@ -41,7 +41,7 @@ vi.mock('../../components/PublishModal', () => ({ PublishModal: () => null }))
 vi.mock('../../components/NodePalette', () => ({ NodePalette: () => h('div', { 'data-testid': 'node-palette' }) }))
 vi.mock('../../components/PropertyPanel', () => ({ PropertyPanel: () => h('div', { 'data-testid': 'property-panel' }) }))
 vi.mock('../../components/CodeEditor/YamlEditor', () => ({ default: () => h('div', { 'data-testid': 'yaml-editor' }) }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: showMock } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: showMock, hide: vi.fn() } }))
 
 import { WorkflowEditor } from '../WorkflowEditorPage'
 import { useFlowStore } from '../../components/FlowCanvas/store/useFlowStore'

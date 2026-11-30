@@ -172,7 +172,15 @@ export interface RunBlockers {
    * as conexões.
    */
   cycle?: string[]
+  /**
+   * O canvas não tem nenhum passo que rode (vazio, ou só notas). O motor recusa ("o fluxo precisa de ao menos um
+   * passo"), mas só depois de o editor salvar e criar a execução FAILED (RCHFLW-214). Opcional, como os demais.
+   */
+  empty?: boolean
 }
+
+/** Id fixo do aviso "Execução impedida": um novo substitui o anterior e quem sai da tela o fecha (RCHFLW-214). */
+export const RUN_BLOCKED_NOTIFICATION_ID = 'run-blocked'
 
 /** Uma aresta como o documento a guarda (WorkflowData.connections), no recorte que as regras leem. */
 export interface RunCandidateConnection {
@@ -212,6 +220,7 @@ export function runBlockers(steps: RunCandidateStep[], connections?: RunCandidat
   const result: RunBlockers = { notExecutable: [], missing: [], invalidExpressions: [], invalidDecisions: [] }
   if (connections) Object.assign(result, connectionBlockers(steps, connections))
   const runnable = steps.filter(step => !isAnnotationStep(step))
+  if (runnable.length === 0) result.empty = true
   for (const inv of invalidControlExpressions(runnable)) {
     // A "Mensagem do usuário" do LLM Chat (RCHFLW-120) não é obrigatória: o rótulo vem do painel, não da tabela.
     const labelKey = inv.field === USER_MESSAGE_FIELD ? 'editor.properties.fields.userMessage'
@@ -315,12 +324,13 @@ export function hasRunBlockers(blockers: RunBlockers): boolean {
   return blockers.notExecutable.length > 0 || blockers.missing.length > 0
     || (blockers.invalidExpressions?.length ?? 0) > 0 || (blockers.invalidDecisions?.length ?? 0) > 0
     || (blockers.invalidBranches?.length ?? 0) > 0 || (blockers.danglingConnections?.length ?? 0) > 0
-    || (blockers.cycle?.length ?? 0) > 0
+    || (blockers.cycle?.length ?? 0) > 0 || blockers.empty === true
 }
 
 /** A mensagem do aviso, nomeando cada nó (e o campo): é o que o usuário precisa para corrigir. */
 export function runBlockersMessage(t: TFunction, blockers: RunBlockers): string {
   const parts: string[] = []
+  if (blockers.empty) parts.push(t('editor.notif.runBlockedEmpty'))
   if (blockers.notExecutable.length > 0) {
     parts.push(t('editor.notif.runBlockedNotExecutable', {
       nodes: blockers.notExecutable.map(n => `"${n.label}" (${n.type})`).join(', '),

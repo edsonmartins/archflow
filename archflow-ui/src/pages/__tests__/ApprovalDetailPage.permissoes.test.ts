@@ -20,7 +20,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),
 }))
 vi.mock('../../services/approval-api', () => ({ approvalApi: approvalApiMock }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../lib/confirm', () => ({ confirmAction: (o: { onConfirm: () => void }) => o.onConfirm() }))
 
 import ApprovalDetailPage from '../ApprovalDetailPage'

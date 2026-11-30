@@ -23,7 +23,7 @@ const workflowApiMock = vi.hoisted(() => ({
   list: vi.fn(), execute: vi.fn(), setStatus: vi.fn(), get: vi.fn(), create: vi.fn(),
   update: vi.fn(), delete: vi.fn(), deployment: vi.fn(), versions: vi.fn(), version: vi.fn(),
 }))
-const notificationsMock = vi.hoisted(() => ({ show: vi.fn() }))
+const notificationsMock = vi.hoisted(() => ({ show: vi.fn(), hide: vi.fn() }))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({

@@ -26,7 +26,7 @@ const i18n = vi.hoisted(() => ({
   i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' },
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => i18n }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: notify } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: notify, hide: vi.fn() } }))
 vi.mock('../../services/knowledge-api', () => ({ knowledgeApi: knowledgeApiMock }))
 // A tabela real desenha em canvas, que o jsdom não tem.
 vi.mock('../../components/VTable', () => ({

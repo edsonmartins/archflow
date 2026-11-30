@@ -17,7 +17,7 @@ const apiMock = vi.hoisted(() => ({ listRunningFlows: vi.fn(), cancelRunningFlow
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../../../services/observability-api', () => ({ observabilityApi: apiMock }))
 
 import RunningFlowsPage from '../RunningFlowsPage'

@@ -27,7 +27,7 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('../../../../services/observability-api', () => ({ observabilityApi: apiMock }))
 vi.mock('../../../../lib/downloadFile', () => downloadMock)
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 
 import AuditLogPage from '../AuditLogPage'
 import TracesPage from '../TracesPage'
