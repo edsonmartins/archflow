@@ -2496,11 +2496,11 @@
         }
     },
     "conversations": {
-        "subtitle": "Conversas dos agentes em todos os canais. Abra uma para acompanhar a transcrição ao vivo.",
+        "subtitle": "Conversas abertas no archflow — o chat com um agente e as que esperam um formulário. Abra uma para acompanhar a transcrição ao vivo. As do WhatsApp e dos outros canais do Linktor ficam em Administração → Inbox Linktor.",
         "new": "Nova conversa",
         "listTitle": "Todas as conversas",
         "listHint": "Mais recentes primeiro — clique numa linha para abrir a transcrição",
-        "emptyHint": "As conversas aparecem aqui assim que um agente começa a falar com alguém.",
+        "emptyHint": "As conversas aparecem aqui quando alguém abre uma pelo archflow (Nova conversa) ou um fluxo pede um formulário. Mensagens do WhatsApp e dos outros canais do Linktor ficam no Inbox Linktor.",
         "emptyFiltered": "Nada corresponde a estes filtros — limpe a busca ou o status.",
         "stats": {
             "total": "Conversas",
