@@ -213,6 +213,23 @@ describe('copiloto — não anuncia o que não faz (RCHFLW-221)', () => {
   })
 })
 
+describe('copiloto — conteúdo de uma base (RCHFLW-221, opção B)', () => {
+  it('diz que não lê os documentos e orienta "Ver conteúdo"/"Buscar"; "knowledge" é uma página que ele abre', async () => {
+    listMock.mockResolvedValue([])
+    onTenantChanged()
+    await monta()
+
+    const chave = [...contexts.keys()].find(k => k.startsWith('Knowledge base content'))
+    expect(chave).toBeTruthy()
+    const texto = contexts.get(chave!) as string
+    expect(texto).toContain('You cannot read the documents')
+    expect(texto).toContain('Ver conteúdo')
+    expect(texto).toContain('Buscar')
+    expect(contexts.get('Pages you can open with navigateTo (page key)')).toContain('knowledge')
+    expect(tools.get('navigateTo')!.description).toContain('knowledge')
+  })
+})
+
 describe('"Gerar com IA" — pedido sem processo (RCHFLW-214, item 4)', () => {
   it('o pedido manda perguntar em vez de montar fluxo genérico, nas duas línguas', () => {
     const pt = (ptBR as any).editor.ai.promptTemplate as string
