@@ -728,7 +728,7 @@
                 "decisionQuestionsHint": "id → { type: choice | score | noul, instructions, criteria }. choice: option → description; score: ordered list of levels; noul: { true, false }.",
                 "decisionInvalidJson": "Invalid JSON — not saved yet",
                 "decisionState": "State to judge (optional)",
-                "decisionStateHint": "Template with ${path} placeholders resolved from the flow context. Empty: the node input.",
+                "decisionStateHint": "A text with ${path} (e.g. ${input-node-id}) or a JSON object with ${path} in its values, resolved in the flow context. Empty: the node input.",
                 "decisionPrimary": "Primary question",
                 "decisionGate": "Questions that decide the route",
                 "decisionGateHint": "Comma-separated ids. Empty: all. The route uses the LOWEST confidence among them.",

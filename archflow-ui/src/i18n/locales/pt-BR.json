@@ -728,7 +728,7 @@
                 "decisionQuestionsHint": "id → { type: choice | score | noul, instructions, criteria }. choice: opção → descrição; score: lista ordenada de níveis; noul: { true, false }.",
                 "decisionInvalidJson": "JSON inválido — ainda não salvo",
                 "decisionState": "Estado a julgar (opcional)",
-                "decisionStateHint": "Modelo com ${caminho} resolvido no contexto do fluxo. Vazio: a entrada do nó.",
+                "decisionStateHint": "Um texto com ${caminho} (ex.: ${id-da-entrada}) ou um objeto JSON com ${caminho} nos valores, resolvidos no contexto do fluxo. Vazio: a entrada do nó.",
                 "decisionPrimary": "Pergunta principal",
                 "decisionGate": "Perguntas que decidem a rota",
                 "decisionGateHint": "Ids separados por vírgula. Vazio: todas. A rota usa a MENOR confiança entre elas.",

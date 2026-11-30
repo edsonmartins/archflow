@@ -40,6 +40,9 @@ import { canalDoLinktor } from '../components/linktor/canal'
  * {@code POST /conversations/:id/messages}), assign the conversation
  * to a human operator, or mark it resolved.</p>
  */
+/** Uma conversa ao vivo: a resposta do cliente aparece em poucos segundos (RCHFLW-217). */
+export const CONVERSATION_POLL_MS = 5_000
+
 export default function LinktorConversationPage() {
     const { t, i18n } = useTranslation()
     // /api/admin/linktor/** fala com o Linktor usando a chave guardada: o servidor exige o papel ADMIN
@@ -78,6 +81,21 @@ export default function LinktorConversationPage() {
         }
     }
     useEffect(() => { load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    // A conversa só carregava ao abrir: a resposta do cliente no WhatsApp chegava ao Linktor e quem atendia não a
+    // via sem clicar em Atualizar (RCHFLW-217). Relê em segundo plano, como a fila de aprovações: sem o carregando,
+    // e uma falha não apaga o que está na tela — quem diz o erro é o Atualizar. O rascunho da resposta fica intacto.
+    // Com a aba do navegador escondida, não relê.
+    useEffect(() => {
+        let cancelled = false
+        const poll = setInterval(() => {
+            if (document.visibilityState === 'hidden') return
+            Promise.all([linktorInboxApi.getConversation(id), linktorInboxApi.listMessages(id)])
+                .then(([c, ms]) => { if (!cancelled) { setConv(c); setMessages(ms) } })
+                .catch(() => { /* a próxima leitura tenta de novo */ })
+        }, CONVERSATION_POLL_MS)
+        return () => { cancelled = true; clearInterval(poll) }
+    }, [id])
 
     useEffect(() => {
         linktorInboxApi.listUsers()
