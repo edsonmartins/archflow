@@ -616,6 +616,11 @@ public class ArchflowBeanConfiguration {
      * aprovação com prazo próprio ({@code approvalTimeoutMinutes}) ainda vence,
      * e também como REJECTED.
      */
+    // Depois das migrações (RCHFLW-216): o start() já lê flow_states (o próximo vencimento). O Boot só ordena
+    // depois do Flyway os beans que reconhece como dependentes do banco (JdbcTemplate, JPA); o repositório de
+    // estados usa o DataSource direto, e num banco vazio a primeira leitura saía antes do schema existir — o
+    // único ERROR da primeira subida ("relation flow_states does not exist").
+    @org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean
     public br.com.archflow.api.approval.impl.ApprovalTimeoutSweeper approvalTimeoutSweeper(
