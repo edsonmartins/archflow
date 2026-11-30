@@ -215,7 +215,11 @@ export const ShapedNode = memo(function ShapedNode({
   // <archflow-designer> web component). Capture-phase stopPropagation here
   // used to short-circuit that pipeline: RF never marked the node `selected`,
   // dragging (d3-drag) broke, and readonly canvases still mutated the store.
+  // As alças ficam FORA do cartão: ele tem overflow:hidden (o filete respeita o canto arredondado), e com elas
+  // dentro a metade de fora era recortada até a borda interna — o centro da alça de saída caía na borda do cartão
+  // e puxar dali arrastava o nó em vez de ligar (RCHFLW-227).
   return (
+    <div className="af-node-shell" style={{ position: 'relative', width: WIDTH }}>
     <div
       className={`af-node-card ${execMotionClass}`}
       style={{
@@ -433,6 +437,8 @@ export const ShapedNode = memo(function ShapedNode({
           {exec === 'awaiting' ? t('editor.outline.status.awaiting') : ''}
         </div>
       )}
+
+    </div>
 
       {/* React Flow handles — small, minimal, coloured per category
           for visual grouping. Source handle is filled to signal flow
