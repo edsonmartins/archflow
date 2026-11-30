@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useWorkflowStore } from '../stores/workflow-store';
 import { useTranslation } from 'react-i18next';
 import {
     ActionIcon,
@@ -151,6 +152,8 @@ export default function TemplateDetailPage() {
             const name = await copyName();
             const created = await templateApi.clone(template.id, { name });
             opened(name, created.id, 'templates.detail.createdMsg');
+            // O fluxo novo entra na lista que o copiloto e a busca leem (RCHFLW-208).
+            useWorkflowStore.getState().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a anterior */ });
         } catch (e) {
             setError(e instanceof Error ? e.message : t('templates.detail.cloneFailed'));
         } finally {
@@ -165,6 +168,8 @@ export default function TemplateDetailPage() {
             const name = await copyName();
             const installed = await templateApi.install(template.id, { name, parameters });
             setInstallOpen(false);
+            // O fluxo novo entra na lista que o copiloto e a busca leem (RCHFLW-208).
+            useWorkflowStore.getState().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a anterior */ });
             opened(name, installed.workflowId, 'templates.install.createdMsg');
             // O servidor verifica o grafo já com os parâmetros escolhidos; se ainda sobrou nó sem executor, a lista
             // dele é a que vale — antes era descartada aqui e o aviso não aparecia em lugar nenhum (RCHFLW-204).
