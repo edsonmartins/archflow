@@ -80,4 +80,18 @@ public class SpringKnowledgeController {
     public record IngestRequest(String fileId) {}
     public record SearchRequest(String query, String versionId, Integer limit, Double minScore) {}
     public record ActivateIndexRequest(String versionId) {}
+
+    /**
+     * Tipo que a ingestão não lê: 415, com o {@code code} para a UI traduzir (RCHFLW-213) e a {@code message} em
+     * inglês para clientes de API. Antes o arquivo entrava na fila e só falhava na indexação (RCHFLW-212).
+     */
+    @ExceptionHandler(UnsupportedDocumentTypeException.class)
+    public ResponseEntity<java.util.Map<String, String>> unsupportedType(UnsupportedDocumentTypeException e) {
+        java.util.Map<String, String> body = new java.util.LinkedHashMap<>();
+        body.put("error", "Unsupported Media Type");
+        body.put("code", UnsupportedDocumentTypeException.CODE);
+        body.put("message", e.getMessage());
+        body.put("contentType", String.valueOf(e.getContentType()));
+        return ResponseEntity.status(org.springframework.http.HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(body);
+    }
 }

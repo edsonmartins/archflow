@@ -20,12 +20,16 @@ public class DocumentTextExtractorRegistry {
         this.maxCharacters = maxCharacters;
     }
 
+    /** Algum extrator lê este arquivo — a mesma regra do {@link #extract}, para recusar antes de enfileirar. */
+    public boolean supports(StoredFile file) {
+        return extractors.stream().anyMatch(candidate -> candidate.supports(file));
+    }
+
     public String extract(StoredFile file, byte[] content) {
         DocumentTextExtractor extractor = extractors.stream()
                 .filter(candidate -> candidate.supports(file))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Unsupported document type: " + file.contentType()));
+                .orElseThrow(() -> new UnsupportedDocumentTypeException(file.contentType()));
         String text = extractor.extract(file, content);
         if (text == null || text.isBlank()) {
             throw new IllegalArgumentException("Document contains no text");

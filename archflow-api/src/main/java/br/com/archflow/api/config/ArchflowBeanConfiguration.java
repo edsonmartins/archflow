@@ -137,9 +137,13 @@ public class ArchflowBeanConfiguration {
             br.com.archflow.api.storage.FileStorageService files,
             br.com.archflow.api.jobs.JobService jobs,
             br.com.archflow.api.knowledge.KnowledgeEmbeddingModel embeddings,
-            br.com.archflow.api.knowledge.KnowledgeVectorIndex vectorIndex) {
-        return new br.com.archflow.api.knowledge.KnowledgeService(
+            br.com.archflow.api.knowledge.KnowledgeVectorIndex vectorIndex,
+            br.com.archflow.api.knowledge.DocumentTextExtractorRegistry extractors) {
+        var service = new br.com.archflow.api.knowledge.KnowledgeService(
                 repository, files, jobs, embeddings, vectorIndex);
+        // O envio recusa na hora o tipo que a ingestão não lê (RCHFLW-212).
+        service.useExtractors(extractors);
+        return service;
     }
 
     @Bean

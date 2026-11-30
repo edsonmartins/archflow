@@ -43,6 +43,16 @@ public class KnowledgeService {
         this.vectorIndex = vectorIndex;
     }
 
+    /**
+     * Os extratores da ingestão. Com eles, {@link #ingest} recusa na hora o arquivo que nenhum lê (RCHFLW-212) —
+     * antes a imagem entrava na fila e só falhava na indexação. O bean de produção sempre os passa.
+     */
+    private volatile DocumentTextExtractorRegistry extractors;
+
+    public void useExtractors(DocumentTextExtractorRegistry extractors) {
+        this.extractors = extractors;
+    }
+
     public KnowledgeBase createBase(String tenantId, String workspaceId, String name) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("name cannot be blank");
         return repository.saveBase(new KnowledgeBase(
@@ -66,6 +76,10 @@ public class KnowledgeService {
         KnowledgeBase base = repository.findBase(tenantId, baseId);
         StoredFile file = files.metadata(tenantId, fileId);
         if (base == null || file == null) return null;
+        DocumentTextExtractorRegistry readers = extractors;
+        if (readers != null && !readers.supports(file)) {
+            throw new UnsupportedDocumentTypeException(file.contentType());
+        }
         String key = "document-ingestion:" + baseId + ":" + file.sha256();
         JobRecord previous = jobs.findByIdempotencyKey(tenantId, INGESTION_JOB, key);
         if (previous == null) {
