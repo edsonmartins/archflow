@@ -17,6 +17,12 @@ interface WorkflowState {
     executions: ExecutionSummary[];
     loading: boolean;
     error: string | null;
+    /**
+     * O estado da lista `workflows`, escrito só pelo fetchWorkflows (RCHFLW-208). `loading`/`error` são do store
+     * inteiro — qualquer ação os mexe —, e o copiloto precisa saber se a lista que ele vê é a de verdade antes de
+     * afirmar um total: lista vazia por carregamento ou falha não é "0 fluxos".
+     */
+    workflowsStatus: 'idle' | 'loading' | 'loaded' | 'failed';
 
     fetchWorkflows: () => Promise<void>;
     /**
@@ -63,18 +69,20 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
     executions: [],
     loading: false,
     error: null,
+    workflowsStatus: 'idle',
 
     fetchWorkflows: async () => {
         if (workflowsFetchInFlight) return workflowsFetchInFlight;
-        set({ loading: true, error: null });
+        set({ loading: true, error: null, workflowsStatus: 'loading' });
         const generation = tenantGeneration;
         workflowsFetchInFlight = (async () => {
             try {
                 const workflows = await workflowApi.list();
-                if (generation === tenantGeneration) set({ workflows, loading: false });
+                if (generation === tenantGeneration) set({ workflows, loading: false, workflowsStatus: 'loaded' });
             } catch (e) {
                 if (generation === tenantGeneration) {
-                    set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load workflows' });
+                    set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load workflows',
+                        workflowsStatus: 'failed' });
                 }
             } finally {
                 // Só limpa o pedido da própria geração: o de um tenant anterior já foi substituído.
@@ -223,7 +231,9 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
 export function onTenantChanged(): void {
     tenantGeneration += 1;
     workflowsFetchInFlight = null;
-    useWorkflowStore.setState({ workflows: [], currentWorkflow: null, executions: [], loading: false, error: null });
+    useWorkflowStore.setState({
+        workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle',
+    });
     useWorkflowStore.getState().fetchWorkflows().catch(() => { /* a página que precisar mostra o erro */ });
 }
 

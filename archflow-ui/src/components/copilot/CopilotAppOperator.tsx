@@ -523,6 +523,7 @@ export default function CopilotAppOperator() {
     // Shared workflow list (deduped fetch in the store) instead of a private
     // GET /workflows on every route change.
     const storeWorkflows = useWorkflowStore((s) => s.workflows)
+    const workflowsStatus = useWorkflowStore((s) => s.workflowsStatus)
     const fetchWorkflows = useWorkflowStore((s) => s.fetchWorkflows)
     const workflows = useMemo(
         () => storeWorkflows.map((w) => ({ id: w.id, name: w.name ?? w.id })),
@@ -556,7 +557,15 @@ export default function CopilotAppOperator() {
         description: 'Pages you can open with navigateTo (page key)',
         value: Object.keys(ROUTES),
     })
-    useAgentContext({ description: "The user's workflows (id and name)", value: workflows })
+    // O total vem pronto (RCHFLW-208): com 352 fluxos o modelo contava a lista e afirmava 256. Só com a lista
+    // carregada — vazia por carregamento ou falha não é "0 fluxos" —, como as bases de conhecimento abaixo.
+    useAgentContext({
+        description: "The user's workflows: `total` is how many there are (answer \"how many\" with it, never by "
+            + 'counting the list) and `workflows` lists each id and name',
+        value: workflowsStatus === 'loaded'
+            ? { total: workflows.length, workflows }
+            : 'not loaded: do not state how many workflows there are nor that a workflow does not exist',
+    })
     useAgentContext({
         description: 'Node types you can add to the canvas with addNode (nodeType)',
         value: [...COPILOT_NODE_TYPES],
@@ -606,7 +615,10 @@ export default function CopilotAppOperator() {
 
     useFrontendTool({
         name: 'navigateTo',
-        description: 'Open a page in the app. The `page` must be one of: ' + Object.keys(ROUTES).join(', ') + '.',
+        description: 'Open a page in the app. The `page` must be one of: ' + Object.keys(ROUTES).join(', ') + '.'
+            + ' Opening a page does NOT answer a question about its content: never announce an action you do '
+            + 'not perform in this same turn, and if you cannot see what the user asks about, say so in your '
+            + 'reply (RCHFLW-221).',
         parameters: z.object({ page: z.string().describe('the page key to open') }),
         followUp: false,
         handler: async ({ page }: NavigateToParams) => {
@@ -644,7 +656,9 @@ export default function CopilotAppOperator() {
 
     useFrontendTool({
         name: 'showStatus',
-        description: 'Show a short status/notification message to the user (it also appears in the chat).',
+        description: 'Show a short status/notification message to the user (it also appears in the chat).'
+            + ' A status is not an answer: never use it to announce a search or an action that no tool performs '
+            + 'in this same turn (e.g. "searching the knowledge base…"); if you cannot do it, say so (RCHFLW-221).',
         parameters: z.object({ message: z.string().describe('the message to show') }),
         followUp: false,
         handler: async ({ message }: ShowStatusParams) => {
