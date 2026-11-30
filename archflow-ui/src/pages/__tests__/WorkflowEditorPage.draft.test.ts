@@ -229,6 +229,48 @@ describe('Novo Fluxo abre um rascunho, sem gravar (RCHFLW-131)', () => {
     expect(workflowApiMock.get).not.toHaveBeenCalled()
   })
 
+  it('Descartar e sair no fluxo que a IA gravou sozinha (e ninguém salvou) apaga esse fluxo (RCHFLW-214)', async () => {
+    workflowApiMock.delete.mockResolvedValue(undefined)
+    await render('/editor?new=1&ai=1')
+    const goal = await waitFor(() => body().getByTestId('editor-ai-goal') as HTMLTextAreaElement)
+    await act(async () => { fireEvent.change(goal, { target: { value: 'triagem de tickets' } }) })
+    await click(body().getByTestId('editor-ai-generate'))
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'input', label: 'Entrada' }) })
+    await waitFor(() => expect(location()).toBe('/editor/wf-novo'))
+    await waitFor(() => expect(useFlowStore.getState().canvasApi).not.toBeNull())
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'llm-chat', label: 'Classificar' }) })
+
+    await act(async () => { await ultimoRoteador!.navigate('/workflows') })
+    await waitFor(() => body().getByTestId('editor-unsaved-modal'))
+    await click(body().getByTestId('editor-unsaved-discard'))
+
+    await waitFor(() => expect(workflowApiMock.delete).toHaveBeenCalledWith('wf-novo'))
+  })
+
+  it('a IA gravou um fluxo, o usuário abriu OUTRO no mesmo editor e descartou: o da IA não é apagado', async () => {
+    workflowApiMock.delete.mockResolvedValue(undefined)
+    await render('/editor?new=1&ai=1')
+    const goal = await waitFor(() => body().getByTestId('editor-ai-goal') as HTMLTextAreaElement)
+    await act(async () => { fireEvent.change(goal, { target: { value: 'triagem de tickets' } }) })
+    await click(body().getByTestId('editor-ai-generate'))
+    // A geração termina limpa depois do primeiro nó (o gravado sozinho): nada fica por salvar.
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'input', label: 'Entrada' }) })
+    await waitFor(() => expect(location()).toBe('/editor/wf-novo'))
+
+    // Outro fluxo aberto no mesmo editor (busca, link): a rota troca sem remontar.
+    await act(async () => { await ultimoRoteador!.navigate('/editor/wf-velho') })
+    await waitFor(() => expect(useWorkflowStore.getState().currentWorkflow?.id).toBe('wf-velho'))
+    await waitFor(() => expect(useFlowStore.getState().canvasApi).not.toBeNull())
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'llm-chat', label: 'Editado' }) })
+
+    await act(async () => { await ultimoRoteador!.navigate('/workflows') })
+    await waitFor(() => body().getByTestId('editor-unsaved-modal'))
+    await click(body().getByTestId('editor-unsaved-discard'))
+    await waitFor(() => expect(location()).toBe('/workflows'))
+
+    expect(workflowApiMock.delete).not.toHaveBeenCalled()
+  })
+
   it('POST do Gerar com IA no ar e o usuário descarta e sai: a resposta não o leva de volta ao editor', async () => {
     let responder!: () => void
     workflowApiMock.create.mockImplementationOnce((b: Record<string, unknown>) =>

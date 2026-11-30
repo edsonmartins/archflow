@@ -979,6 +979,11 @@ export function WorkflowEditor() {
   // devolvia ao primeiro nó gravado — o workspace acumulava "Fluxo sem título" que o usuário achava descartado
   // (RCHFLW-214). Qualquer Salvar (canvas ou Código) o tira desta condição.
   const aiBornIdRef = useRef<string | null>(null)
+  // Trocar de fluxo no mesmo editor (busca, link: a rota muda sem remontar) encerra a condição: o fluxo aberto
+  // agora é outro, e o "Descartar" dele não apaga o que a IA gravou antes.
+  useEffect(() => {
+    if (aiBornIdRef.current && aiBornIdRef.current !== id) aiBornIdRef.current = null
+  }, [id])
   const handleGenerate = useCallback(() => {
     const goal = aiGoal.trim()
     if (!goal) return
@@ -1109,7 +1114,10 @@ export function WorkflowEditor() {
   const discardAndLeave = useCallback(() => {
     saveSessionRef.current += 1
     pendingRouteRef.current = null
-    const aiBorn = aiBornIdRef.current
+    // Só o fluxo aberto: o que a IA gravou sozinha e que é este. Outro fluxo aberto depois no mesmo editor
+    // (a rota troca sem remontar) não pode levar junto o da IA.
+    const openId = useWorkflowStore.getState().currentWorkflow?.id ?? null
+    const aiBorn = aiBornIdRef.current && aiBornIdRef.current === openId ? aiBornIdRef.current : null
     aiBornIdRef.current = null
     const saved = savedDocRef.current
     if (saved && useWorkflowStore.getState().currentWorkflow?.id === saved.id) {
