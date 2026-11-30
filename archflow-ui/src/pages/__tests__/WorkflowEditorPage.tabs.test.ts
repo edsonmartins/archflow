@@ -42,6 +42,7 @@ vi.mock('../../services/agui-client', () => ({ runAgUiWorkflow: runMock }))
 vi.mock('../../components/copilot/CopilotGenerateBridge', () => ({
   requestCopilotGeneration: vi.fn(),
   newCopilotGenerateNotificationId: () => 'archflow-copilot-generate-test',
+  hideGenerationOutcome: vi.fn(),
 }))
 vi.mock('../../components/PublishModal', () => ({ PublishModal: () => null }))
 vi.mock('../../components/NodePalette', () => ({ NodePalette: () => null }))

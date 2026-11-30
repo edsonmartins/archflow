@@ -240,6 +240,19 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
  * lista, o fluxo aberto e as execuções. Limpa tudo e recarrega a lista — a busca do layout e o
  * copiloto a leem sem remontar, e mostrariam os fluxos do outro tenant até um F5.
  */
+/**
+ * Ao sair (logout), a lista, o fluxo aberto e as execuções são de quem saiu. O logout não recarrega a página: sem
+ * isto, quem entrasse na mesma aba via a lista do usuário anterior — e o copiloto a tratava como carregada
+ * (RCHFLW-208). Como na troca de tenant, mas sem recarregar: não há sessão para pedir a lista.
+ */
+export function onSessionEnded(): void {
+    tenantGeneration += 1;
+    workflowsFetchInFlight = null;
+    useWorkflowStore.setState({
+        workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle',
+    });
+}
+
 export function onTenantChanged(): void {
     tenantGeneration += 1;
     workflowsFetchInFlight = null;

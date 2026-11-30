@@ -50,6 +50,25 @@ export function newCopilotGenerateNotificationId(): string {
 }
 
 /**
+ * O aviso do desfecho da última geração (os laranja não fecham sozinhos). Fica no canto de cima, em cima do botão
+ * "Gerar com IA": quem quer responder à pergunta do modelo tinha de fechá-lo à mão antes (RCHFLW-230). Um id por
+ * desfecho, pelo motivo do prefixo acima; o editor o fecha ao abrir o "Gerar com IA" de novo e ao sair.
+ */
+let lastOutcomeId: string | null = null
+
+function showGenerationOutcome(options: Omit<Parameters<typeof notifications.show>[0], 'id'>): void {
+    hideGenerationOutcome()
+    lastOutcomeId = `${newCopilotGenerateNotificationId()}-outcome`
+    notifications.show({ ...options, id: lastOutcomeId })
+}
+
+export function hideGenerationOutcome(): void {
+    if (!lastOutcomeId) return
+    notifications.hide(lastOutcomeId)
+    lastOutcomeId = null
+}
+
+/**
  * Códigos do CopilotKit (`CopilotKitCoreErrorCode`) que significam "a execução do agente falhou".
  * Ficam de fora os de conexão/transcrição/ferramenta: `agent_connect_failed`, por exemplo, pode
  * disparar ao montar o layout e viraria um toast em toda página.
@@ -185,6 +204,7 @@ export default function CopilotGenerateBridge() {
             reportedRef.current = false
             abortedRef.current = false
             // O canvas antes da geração: "montado" só se ela mudou alguma coisa (RCHFLW-150).
+            hideGenerationOutcome()
             const before = canvasSignature()
             void copilotkit
                 .runAgent({ agent })
@@ -207,7 +227,7 @@ export default function CopilotGenerateBridge() {
                     // ser a pergunta que ele fez ao usuário (qual base usar, por exemplo).
                     const nothing = nothingBuiltKey(before)
                     if (nothing) {
-                        notifications.show({
+                        showGenerationOutcome({
                             color: 'orange',
                             autoClose: false,
                             title: tRef.current(nothing),
@@ -220,7 +240,7 @@ export default function CopilotGenerateBridge() {
                     // aviso nomeia o nó e o campo, como o Executar do editor, junto com o resumo do copiloto.
                     const invalid = [generatedFlowProblems(t), await unknownKnowledgeBases(t)].filter(Boolean).join(' ')
                     if (invalid) {
-                        notifications.show({
+                        showGenerationOutcome({
                             color: 'orange',
                             autoClose: false,
                             title: tRef.current('editor.ai.doneInvalid'),
@@ -233,7 +253,7 @@ export default function CopilotGenerateBridge() {
                     const unsafe = failedDecisionWarning(t)
                     const openCases = casesWithoutEdgeWarning(t)
                     if (unsafe || openCases) {
-                        notifications.show({
+                        showGenerationOutcome({
                             color: 'orange',
                             autoClose: false,
                             title: tRef.current(unsafe ? 'editor.ai.doneHumanPath' : 'editor.ai.doneCasesWithoutEdge'),
@@ -244,7 +264,7 @@ export default function CopilotGenerateBridge() {
                     }
                     // Montado e roda, mas sem parte do pedido: também não é "montado" sem ressalva — e o teal some.
                     if (gaps) {
-                        notifications.show({
+                        showGenerationOutcome({
                             color: 'orange',
                             autoClose: false,
                             title: tRef.current('editor.ai.doneGaps'),
@@ -252,7 +272,7 @@ export default function CopilotGenerateBridge() {
                         })
                         return
                     }
-                    notifications.show({
+                    showGenerationOutcome({
                         color: 'teal',
                         autoClose: 12000,
                         title: tRef.current('editor.ai.done'),

@@ -49,6 +49,7 @@ vi.mock('@copilotkit/react-core/v2', () => ({
 
 import { useFlowStore } from '../../FlowCanvas/store/useFlowStore'
 import CopilotGenerateBridge, {
+  hideGenerationOutcome,
   COPILOT_GENERATE_AGENT_ID,
   COPILOT_GENERATE_NOTIFICATION_ID,
   describeCopilotRunError,
@@ -92,6 +93,8 @@ let root: Root | null = null
 let container: HTMLDivElement
 
 beforeEach(async () => {
+  // O desfecho da geração anterior fica guardado no módulo (RCHFLW-230): cada teste começa sem nenhum.
+  hideGenerationOutcome()
   vi.clearAllMocks()
   useFlowStore.setState({ nodes: [], edges: [] })
   kbMock.listBases.mockResolvedValue([])
@@ -511,6 +514,8 @@ describe('lacunas chegam ao usuário (RCHFLW-153)', () => {
     expect(notificationsMock.show).toHaveBeenCalledWith({
       color: 'orange', autoClose: false, title: 'editor.ai.doneGaps',
       message: 'Montei Entrada e Gerar Proposta. — editor.ai.gaps',
+      // Com id próprio, para o editor fechá-lo ao abrir o "Gerar com IA" de novo (RCHFLW-230).
+      id: expect.stringMatching(/-outcome$/),
     })
     expect(notificationsMock.show).not.toHaveBeenCalledWith(expect.objectContaining({ color: 'teal' }))
   })
@@ -617,5 +622,28 @@ describe('lacunasDaGeracao', () => {
       assistant(['c', 'reportGap', {}]),
       tool('c', { ok: true, capability: 'enviar E-MAIL smtp' }),
     ])).toEqual(['Enviar e-mail SMTP', 'Registrar no Salesforce'])
+  })
+})
+
+describe('CopilotGenerateBridge — o aviso do desfecho não fica sobre o "Gerar com IA" (RCHFLW-230)', () => {
+  it('a geração vazia mostra o aviso com id; hideGenerationOutcome o fecha; uma nova geração fecha o anterior', async () => {
+    kit.runAgent.mockImplementation(async () => { summary('Descreva o processo, por favor.') })
+    await act(async () => { requestCopilotGeneration('asdkjh qwe', 'toast-1') })
+    const primeiro = notificationsMock.show.mock.calls.map(c => c[0]).find(o => o.title === 'editor.ai.doneEmpty')
+    expect(primeiro?.id).toMatch(/-outcome$/)
+    expect(primeiro?.autoClose).toBe(false)
+
+    notificationsMock.hide.mockClear()
+    await act(async () => { requestCopilotGeneration('faz ai qualquer coisa', 'toast-2') })
+    expect(notificationsMock.hide).toHaveBeenCalledWith(primeiro!.id)
+
+    const segundo = notificationsMock.show.mock.calls.map(c => c[0])
+      .filter(o => o.title === 'editor.ai.doneEmpty').at(-1)
+    notificationsMock.hide.mockClear()
+    hideGenerationOutcome()
+    expect(notificationsMock.hide).toHaveBeenCalledWith(segundo!.id)
+    notificationsMock.hide.mockClear()
+    hideGenerationOutcome()
+    expect(notificationsMock.hide).not.toHaveBeenCalled()
   })
 })

@@ -33,6 +33,7 @@ vi.mock('../../services/agui-client', () => ({ runAgUiWorkflow: vi.fn(() => () =
 vi.mock('../../components/copilot/CopilotGenerateBridge', () => ({
   requestCopilotGeneration: vi.fn(),
   newCopilotGenerateNotificationId: vi.fn(() => 'id'),
+  hideGenerationOutcome: vi.fn(),
 }))
 vi.mock('../../components/PublishModal', () => ({ PublishModal: () => null }))
 vi.mock('../../components/NodePalette', () => ({ NodePalette: () => null }))

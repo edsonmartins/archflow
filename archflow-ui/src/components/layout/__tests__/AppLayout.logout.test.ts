@@ -41,6 +41,7 @@ vi.mock('../../copilot/CopilotGenerateBridge', () => ({
   COPILOT_GENERATE_AGENT_ID: 'archflow-generate',
   requestCopilotGeneration: vi.fn(),
   newCopilotGenerateNotificationId: () => 'archflow-copilot-generate-test',
+  hideGenerationOutcome: vi.fn(),
 }))
 vi.mock('../GlobalSearch', () => ({ default: () => null }))
 vi.mock('../LanguageSwitcher', () => ({ default: () => null }))

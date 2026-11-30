@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { authApi } from '../services/api';
 import { useTenantStore, type UserRole } from './useTenantStore';
+import { onSessionEnded } from './workflow-store';
 
 /**
  * Maps backend role names (ADMIN/DESIGNER/EXECUTOR/VIEWER, with or without
@@ -74,6 +75,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         useTenantStore.getState().exitImpersonation();
         useTenantStore.getState().setRole('viewer');
         sessionStorage.removeItem('archflow_role');
+        // Os fluxos em memória são de quem saiu: o próximo login nesta aba não os herda.
+        onSessionEnded();
         set({ user: null, token: null });
     },
 
