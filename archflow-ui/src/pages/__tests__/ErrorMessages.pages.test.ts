@@ -13,7 +13,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { MantineProvider } from '@mantine/core'
 import { fireEvent, waitFor, within } from '@testing-library/dom'
 
-const notificationsMock = vi.hoisted(() => ({ show: vi.fn() }))
+const notificationsMock = vi.hoisted(() => ({ show: vi.fn(), hide: vi.fn() }))
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),

@@ -19,7 +19,7 @@ vi.mock('react-i18next', () => ({
     i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' },
   }),
 }))
-const notificationsMock = vi.hoisted(() => ({ show: vi.fn() }))
+const notificationsMock = vi.hoisted(() => ({ show: vi.fn(), hide: vi.fn() }))
 vi.mock('@mantine/notifications', () => ({ notifications: notificationsMock }))
 // O onConnect que o canvas entrega ao React Flow — é ele que o arrastar à mão chama.
 const reactFlowProps = vi.hoisted(() => ({ current: null as null | { onConnect?: (c: unknown) => void } }))

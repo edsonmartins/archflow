@@ -24,7 +24,7 @@ const marketplaceMock = vi.hoisted(() => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../services/linktor-api', () => ({ linktorApi: linktorMock }))
 vi.mock('../../services/brainsentry-api', () => ({ brainsentryApi: brainsentryMock }))
 vi.mock('../../services/marketplace-api', () => ({ marketplaceApi: marketplaceMock }))

@@ -19,7 +19,7 @@ import { fireEvent, waitFor, within } from '@testing-library/dom'
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../components/VTable', async (importOriginal) => {
     const real = await importOriginal<Record<string, unknown>>()
     type Linha = Record<string, unknown>
@@ -172,6 +172,23 @@ describe('Conversa do Linktor — mensagens novas aparecem sozinhas', () => {
         await passar(CONVERSATION_POLL_MS * 3)
         expect(ui.getAllByTestId('lk-message')).toHaveLength(1)
         visibilidade.mockRestore()
+    })
+
+    it('RCHFLW-224: o que o operador e o bot mandaram mostra se chegou; a do cliente não', async () => {
+        mensagens = [
+            { id: 'm3', sender_type: 'bot', content: 'Pedido 4882 anotado', status: 'read',
+              created_at: '2026-11-27T18:02:00Z' },
+            { id: 'm2', sender_type: 'user', content: 'Estou verificando', status: 'failed',
+              created_at: '2026-11-27T18:01:00Z' },
+            { id: 'm1', sender_type: 'contact', content: 'Oi', status: 'read', created_at: '2026-11-27T18:00:00Z' },
+        ]
+        const ui = await conversa()
+        await waitFor(() => expect(ui.getAllByTestId('lk-message')).toHaveLength(3))
+
+        const entregas = ui.getAllByTestId('lk-message').map(m =>
+            m.querySelector('[data-testid="lk-message-delivery"]')?.getAttribute('data-status') ?? null)
+        expect(entregas).toEqual([null, 'failed', 'read'])
+        expect(ui.getByText('linktor.conversation.delivery.failed')).toBeTruthy()
     })
 
     it('uma leitura que falha não apaga as mensagens da tela', async () => {

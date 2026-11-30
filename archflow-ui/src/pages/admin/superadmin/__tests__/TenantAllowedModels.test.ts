@@ -29,7 +29,7 @@ vi.mock('../../../../services/admin-api', () => ({
   tenantApi: tenantApiMock,
   globalConfigApi: globalConfigApiMock,
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 
 type Item = { value: string; label: string }
 type Group = { group: string; items: Item[] }

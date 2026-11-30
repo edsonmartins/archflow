@@ -16,7 +16,7 @@ vi.mock('@copilotkit/react-core/v2', () => ({
   },
   useFrontendTool: () => {},
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../confirmCopilotRemoval', () => ({ confirmCopilotNodeRemoval: vi.fn() }))
 vi.mock('../../../services/api', () => ({
   api: { post: vi.fn() },

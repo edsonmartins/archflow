@@ -23,7 +23,7 @@ const conversationMock = vi.hoisted(() => ({ listConversations: vi.fn(), createC
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../components/PropertyPanel/useCatalog', () => ({
   useCatalog: () => ({
     agents: [{ id: 'conversational-agent', displayName: 'Conversational Agent' }],

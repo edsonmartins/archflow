@@ -15,11 +15,14 @@ export function refExpression(id: string, field?: string): string {
 }
 
 /**
- * O campo que vale referenciar de cada tipo de nó: a decisão expõe `route`, os nós de controle
- * `branch`; os demais gravam a saída inteira sob o id, então a referência é o próprio `${id}`.
+ * O campo que vale referenciar de cada tipo de nó: a decisão expõe `decision` (a resposta da pergunta
+ * principal — é por ela que um switch escolhe o ramo) e `route` (AUTO/REVIEW/ESCALATE, a confiança — para
+ * separar o que vai a uma pessoa); os nós de controle `branch`; os demais gravam a saída inteira sob o id,
+ * então a referência é o próprio `${id}`. Antes a decisão sugeria só `route`, e um switch montado com ela
+ * mandava tudo ao default: com o provedor `llm` a rota nunca passa de REVIEW (RCHFLW-219).
  */
 export function referenceFields(nodeType: string): (string | undefined)[] {
-  if (nodeType === 'decision') return ['route']
+  if (nodeType === 'decision') return ['decision', 'route']
   if (nodeType === 'condition' || nodeType === 'switch') return ['branch']
   return [undefined]
 }
@@ -28,6 +31,13 @@ export interface UpstreamRef {
   id:      string
   label:   string
   snippet: string
+  /** Chave i18n (em editor.properties.fields) que diz para que serve o campo, quando o tipo expõe mais de um. */
+  hint?:   string
+}
+
+/** O que cada campo da decisão significa — os dois parecem servir para ramificar, e só um responde a pergunta. */
+const FIELD_HINTS: Record<string, Record<string, string>> = {
+  decision: { decision: 'upstreamRefDecisionAnswer', route: 'upstreamRefDecisionRoute' },
 }
 
 /**
@@ -60,6 +70,7 @@ export function upstreamRefs(
       id,
       label:   n.data.label || id,
       snippet: refExpression(id, field),
+      hint:    field ? FIELD_HINTS[n.data.nodeType]?.[field] : undefined,
     }))
   })
 }

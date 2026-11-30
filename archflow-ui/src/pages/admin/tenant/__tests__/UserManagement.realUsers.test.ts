@@ -24,7 +24,7 @@ vi.mock('../../../../services/admin-api', () => ({
   userApi: userApiMock,
   invitationLink: (token: string) => `http://localhost/accept-invite?token=${encodeURIComponent(token)}`,
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../../../lib/confirm', () => ({ confirmAction: vi.fn() }))
 
 import UserManagement from '../UserManagement'

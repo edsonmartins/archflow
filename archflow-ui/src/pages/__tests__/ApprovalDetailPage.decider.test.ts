@@ -13,7 +13,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { MantineProvider } from '@mantine/core'
 
 const approvalApiMock = vi.hoisted(() => ({ get: vi.fn(), submit: vi.fn() }))
-const notificationsMock = vi.hoisted(() => ({ show: vi.fn() }))
+const notificationsMock = vi.hoisted(() => ({ show: vi.fn(), hide: vi.fn() }))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({

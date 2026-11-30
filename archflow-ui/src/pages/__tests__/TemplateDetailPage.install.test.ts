@@ -28,7 +28,7 @@ vi.mock('react-i18next', () => ({
     i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' },
   }),
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../services/template-api', () => ({ templateApi: templateApiMock }))
 vi.mock('../../services/api', () => ({ workflowApi: workflowApiMock }))
 vi.mock('../../services/knowledge-api', () => ({ knowledgeApi: { listBases: () => listBases() } }))

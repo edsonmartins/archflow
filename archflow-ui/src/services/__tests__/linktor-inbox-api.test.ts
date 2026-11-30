@@ -87,6 +87,13 @@ describe('mensagens do Linktor', () => {
         expect(mensagemDoLinktor(mensagem('m', senderType, '2026-11-25T09:00:00Z')).remetente).toBe(remetente)
     })
 
+    it.each([
+        ['pending', 'pending'], ['sent', 'sent'], ['delivered', 'delivered'], ['read', 'read'], ['failed', 'failed'],
+        ['outra-coisa', null], [undefined, null],
+    ])('status %s → entrega %s (RCHFLW-224): só os valores do MessageStatus do Linktor', (status, entrega) => {
+        expect(mensagemDoLinktor({ ...mensagem('m', 'user', '2026-11-25T09:00:00Z'), status }).entrega).toBe(entrega)
+    })
+
     it('ordena da mais antiga para a mais nova pelo instante, não pelo texto', () => {
         // Como o Linktor devolve: a mais nova primeiro. "…:00Z" < "…:00.5Z" no tempo, mas não na string.
         const doLinktor = [

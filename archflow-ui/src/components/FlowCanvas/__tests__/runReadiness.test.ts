@@ -389,3 +389,31 @@ describe('runReadiness — regras das arestas', () => {
     }
   })
 })
+
+describe('runReadiness — fluxo sem passos (RCHFLW-214)', () => {
+  it('canvas vazio impede o run antes de salvar e criar a execução FAILED, e diz o que fazer', () => {
+    const blockers = runBlockers([], [])
+
+    expect(blockers.empty).toBe(true)
+    expect(hasRunBlockers(blockers)).toBe(true)
+    expect(runBlockersMessage(t, blockers)).toBe('editor.notif.runBlockedEmpty')
+  })
+
+  it('só notas no canvas também é fluxo vazio: nota não roda', () => {
+    const blockers = runBlockers([{ id: 'n', label: 'Lembrete', componentId: 'sticky-note', type: 'sticky-note', config: {} }], [])
+
+    expect(blockers.empty).toBe(true)
+    expect(hasRunBlockers(blockers)).toBe(true)
+  })
+
+  it('com um passo que roda, não é vazio', () => {
+    const blockers = runBlockers([{ id: 'a', label: 'Entrada', componentId: 'input', type: 'input', config: {} }], [])
+
+    expect(blockers.empty).toBeUndefined()
+  })
+
+  it('a mensagem existe nas duas línguas', () => {
+    expect((ptBR as any).editor.notif.runBlockedEmpty).toBeTruthy()
+    expect((en as any).editor.notif.runBlockedEmpty).toBeTruthy()
+  })
+})

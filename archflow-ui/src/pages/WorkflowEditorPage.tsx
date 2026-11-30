@@ -35,7 +35,7 @@ import { useWorkflowStore }  from '../stores/workflow-store'
 import { workflowYamlApi }   from '../services/workflow-yaml-api'
 import type { FlowNodeData, WorkflowData } from '../components/FlowCanvas/types'
 import { canvasToDocumentSteps, workflowDataFromDocument } from '../components/FlowCanvas/workflowSerde'
-import { hasRunBlockers, runBlockers, runBlockersMessage } from '../components/FlowCanvas/runReadiness'
+import { hasRunBlockers, runBlockers, runBlockersMessage, RUN_BLOCKED_NOTIFICATION_ID } from '../components/FlowCanvas/runReadiness'
 import { referencedInputFields } from '../components/FlowCanvas/controlExpressions'
 import { usePermissions }    from '../lib/permissions'
 import { unknownNodeTypeSteps } from '../lib/unknownNodeTypes'
@@ -337,10 +337,15 @@ export function WorkflowEditor() {
   }, [current, updateWorkflow, createWorkflow, resyncCanvas, goToPromoted])
 
   const saveWorkflow = useCallback((
-    opts: { force?: boolean; leaving?: boolean } = {},
+    opts: { force?: boolean; leaving?: boolean; aiDraft?: boolean } = {},
   ): Promise<string | undefined> => {
     const session = saveSessionRef.current
     const run = saveQueueRef.current.catch(() => undefined).then(() => persistCanvas(opts, session))
+      .then((savedId) => {
+        // Na ordem da fila: o Salvar do usuário que vem depois do automático da IA é o que vale.
+        aiBornIdRef.current = opts.aiDraft ? (savedId ?? null) : null
+        return savedId
+      })
     saveQueueRef.current = run
     return run
   }, [persistCanvas])
@@ -492,6 +497,7 @@ export function WorkflowEditor() {
     setYamlText(dto.yaml ?? yamlText)
     setYamlDirty(false)
     setLastSavedAt(Date.now())
+    aiBornIdRef.current = null
     canvasBehindRef.current = true
     await resyncCanvas()
     return saved
@@ -744,6 +750,22 @@ export function WorkflowEditor() {
   // não falha passo nenhum.
   const [runExpectedFields, setRunExpectedFields] = useState<string[]>([])
 
+  // O aviso "Execução impedida" não fecha sozinho (a mensagem é longa e diz o que corrigir), mas é deste editor:
+  // ao sair dele, some — antes ficava sobre as outras páginas até ser fechado à mão (RCHFLW-214).
+  // Também quando o canvas muda: o aviso falava do canvas de antes, e no canto de cima ele cobre o próprio Executar —
+  // quem corrigia o fluxo tinha de fechá-lo à mão para conseguir executar. Só quando há aviso na tela: o canvas muda a
+  // cada quadro de um arrasto.
+  const runBlockedShownRef = useRef(false)
+  const hideRunBlocked = useCallback(() => {
+    if (!runBlockedShownRef.current) return
+    runBlockedShownRef.current = false
+    notifications.hide(RUN_BLOCKED_NOTIFICATION_ID)
+  }, [])
+  useEffect(() => hideRunBlocked, [hideRunBlocked])
+  useEffect(() => useFlowStore.subscribe((state, prev) => {
+    if (state.nodes !== prev.nodes || state.edges !== prev.edges) hideRunBlocked()
+  }), [hideRunBlocked])
+
   const handleExecute = useCallback(async () => {
     if (!current) return
     if (isExecuting) {
@@ -774,8 +796,12 @@ export function WorkflowEditor() {
       const blockers = runBlockers(snapshot.steps.map(s => ({
         id: s.id, label: s.label, componentId: s.componentId, type: s.type, config: s.config,
       })), snapshot.connections)
+      // Um aviso novo substitui o anterior (mesmo id); sem bloqueio, o que estava aberto sai (RCHFLW-214).
+      hideRunBlocked()
       if (hasRunBlockers(blockers)) {
+        runBlockedShownRef.current = true
         notifications.show({
+          id:      RUN_BLOCKED_NOTIFICATION_ID,
           title:   t('editor.notif.runBlocked'),
           message: runBlockersMessage(t, blockers),
           styles: LONG_NOTIFICATION_STYLES,
@@ -790,7 +816,7 @@ export function WorkflowEditor() {
       id: s.id, label: s.label, componentId: s.componentId, type: s.type, config: s.config,
     })), snapshot.connections.flatMap(c => (c.condition ? [c.condition] : []))))
     setRunInputOpen(true)
-  }, [current, isExecuting, abortExecution, view, yamlDirty, t])
+  }, [current, isExecuting, abortExecution, view, yamlDirty, t, hideRunBlocked])
 
   const startRun = useCallback(async (inputText: string) => {
     if (!current) return
@@ -944,6 +970,11 @@ export function WorkflowEditor() {
   // falhar antes disso, nada é gravado. O que ele monta depois fica como alteração não salva, como no fluxo
   // já existente.
   const aiDraftRef = useRef(false)
+  // O id do fluxo que a geração por IA gravou sozinha (o rascunho nasce no primeiro nó) enquanto ninguém o salvou
+  // de propósito. "Descartar e sair" nele apaga o fluxo: antes do pedido à IA não havia fluxo nenhum, e descartar
+  // devolvia ao primeiro nó gravado — o workspace acumulava "Fluxo sem título" que o usuário achava descartado
+  // (RCHFLW-214). Qualquer Salvar (canvas ou Código) o tira desta condição.
+  const aiBornIdRef = useRef<string | null>(null)
   const handleGenerate = useCallback(() => {
     const goal = aiGoal.trim()
     if (!goal) return
@@ -969,7 +1000,7 @@ export function WorkflowEditor() {
       aiDraftRef.current = false
       // Depois do lote do canvas (o addNode aplica a config logo em seguida), não no meio dele.
       setTimeout(() => {
-        saveWorkflow().catch(reportSaveFailure)
+        saveWorkflow({ aiDraft: true }).catch(reportSaveFailure)
       }, 0)
     })
   }, [isDraft, saveWorkflow, reportSaveFailure])
@@ -1041,6 +1072,7 @@ export function WorkflowEditor() {
     void warnIfDuplicateName(name, current.id)
   }, [current, titleDraft, renameCurrent, warnIfDuplicateName, t])
 
+
   // ── Alterações não salvas (RCHFLW-124) ────────────────────────
   // Calculado no render: o editor já re-renderiza a cada mudança do canvas e do store do fluxo. Quem não
   // edita (só leitura) não tem o que perder.
@@ -1073,6 +1105,8 @@ export function WorkflowEditor() {
   const discardAndLeave = useCallback(() => {
     saveSessionRef.current += 1
     pendingRouteRef.current = null
+    const aiBorn = aiBornIdRef.current
+    aiBornIdRef.current = null
     const saved = savedDocRef.current
     if (saved && useWorkflowStore.getState().currentWorkflow?.id === saved.id) {
       useWorkflowStore.setState({ currentWorkflow: saved })
@@ -1083,7 +1117,14 @@ export function WorkflowEditor() {
     setView('canvas')
     setCanvasRevision(v => v + 1)
     blocker.proceed?.()
-  }, [blocker])
+    if (aiBorn) {
+      useWorkflowStore.getState().deleteWorkflow(aiBorn)
+        .then(() => notifications.show({ title: t('editor.notif.aiDraftDiscarded'), message: '', color: 'gray' }))
+        .catch((e) => notifications.show({
+          title: t('editor.notif.aiDraftDiscardFailed'), message: e instanceof Error ? e.message : String(e), color: 'red',
+        }))
+    }
+  }, [blocker, t])
   const [leaving, setLeaving] = useState(false)
   const saveAndLeave = useCallback(async () => {
     const viaYaml = view === 'yaml' && yamlDirty

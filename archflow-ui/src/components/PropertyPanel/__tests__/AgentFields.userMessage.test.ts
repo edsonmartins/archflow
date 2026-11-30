@@ -115,16 +115,18 @@ describe('AgentFields — Mensagem do usuário (RCHFLW-120)', () => {
     })
     const vazio = render('llm-chat', {})
     const refs = [...field()!.querySelectorAll('[data-testid="upstream-ref"]')]
-    expect(refs.map(r => r.textContent)).toEqual(['triagem →${triagem.route}', 'receber →${receber}'])
+    // A decisão oferece a resposta e a confiança (RCHFLW-219), cada uma com a sua dica depois do código.
+    expect(refs.map(r => r.querySelector('code')?.textContent)).toEqual(
+      ['${triagem.decision}', '${triagem.route}', '${receber}'])
 
-    act(() => { (refs[1] as HTMLElement).click() })
+    act(() => { (refs[2] as HTMLElement).click() })
     expect(vazio).toHaveBeenCalledWith('userMessage', '${receber}')
 
     act(() => { root?.unmount() })
     container.remove()
     const escrito = render('llm-chat', { userMessage: 'Cliente: ' })
     act(() => {
-      (field()!.querySelectorAll('[data-testid="upstream-ref"]')[1] as HTMLElement).click()
+      (field()!.querySelectorAll('[data-testid="upstream-ref"]')[2] as HTMLElement).click()
     })
     expect(escrito).toHaveBeenCalledWith('userMessage', 'Cliente: ${receber}')
   })

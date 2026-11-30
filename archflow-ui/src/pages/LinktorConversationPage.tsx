@@ -6,8 +6,8 @@ import {
     ThemeIcon,
 } from '@mantine/core'
 import {
-    IconArrowLeft, IconCircleCheck, IconHeadset, IconInfoCircle, IconMessages, IconPlugConnectedX, IconSend, IconUser,
-    IconUserShare,
+    IconAlertTriangle, IconArrowLeft, IconCheck, IconChecks, IconCircleCheck, IconClock, IconHeadset, IconInfoCircle,
+    IconMessages, IconPlugConnectedX, IconSend, IconUser, IconUserShare,
 } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import {
@@ -266,6 +266,8 @@ export default function LinktorConversationPage() {
                                                         {content}
                                                     </Text>
                                                 </Box>
+                                                {/* O que o operador e o bot mandaram: chegou ao cliente? (RCHFLW-224) */}
+                                                {mine && m.entrega && <EntregaDaMensagemLinha entrega={m.entrega} />}
                                             </Stack>
                                         </Group>
                                     )
@@ -390,3 +392,24 @@ export default function LinktorConversationPage() {
 
 /** Status do Linktor: open, pending, resolved, closed. */
 const statusColor = (s: string) => (conversaEncerrada(s) ? 'green' : s === 'pending' ? 'blue' : 'yellow')
+
+/** Como cada status do Linktor aparece: ícone, cor e a frase. Lida em azul, como os dois tiques de quem usa o WhatsApp. */
+const ENTREGA_VISUAL = {
+    pending:   { Icone: IconClock,         cor: 'dimmed' },
+    sent:      { Icone: IconCheck,         cor: 'dimmed' },
+    delivered: { Icone: IconChecks,        cor: 'dimmed' },
+    read:      { Icone: IconChecks,        cor: 'blue' },
+    failed:    { Icone: IconAlertTriangle, cor: 'red' },
+} as const
+
+function EntregaDaMensagemLinha({ entrega }: { entrega: keyof typeof ENTREGA_VISUAL }) {
+    const { t } = useTranslation()
+    const { Icone, cor } = ENTREGA_VISUAL[entrega]
+    return (
+        <Group gap={4} wrap="nowrap" data-testid="lk-message-delivery" data-status={entrega}>
+            <Icone size={13} aria-hidden color={cor === 'dimmed' ? 'var(--mantine-color-dimmed)'
+                : `var(--mantine-color-${cor}-filled)`} />
+            <Text size="xs" c={cor}>{t(`linktor.conversation.delivery.${entrega}`)}</Text>
+        </Group>
+    )
+}

@@ -40,7 +40,15 @@ export type MensagemDoInbox = {
     remetente: RemetenteDoLinktor
     conteudo: string
     criadaEm: string | null
+    /**
+     * O `status` da mensagem no Linktor (`MessageStatus`): pending → sent → delivered → read, ou failed. O canal
+     * (ex.: o WhatsApp pelo bridge) é quem confirma entregue/lida. Valor fora dessa lista fica `null`.
+     */
+    entrega: EntregaDaMensagem | null
 }
+
+export type EntregaDaMensagem = 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
+const ENTREGAS: ReadonlySet<string> = new Set<EntregaDaMensagem>(['pending', 'sent', 'delivered', 'read', 'failed'])
 
 /** Um usuário do Linktor que pode receber a conversa (`GET /users`, `UserResponse`). */
 export type OperadorDoLinktor = {
@@ -103,6 +111,7 @@ export function mensagemDoLinktor(raw: LinktorMessage): MensagemDoInbox {
         remetente: REMETENTES[String(raw.sender_type ?? '')] ?? 'desconhecido',
         conteudo: typeof raw.content === 'string' ? raw.content : '',
         criadaEm: texto(raw.created_at),
+        entrega: ENTREGAS.has(String(raw.status)) ? raw.status as EntregaDaMensagem : null,
     }
 }
 

@@ -20,7 +20,7 @@ const playgroundMock = vi.hoisted(() => ({ invoke: vi.fn(), message: vi.fn(), in
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 // A tabela desenha em canvas; não é o que está em teste.
 vi.mock('../../components/VTable', () => ({
   VxTable: () => null,
