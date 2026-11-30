@@ -17,6 +17,7 @@ import {
 import { runAgUiWorkflow, type AgUiEvent, type StopAgUiRun } from '../services/agui-client'
 import {
     newCopilotGenerateNotificationId,
+    hideGenerationOutcome,
     requestCopilotGeneration,
 } from '../components/copilot/CopilotGenerateBridge'
 import { PublishModal } from '../components/PublishModal'
@@ -762,6 +763,8 @@ export function WorkflowEditor() {
     notifications.hide(RUN_BLOCKED_NOTIFICATION_ID)
   }, [])
   useEffect(() => hideRunBlocked, [hideRunBlocked])
+  // O aviso do desfecho do "Gerar com IA" também é deste editor (RCHFLW-230).
+  useEffect(() => () => { hideGenerationOutcome() }, [])
   useEffect(() => useFlowStore.subscribe((state, prev) => {
     if (state.nodes !== prev.nodes || state.edges !== prev.edges) hideRunBlocked()
   }), [hideRunBlocked])
@@ -959,6 +962,7 @@ export function WorkflowEditor() {
     // /editor/:id?ai=1 (from the create-workflow modal) opens the AI
     // prompt straight away; strip the flag so refreshes don't re-open it.
     if (searchParams.get('ai') === '1') {
+      hideGenerationOutcome()
       setAiOpen(true)
       const next = new URLSearchParams(searchParams)
       next.delete('ai')
@@ -1118,11 +1122,21 @@ export function WorkflowEditor() {
     setCanvasRevision(v => v + 1)
     blocker.proceed?.()
     if (aiBorn) {
+      const discarded = () => notifications.show({ title: t('editor.notif.aiDraftDiscarded'), message: '', color: 'gray' })
       useWorkflowStore.getState().deleteWorkflow(aiBorn)
-        .then(() => notifications.show({ title: t('editor.notif.aiDraftDiscarded'), message: '', color: 'gray' }))
-        .catch((e) => notifications.show({
-          title: t('editor.notif.aiDraftDiscardFailed'), message: e instanceof Error ? e.message : String(e), color: 'red',
-        }))
+        .then(discarded)
+        .catch((e) => {
+          // 404: o fluxo já não existe (apagado em outra aba ou pela API) — é o que o usuário queria, não uma falha.
+          if ((e as { status?: number })?.status === 404) {
+            useWorkflowStore.setState(st => ({ workflows: st.workflows.filter(w => w.id !== aiBorn) }))
+            discarded()
+            return
+          }
+          notifications.show({
+            title: t('editor.notif.aiDraftDiscardFailed'), message: e instanceof Error ? e.message : String(e),
+            color: 'red',
+          })
+        })
     }
   }, [blocker, t])
   const [leaving, setLeaving] = useState(false)
@@ -1372,7 +1386,7 @@ export function WorkflowEditor() {
 
           {canUpdate && (
             <Button
-              onClick={() => setAiOpen(true)}
+              onClick={() => { hideGenerationOutcome(); setAiOpen(true) }}
               variant="light"
               color="grape"
               leftSection={<IconSparkles size={14} />}

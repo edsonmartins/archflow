@@ -90,3 +90,20 @@ describe('auth-store — recusa do login com código (RCHFLW-213)', () => {
     expect(en.login.errors.INVALID_CREDENTIALS).toBeTruthy()
   })
 })
+
+describe('auth-store — logout limpa os fluxos de quem saiu (revisão do RCHFLW-208)', () => {
+  it('a lista, o fluxo aberto e o status voltam ao início: o próximo login na aba não herda nem o total', async () => {
+    const { useWorkflowStore } = await import('../workflow-store')
+    useWorkflowStore.setState({
+      workflows: [{ id: 'wf-a', name: 'Fluxo do usuário A' }] as never, currentWorkflow: { id: 'wf-a' } as never,
+      workflowsStatus: 'loaded',
+    })
+
+    await useAuthStore.getState().logout()
+
+    const st = useWorkflowStore.getState()
+    expect(st.workflows).toEqual([])
+    expect(st.currentWorkflow).toBeNull()
+    expect(st.workflowsStatus).toBe('idle')
+  })
+})
