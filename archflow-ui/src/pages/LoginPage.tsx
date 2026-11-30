@@ -28,7 +28,7 @@ export default function LoginPage() {
     const location = useLocation();
     const [searchParams] = useSearchParams();
     const { t } = useTranslation();
-    const { login, logout, loading, error, clearError } = useAuthStore();
+    const { login, logout, loading, error, errorCode, clearError } = useAuthStore();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
 
@@ -107,7 +107,8 @@ export default function LoginPage() {
                                     withCloseButton
                                     onClose={clearError}
                                 >
-                                    {error}
+                                    {/* O servidor manda a frase em inglês para clientes de API; aqui vale o código. */}
+                                    {errorCode ? t(`login.errors.${errorCode}`, { defaultValue: error }) : error}
                                 </Alert>
                             )}
 

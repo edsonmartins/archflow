@@ -57,3 +57,36 @@ describe('auth-store — resposta do /auth/me de uma sessão que já acabou', ()
     expect(useTenantStore.getState().currentRole).toBe('superadmin')
   })
 })
+
+describe('auth-store — recusa do login com código (RCHFLW-213)', () => {
+  it('guarda o code da recusa para a tela traduzir; clearError limpa os dois', async () => {
+    const recusa = Object.assign(new Error('Invalid username or password'), {
+      status: 401, details: { error: 'Unauthorized', code: 'INVALID_CREDENTIALS', message: 'Invalid username or password' },
+    })
+    authApiMock.login.mockRejectedValueOnce(recusa)
+
+    await expect(useAuthStore.getState().login('Joao.Silva@empresa.com.br', 'errada')).rejects.toBe(recusa)
+
+    expect(useAuthStore.getState().errorCode).toBe('INVALID_CREDENTIALS')
+    expect(useAuthStore.getState().error).toBe('Invalid username or password')
+    useAuthStore.getState().clearError()
+    expect(useAuthStore.getState().errorCode).toBeNull()
+    expect(useAuthStore.getState().error).toBeNull()
+  })
+
+  it('erro sem código (rede, 500) fica sem code: a tela mostra a frase como veio', async () => {
+    authApiMock.login.mockRejectedValueOnce(new Error('Failed to fetch'))
+
+    await expect(useAuthStore.getState().login('admin', 'x')).rejects.toThrow('Failed to fetch')
+
+    expect(useAuthStore.getState().errorCode).toBeNull()
+    expect(useAuthStore.getState().error).toBe('Failed to fetch')
+  })
+
+  it('a frase traduzida existe nas duas línguas', async () => {
+    const ptBR = (await import('../../i18n/locales/pt-BR.json')).default as any
+    const en = (await import('../../i18n/locales/en.json')).default as any
+    expect(ptBR.login.errors.INVALID_CREDENTIALS).toBe('Usuário ou senha inválidos.')
+    expect(en.login.errors.INVALID_CREDENTIALS).toBeTruthy()
+  })
+})

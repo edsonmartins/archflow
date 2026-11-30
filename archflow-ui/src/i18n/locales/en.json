@@ -1849,6 +1849,7 @@
         "credsCard": "Need credentials? Run BrainSentry locally: <code>docker compose -f brain-sentry/docker-compose.dev.yml up</code>"
     },
     "login": {
+        "errors": {"INVALID_CREDENTIALS": "Invalid username or password."},
         "tagline": "Agent orchestration platform",
         "username": "Username",
         "usernamePlaceholder": "your-username",
