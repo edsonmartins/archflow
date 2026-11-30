@@ -720,6 +720,8 @@ export default function CopilotAppOperator() {
                     configuration: {},
                 })
                 notifications.show({ color: 'teal', message: `Created flow "${wf.metadata?.name ?? wf.id}"` })
+                // A lista do contexto (e o total) passa a ter o fluxo novo (RCHFLW-208).
+                useWorkflowStore.getState().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a anterior */ })
                 // Com outro fluxo aberto, o canvas dele segue montado (e registrado) até o editor trocar de
                 // rota: os addNode que o agente chama logo depois iriam para o fluxo ERRADO e sumiriam na
                 // troca. Sem a API, eles entram na fila marcados para este fluxo, e só o canvas dele os

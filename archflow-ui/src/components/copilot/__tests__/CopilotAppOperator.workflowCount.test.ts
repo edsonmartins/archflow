@@ -160,6 +160,48 @@ describe('copiloto — total de fluxos (RCHFLW-208)', () => {
   })
 })
 
+describe('copiloto — total depois de reler e de criar (revisão do RCHFLW-208)', () => {
+  it('reler uma lista já carregada não esconde o total; se a releitura falha, fica a lista que a tela mostra', async () => {
+    listMock.mockResolvedValue(fluxos(352))
+    onTenantChanged()
+    await monta()
+    await waitFor(() => expect((contextoDosFluxos() as { total: number }).total).toBe(352))
+
+    let falha: (e: Error) => void = () => {}
+    listMock.mockReturnValue(new Promise((_, rej) => { falha = rej }))
+    let pedido: Promise<void> = Promise.resolve()
+    await act(async () => { pedido = useWorkflowStore.getState().fetchWorkflows({ force: true }) })
+    expect((contextoDosFluxos() as { total: number }).total).toBe(352)
+
+    await act(async () => { falha(new Error('HTTP 503')); await pedido })
+    expect(useWorkflowStore.getState().error).toBe('HTTP 503')
+    expect((contextoDosFluxos() as { total: number }).total).toBe(352)
+  })
+
+  it('criar um fluxo força a releitura: uma leitura em voo de antes do POST não apaga o fluxo novo', async () => {
+    listMock.mockResolvedValue(fluxos(2))
+    onTenantChanged()
+    await monta()
+    await waitFor(() => expect((contextoDosFluxos() as { total: number }).total).toBe(2))
+
+    // Uma leitura lenta, pedida antes do POST, ainda sem o fluxo novo.
+    let antiga: (v: unknown) => void = () => {}
+    listMock.mockReturnValueOnce(new Promise(res => { antiga = res }))
+    await act(async () => { void useWorkflowStore.getState().fetchWorkflows() })
+    // O POST e a releitura forçada, que já vê o fluxo novo.
+    const { workflowApi } = await import('../../../services/api') as any
+    workflowApi.create.mockResolvedValue({ id: 'wf-novo', metadata: { name: 'Novo', description: '', version: '1' },
+      steps: [] })
+    listMock.mockResolvedValueOnce([...fluxos(2), { id: 'wf-novo', name: 'Novo' }])
+    await act(async () => { await useWorkflowStore.getState().createWorkflow({}) })
+    await waitFor(() => expect((contextoDosFluxos() as { total: number }).total).toBe(3))
+
+    // A resposta antiga chega depois: não vale mais.
+    await act(async () => { antiga(fluxos(2)); await Promise.resolve() })
+    expect((contextoDosFluxos() as { total: number }).total).toBe(3)
+  })
+})
+
 describe('copiloto — não anuncia o que não faz (RCHFLW-221)', () => {
   it('navigateTo e showStatus dizem que abrir página ou mostrar status não é resposta', async () => {
     listMock.mockResolvedValue([])
