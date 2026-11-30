@@ -1139,6 +1139,7 @@
             "traces": {
                 "statusError": "Erro",
                 "statusPaused": "Aguardando aprovação",
+                "statusCancelled": "Cancelada",
                 "listTitle": "Traces capturados",
                 "listHint": "Clique num trace para abrir a linha do tempo dos spans",
                 "emptyHint": "Os traces aparecem assim que fluxos e agentes rodam.",

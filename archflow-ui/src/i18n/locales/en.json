@@ -1139,6 +1139,7 @@
             "traces": {
                 "statusError": "Error",
                 "statusPaused": "Awaiting approval",
+                "statusCancelled": "Cancelled",
                 "listTitle": "Captured traces",
                 "listHint": "Click a trace to open its span timeline",
                 "emptyHint": "Traces appear as soon as flows and agents run.",

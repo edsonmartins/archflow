@@ -59,6 +59,25 @@ public class SpringExecutionController {
      */
     private volatile AuditTrail auditTrail = AuditTrail.noop();
 
+    /**
+     * O trace, para o cancelamento pedido aqui entrar como "Cancelada" e não como erro (RCHFLW-210). Opcional: sem ele
+     * o trace segue como antes.
+     */
+    private volatile br.com.archflow.api.admin.observability.impl.TraceStoreRecorder traces;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTraces(br.com.archflow.api.admin.observability.impl.TraceStoreRecorder traces) {
+        this.traces = traces;
+    }
+
+    private void marcarCancelamentoPedido(String executionId) {
+        var recorder = traces;
+        if (recorder != null) {
+            recorder.marcarCancelamentoPedido(executionId);
+        }
+    }
+
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setAuditTrail(AuditTrail auditTrail) {
         if (auditTrail != null) {
@@ -215,6 +234,8 @@ public class SpringExecutionController {
         if (!"RUNNING".equals(String.valueOf(execution.get("status")))) {
             return ResponseEntity.ok(execution);
         }
+        // Antes do cancel: o fim que o motor grava (CANCELLED) entra no trace como cancelado, não como erro.
+        marcarCancelamentoPedido(id);
         try {
             flowEngine.cancel(id);
         } catch (RuntimeException notActive) {

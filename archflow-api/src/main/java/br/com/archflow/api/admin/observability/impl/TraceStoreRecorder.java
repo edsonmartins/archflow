@@ -41,6 +41,13 @@ public class TraceStoreRecorder implements TraceRecorder {
      * geral (RCHFLW-177).
      */
     public static final String STATUS_PAUSED = "PAUSED";
+    /**
+     * Execução cancelada a pedido de alguém (o botão Parar, Running Flows, o cliente do AG-UI que saiu): não é sucesso
+     * nem erro, e fica fora das taxas (RCHFLW-210, opção (b) decidida em 30/11). Só com o pedido marcado por quem
+     * cancela ({@link #marcarCancelamentoPedido}); um CANCELLED sem pedido — o timeout do fluxo, a recusa viva de
+     * uma aprovação — continua {@link #STATUS_ERROR}.
+     */
+    public static final String STATUS_CANCELLED = "CANCELLED";
 
     /** Atributo com o nome do fluxo, para a busca da tela de traces achar pelo nome (RCHFLW-195 item 6). */
     public static final String ATTR_FLOW_NAME = "flow.name";
@@ -69,6 +76,17 @@ public class TraceStoreRecorder implements TraceRecorder {
         }
     };
     private static final int MAX_ENCERRADAS_SEM_TRACE = 1024;
+    /**
+     * Execuções cujo cancelamento alguém pediu (ver {@link #STATUS_CANCELLED}), pelo id da execução — único, então o
+     * tenant de quem pediu não precisa casar com o do motor. Limitado como {@link #encerradasSemTrace}: um pedido cujo
+     * fim nunca chega (a execução já tinha terminado) não cresce sem fim. Só acessado sob {@link #lock}.
+     */
+    private final Map<String, Boolean> cancelamentosPedidos = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
+            return size() > MAX_ENCERRADAS_SEM_TRACE;
+        }
+    };
 
     public TraceStoreRecorder(InMemoryTraceStore store) {
         this(store, null);
@@ -133,6 +151,11 @@ public class TraceStoreRecorder implements TraceRecorder {
         }
 
         synchronized (lock) {
+            // O pedido vale só para este desfecho: sai da anotação qualquer que seja o status.
+            boolean pedido = flowId != null && cancelamentosPedidos.remove(flowId) != null;
+            if (pedido && execStatus == ExecutionStatus.CANCELLED) {
+                status = STATUS_CANCELLED;
+            }
             Instant inicio = Instant.now().minusMillis(durationMs);
             Optional<TraceDetailDto> anterior = store.findLatestByExecutionId(tenantId, flowId);
             String traceId = "trace-" + UUID.randomUUID().toString().substring(0, 12);
@@ -163,6 +186,19 @@ public class TraceStoreRecorder implements TraceRecorder {
                 }
             }
             store.record(montar(traceId, tenantId, workflowId, flowId, startedAt, duracao, status, error, attrs));
+        }
+    }
+
+    /**
+     * Anota que alguém pediu o cancelamento da execução — chamado ANTES de {@code flowEngine.cancel}, para o fim que o
+     * motor grava (CANCELLED) entrar como {@link #STATUS_CANCELLED}, e não como erro (RCHFLW-210).
+     */
+    public void marcarCancelamentoPedido(String executionId) {
+        if (executionId == null) {
+            return;
+        }
+        synchronized (lock) {
+            cancelamentosPedidos.put(executionId, Boolean.TRUE);
         }
     }
 

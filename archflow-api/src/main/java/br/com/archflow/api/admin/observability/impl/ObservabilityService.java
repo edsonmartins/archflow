@@ -68,6 +68,23 @@ public class ObservabilityService {
      * fluxo seguia até o fim, com todos os efeitos (RCHFLW-72).
      */
     private final FlowEngine flowEngine;
+
+    /**
+     * O trace, para o cancelamento pedido aqui entrar como "Cancelada" e não como erro (RCHFLW-210). Opcional: sem ele
+     * o trace segue como antes.
+     */
+    private volatile br.com.archflow.api.admin.observability.impl.TraceStoreRecorder traces;
+
+    public void setTraces(br.com.archflow.api.admin.observability.impl.TraceStoreRecorder traces) {
+        this.traces = traces;
+    }
+
+    private void marcarCancelamentoPedido(String executionId) {
+        var recorder = traces;
+        if (recorder != null) {
+            recorder.marcarCancelamentoPedido(executionId);
+        }
+    }
     /** Define o "hoje" da Visão geral; o fuso do servidor, como o Workspace. */
     private final Clock clock;
 
@@ -135,6 +152,7 @@ public class ObservabilityService {
         // Uma execução é um trace (o recorder reaproveita o da pausa na retomada). Pausada à espera de
         // aprovação não é sucesso nem erro: entra no total e fica fora das taxas, que são sobre as que
         // terminaram. Antes todo trace não-OK era erro e a pausa inflava a taxa de erro (RCHFLW-177).
+        // Cancelada a pedido de alguém também fica fora das taxas (RCHFLW-210): finished é OK + ERROR.
         long total = todayTraces.size();
         long successes = todayTraces.stream().filter(t -> isStatus(t, TraceStoreRecorder.STATUS_OK)).count();
         long errors = todayTraces.stream().filter(t -> isStatus(t, TraceStoreRecorder.STATUS_ERROR)).count();
@@ -422,6 +440,8 @@ public class ObservabilityService {
         if (flowEngine == null) {
             throw new IllegalStateException("Cancelamento indisponível: a observabilidade não tem um FlowEngine");
         }
+        // Antes do cancel: o fim que o motor grava (CANCELLED) entra no trace como cancelado, não como erro.
+        marcarCancelamentoPedido(flowId);
         try {
             flowEngine.cancel(flowId);
         } catch (FlowException e) {
@@ -568,8 +588,10 @@ public class ObservabilityService {
             case "error_rate" -> {
                 // Mesma regra da Visão geral: a pausa à espera de aprovação não é erro nem entra no
                 // denominador (RCHFLW-177).
+                // Cancelada a pedido também não (RCHFLW-210): o denominador são as que terminaram em OK ou ERROR.
                 long errs = inBucket.stream().filter(t -> isStatus(t, TraceStoreRecorder.STATUS_ERROR)).count();
-                long done = inBucket.stream().filter(t -> !isStatus(t, TraceStoreRecorder.STATUS_PAUSED)).count();
+                long done = inBucket.stream().filter(t -> isStatus(t, TraceStoreRecorder.STATUS_OK)
+                        || isStatus(t, TraceStoreRecorder.STATUS_ERROR)).count();
                 yield done == 0 ? 0d : (double) errs / done;
             }
             default -> inBucket.stream()

@@ -98,6 +98,24 @@ public class AgUiController {
         this.batimento = batimento != null ? batimento : Duration.ZERO;
     }
 
+    /**
+     * O trace, para a desconexão do cliente (o cancelamento que ela dispara) entrar como "Cancelada" e não como erro (RCHFLW-210). Opcional: sem ele
+     * o trace segue como antes.
+     */
+    private volatile br.com.archflow.api.admin.observability.impl.TraceStoreRecorder traces;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTraces(br.com.archflow.api.admin.observability.impl.TraceStoreRecorder traces) {
+        this.traces = traces;
+    }
+
+    private void marcarCancelamentoPedido(String executionId) {
+        var recorder = traces;
+        if (recorder != null) {
+            recorder.marcarCancelamentoPedido(executionId);
+        }
+    }
+
     /** Host de MCP dos nós {@code mcp-agent}; nulo = instalação sem MCP (o nó falha dizendo isso). */
     private volatile McpAgentHost mcpAgentHost;
 
@@ -331,6 +349,8 @@ public class AgUiController {
             if (l != null) {
                 streamRegistry.removeGlobalListener(l);
             }
+            // Antes do cancel: o cliente que saiu cancelou a execução — entra no trace como cancelada (RCHFLW-210).
+            marcarCancelamentoPedido(runId);
             try {
                 flowEngine.cancel(runId);
             } catch (RuntimeException naoAtiva) {

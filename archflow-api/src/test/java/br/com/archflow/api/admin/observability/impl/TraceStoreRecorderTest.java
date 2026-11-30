@@ -355,4 +355,51 @@ class TraceStoreRecorderTest {
             assertThat(store.query("tenant-1", null, null, busca, null, null)).as(busca).hasSize(1);
         }
     }
+
+    // ── RCHFLW-210: cancelamento pedido × timeout/recusa ─────────
+
+    private String statusDe(String execucao) {
+        return store.query("tenant-1", null, null, null, null, null).stream()
+                .filter(t -> execucao.equals(t.executionId()) || execucao.equals(t.flowId()))
+                .findFirst().orElseThrow().status();
+    }
+
+    @Test
+    @DisplayName("RCHFLW-210: CANCELLED com o pedido marcado por quem cancelou vira CANCELLED, não ERROR")
+    void cancelamentoPedidoViraCancelled() {
+        recorder.marcarCancelamentoPedido("exec-parada");
+
+        recorder.onFlowEnd("exec-parada", "tenant-1", mockResult(ExecutionStatus.CANCELLED, List.of()), 120L);
+
+        assertThat(statusDe("exec-parada")).isEqualTo(TraceStoreRecorder.STATUS_CANCELLED);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-210: CANCELLED sem pedido (timeout do fluxo, recusa viva) continua ERROR")
+    void cancelledSemPedidoContinuaErro() {
+        recorder.onFlowEnd("exec-timeout", "tenant-1", mockResult(ExecutionStatus.CANCELLED, List.of()), 3_600_000L);
+
+        assertThat(statusDe("exec-timeout")).isEqualTo(TraceStoreRecorder.STATUS_ERROR);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-210: o pedido vale para um desfecho só — terminou antes (COMPLETED), o próximo CANCELLED é erro")
+    void pedidoConsumidoPeloDesfecho() {
+        recorder.marcarCancelamentoPedido("exec-x");
+        recorder.onFlowEnd("exec-x", "tenant-1", mockResult(ExecutionStatus.COMPLETED, List.of()), 10L);
+        assertThat(statusDe("exec-x")).isEqualTo(TraceStoreRecorder.STATUS_OK);
+
+        recorder.onFlowEnd("exec-y", "tenant-1", mockResult(ExecutionStatus.CANCELLED, List.of()), 10L);
+        assertThat(statusDe("exec-y")).isEqualTo(TraceStoreRecorder.STATUS_ERROR);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-210: o pedido é pelo id da execução — o tenant de quem pediu não precisa casar com o do motor")
+    void pedidoPeloIdDaExecucao() {
+        recorder.marcarCancelamentoPedido("exec-z");
+
+        recorder.onFlowEnd("exec-z", "tenant-1", mockResult(ExecutionStatus.CANCELLED, List.of()), 5L);
+
+        assertThat(statusDe("exec-z")).isEqualTo(TraceStoreRecorder.STATUS_CANCELLED);
+    }
 }
