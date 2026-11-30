@@ -57,6 +57,16 @@ export interface SearchHit {
  * que já existe (ALREADY_PRESENT) ou, se a indexação dele falhou ou foi cancelada, reprocessa esse
  * documento (REPROCESSING). Só QUEUED é um documento novo.
  */
+/** Um trecho indexado de um documento (`DocumentChunk`): o texto e a posição no original. */
+export interface DocumentChunk {
+    id: string
+    documentId: string
+    position: number
+    content: string
+    startOffset: number
+    endOffset: number
+}
+
 export type IngestionOutcome = 'QUEUED' | 'ALREADY_PRESENT' | 'REPROCESSING'
 
 export interface IngestionSubmission {
@@ -92,6 +102,9 @@ export const knowledgeApi = {
             { fileId },
         ),
     getJob: (jobId: string) => api.get<Job>(`/jobs/${encodeURIComponent(jobId)}`),
+    /** Os trechos que a ingestão gerou para o documento — o que a busca pode devolver dele (RCHFLW-220). */
+    chunks: (documentId: string) =>
+        api.get<DocumentChunk[]>(`/knowledge-bases/documents/${encodeURIComponent(documentId)}/chunks`),
     search: (baseId: string, query: string, versionId?: string, limit = 8) =>
         api.post<SearchHit[]>(`/knowledge-bases/${encodeURIComponent(baseId)}/search`, {
             query,
