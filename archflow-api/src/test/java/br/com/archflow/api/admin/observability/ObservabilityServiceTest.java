@@ -10,6 +10,7 @@ import br.com.archflow.api.admin.observability.ObservabilityDtos.TraceDetailDto;
 import br.com.archflow.api.admin.observability.ObservabilityDtos.TraceSummaryDto;
 import br.com.archflow.api.admin.observability.impl.InMemoryTraceStore;
 import br.com.archflow.api.admin.observability.impl.ObservabilityService;
+import br.com.archflow.api.admin.observability.impl.TraceStoreRecorder;
 import br.com.archflow.observability.audit.AuditAction;
 import br.com.archflow.observability.audit.AuditEvent;
 import br.com.archflow.observability.audit.AuditRepository;
@@ -84,6 +85,26 @@ class ObservabilityServiceTest {
         assertThat(overview.totalAuditEventsToday()).isZero();
         assertThat(service.getOverview(null).totalAuditEventsToday()).isGreaterThanOrEqualTo(4);
         assertThat(overview.latencySparkline()).hasSize(12);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-210: execução cancelada a pedido entra no total, mas fica fora das taxas e da série de erro")
+    void canceladaForaDasTaxas() {
+        Instant now = Instant.now();
+        store.record(trace("trace-c1", "acme", "order_tracking", "flow-sac", "exec-c1",
+                now.minusSeconds(5), 100, TraceStoreRecorder.STATUS_CANCELLED, null));
+        store.record(trace("trace-c2", "acme", "order_tracking", "flow-sac", "exec-c2",
+                now.minusSeconds(4), 100, TraceStoreRecorder.STATUS_CANCELLED, null));
+
+        OverviewDto overview = service.getOverview("acme");
+
+        assertThat(overview.totalExecutionsToday()).isEqualTo(6);
+        // As mesmas taxas de antes: 3 OK e 1 ERROR — as canceladas não são sucesso nem erro.
+        assertThat(overview.successRate()).isEqualTo(0.75);
+        assertThat(overview.errorRate()).isEqualTo(0.25);
+        var serie = service.getMetricSeries("acme", "error_rate", 3600, 1).get(0);
+        assertThat(serie.values()).hasSize(1);
+        assertThat(serie.values().get(0)).isEqualTo(0.25);
     }
 
     @Test

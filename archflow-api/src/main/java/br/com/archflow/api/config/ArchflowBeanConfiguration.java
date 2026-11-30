@@ -410,13 +410,18 @@ public class ArchflowBeanConfiguration {
             EventStreamRegistry eventStreamRegistry,
             RunningFlowsRegistry runningFlowsRegistry,
             org.springframework.beans.factory.ObjectProvider<AuditRepository> auditRepository,
-            br.com.archflow.engine.api.FlowEngine flowEngine) {
+            br.com.archflow.engine.api.FlowEngine flowEngine,
+            org.springframework.beans.factory.ObjectProvider<
+                    br.com.archflow.api.admin.observability.impl.TraceStoreRecorder> traceRecorders) {
         // AuditRepository é opcional: presente quando archflow.persistence.jdbc.enabled=true
         // (JdbcAuditRepository) — aí as consultas de auditoria da observabilidade passam a
         // ler do banco em vez de ficarem vazias. ObjectProvider evita exigir o bean.
         // O FlowEngine é o que faz o "Parar" do Running parar de fato (RCHFLW-72).
-        return new ObservabilityService(metricsCollector, traceStore, auditRepository.getIfAvailable(),
-                eventStreamRegistry, runningFlowsRegistry, flowEngine);
+        ObservabilityService service = new ObservabilityService(metricsCollector, traceStore,
+                auditRepository.getIfAvailable(), eventStreamRegistry, runningFlowsRegistry, flowEngine);
+        // O "Parar" do Running entra no trace como cancelado, não como erro (RCHFLW-210).
+        traceRecorders.ifAvailable(service::setTraces);
+        return service;
     }
 
     // =========================================================================
