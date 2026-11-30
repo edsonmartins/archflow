@@ -28,6 +28,8 @@ interface AuthState {
     token: string | null;
     loading: boolean;
     error: string | null;
+    /** O `code` da recusa do login (ex.: INVALID_CREDENTIALS), para a tela traduzir (RCHFLW-213). */
+    errorCode: string | null;
 
     login: (username: string, password: string) => Promise<void>;
     logout: () => Promise<void>;
@@ -41,9 +43,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     token: sessionStorage.getItem('archflow_token'),
     loading: false,
     error: null,
+    errorCode: null,
 
     login: async (username, password) => {
-        set({ loading: true, error: null });
+        set({ loading: true, error: null, errorCode: null });
         try {
             const { token, refreshToken } = await authApi.login(username, password);
             sessionStorage.setItem('archflow_token', token);
@@ -51,7 +54,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             set({ token, loading: false });
             await get().loadUser();
         } catch (e) {
-            set({ loading: false, error: e instanceof Error ? e.message : 'Login failed' });
+            const details = e && typeof e === 'object' ? (e as { details?: Record<string, unknown> | null }).details : null;
+            const code = typeof details?.code === 'string' ? details.code : null;
+            set({ loading: false, error: e instanceof Error ? e.message : 'Login failed', errorCode: code });
             throw e;
         }
     },
@@ -91,6 +96,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
     },
 
-    clearError: () => set({ error: null }),
+    clearError: () => set({ error: null, errorCode: null }),
     isAuthenticated: () => !!get().token,
 }));

@@ -87,7 +87,8 @@ public class AuthControllerImpl implements AuthController {
             log.warn("Authentication failed for user {}: {}", request.username(), e.getMessage());
             auditTrail.record(null, request.username(), AuditAction.LOGIN_FAILED,
                     "auth", request.username(), false, "Invalid username or password", null);
-            throw new AuthenticationException("Invalid username or password", e);
+            throw new AuthenticationException(AuthenticationException.INVALID_CREDENTIALS,
+                    "Invalid username or password", e);
         }
     }
 

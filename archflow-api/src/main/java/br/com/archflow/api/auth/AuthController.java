@@ -60,12 +60,30 @@ public interface AuthController {
      * Exception thrown when authentication fails.
      */
     class AuthenticationException extends RuntimeException {
+        /** Login recusado (usuário inexistente, senha errada, conta desativada — sem dizer qual). */
+        public static final String INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
+
+        /**
+         * O caso da recusa, para a UI traduzir (RCHFLW-213) — a {@code message} continua a frase em inglês para
+         * clientes de API. Nulo quando o caso não tem código.
+         */
+        private final String code;
+
         public AuthenticationException(String message) {
-            super(message);
+            this(message, (Throwable) null);
         }
 
         public AuthenticationException(String message, Throwable cause) {
+            this(null, message, cause);
+        }
+
+        public AuthenticationException(String code, String message, Throwable cause) {
             super(message, cause);
+            this.code = code;
+        }
+
+        public String getCode() {
+            return code;
         }
     }
 }

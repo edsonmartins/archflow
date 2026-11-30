@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -76,8 +77,14 @@ public class AuthService {
     public AuthenticationResult authenticate(String username, String password) {
         log.info("Authentication attempt for user: {}", username);
 
+        // O nome de login é comparado como o convite o grava (RCHFLW-211): sem espaços nas pontas e em
+        // minúsculas — o convite normaliza o e-mail assim (WorkspaceUserService.normalizeEmail) e o admin do
+        // bootstrap é "admin". Quem digitava "Joao.Silva@…" recebia "senha inválida", embora o convite já
+        // tratasse "JOAO.SILVA@…" como o mesmo e-mail.
+        String login = normalizeLogin(username);
+
         // Find user
-        User user = userRepository.findByUsername(username)
+        User user = userRepository.findByUsername(login)
                 .orElseThrow(() -> new AuthenticationException("Invalid username or password"));
 
         // Convidado que ainda não aceitou: a mensagem diz o que fazer, em vez de "conta desativada".
@@ -578,5 +585,10 @@ public class AuthService {
         public AuthenticationException(String message, Throwable cause) {
             super(message, cause);
         }
+    }
+
+    /** O nome de login como os usuários são gravados: sem espaços nas pontas e em minúsculas. */
+    static String normalizeLogin(String username) {
+        return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
     }
 }

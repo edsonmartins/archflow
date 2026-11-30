@@ -75,11 +75,14 @@ public class SpringAuthController {
     @ExceptionHandler(AuthController.AuthenticationException.class)
     public ResponseEntity<Map<String, String>> handleAuthException(AuthController.AuthenticationException ex,
                                                                    HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(Map.of(
-                        "error", "Unauthorized",
-                        "message", ex.getMessage(),
-                        "path", request.getRequestURI()
-                ));
+        Map<String, String> body = new java.util.LinkedHashMap<>();
+        body.put("error", "Unauthorized");
+        // O caso, quando há: a UI traduz por ele (RCHFLW-213); "message" segue em inglês para clientes de API.
+        if (ex.getCode() != null) {
+            body.put("code", ex.getCode());
+        }
+        body.put("message", ex.getMessage());
+        body.put("path", request.getRequestURI());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
     }
 }

@@ -75,7 +75,20 @@ class AuthControllerImplTest {
 
             assertThatThrownBy(() -> controller.login(request))
                     .isInstanceOf(AuthController.AuthenticationException.class)
-                    .hasMessageContaining("Invalid username or password");
+                    .hasMessageContaining("Invalid username or password")
+                    // RCHFLW-213: o código vai no 401, e a UI traduz por ele.
+                    .extracting(e -> ((AuthController.AuthenticationException) e).getCode())
+                    .isEqualTo(AuthController.AuthenticationException.INVALID_CREDENTIALS);
+        }
+
+        @Test
+        @DisplayName("refresh recusado não leva o código de credenciais inválidas")
+        void refreshRefusalHasNoCredentialsCode() {
+            when(authService.refreshToken("x")).thenThrow(new AuthService.AuthenticationException("Token expired"));
+
+            assertThatThrownBy(() -> controller.refreshToken(new RefreshTokenRequest("x")))
+                    .extracting(e -> ((AuthController.AuthenticationException) e).getCode())
+                    .isNull();
         }
     }
 
