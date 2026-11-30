@@ -39,6 +39,7 @@ const ROUTES: Record<string, string> = {
     conversations: '/conversations',
     approvals: '/approvals',
     templates: '/templates',
+    knowledge: '/knowledge',
     // marketplace removido — decisão 0.2 do plano de homologação (rota desativada em App.tsx)
     'dynamic-workflow': '/playground/orchestration',
     'ag-ui': '/playground/ag-ui',
@@ -556,6 +557,16 @@ export default function CopilotAppOperator() {
     useAgentContext({
         description: 'Pages you can open with navigateTo (page key)',
         value: Object.keys(ROUTES),
+    })
+    // RCHFLW-221, opção (B) decidida em 30/11: o chat não lê o conteúdo de uma base (nenhum trecho vai ao modelo);
+    // orienta onde o usuário vê. Buscar e trazer trechos ao chat (opção A) é governança e fica para o Edson.
+    useAgentContext({
+        description: 'Knowledge base content (how to answer questions about what a knowledge base says)',
+        value: 'You cannot read the documents of a knowledge base. When asked what a base or document says, say '
+            + 'that YOU cannot read it (first person) and tell the user where to see it, using the menu names of '
+            + 'the user\'s language — in Portuguese: menu "Conhecimento" (navigateTo "knowledge") → pick the base → '
+            + 'the eye icon "Ver conteúdo" on a document shows its indexed text, and the "Buscar" tab searches it. '
+            + 'Never announce a search you do not perform.',
     })
     // O total vem pronto (RCHFLW-208): com 352 fluxos o modelo contava a lista e afirmava 256. Só com a lista
     // carregada — vazia por carregamento ou falha não é "0 fluxos" —, como as bases de conhecimento abaixo.

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useAgent, useCopilotKit } from '@copilotkit/react-core/v2'
 import { notifications } from '@mantine/notifications'
+import { EDITOR_PERSISTENT_NOTIFICATION_POSITION } from '../../lib/editorNotifications'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useFlowStore } from '../FlowCanvas/store/useFlowStore'
@@ -59,7 +60,12 @@ let lastOutcomeId: string | null = null
 function showGenerationOutcome(options: Omit<Parameters<typeof notifications.show>[0], 'id'>): void {
     hideGenerationOutcome()
     lastOutcomeId = `${newCopilotGenerateNotificationId()}-outcome`
-    notifications.show({ ...options, id: lastOutcomeId })
+    // Os que não fecham sozinhos saem do canto do cabeçalho, onde cobriam o "Gerar com IA" (RCHFLW-230).
+    notifications.show({
+        ...options,
+        id: lastOutcomeId,
+        ...(options.autoClose === false ? { position: EDITOR_PERSISTENT_NOTIFICATION_POSITION } : {}),
+    })
 }
 
 export function hideGenerationOutcome(): void {
