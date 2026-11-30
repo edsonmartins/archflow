@@ -2,6 +2,7 @@ import { useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams, type BlockerFunction } from 'react-router-dom'
 import { useTranslation }    from 'react-i18next'
 import { notifications }     from '@mantine/notifications'
+import { EDITOR_PERSISTENT_NOTIFICATION_POSITION } from '../lib/editorNotifications'
 import { LONG_NOTIFICATION_STYLES } from '../lib/longNotification'
 import { Badge, Button, Group, Modal, Paper, Stack, Text, Textarea } from '@mantine/core'
 import {
@@ -541,6 +542,7 @@ export function WorkflowEditor() {
       styles: LONG_NOTIFICATION_STYLES,
       color:   'orange',
       autoClose: false,
+      position: EDITOR_PERSISTENT_NOTIFICATION_POSITION,
     })
   }, [t])
 
@@ -810,6 +812,7 @@ export function WorkflowEditor() {
           styles: LONG_NOTIFICATION_STYLES,
           color:   'red',
           autoClose: false,
+          position: EDITOR_PERSISTENT_NOTIFICATION_POSITION,
         })
         return
       }

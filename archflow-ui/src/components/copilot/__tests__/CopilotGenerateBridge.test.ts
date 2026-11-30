@@ -516,6 +516,8 @@ describe('lacunas chegam ao usuário (RCHFLW-153)', () => {
       message: 'Montei Entrada e Gerar Proposta. — editor.ai.gaps',
       // Com id próprio, para o editor fechá-lo ao abrir o "Gerar com IA" de novo (RCHFLW-230).
       id: expect.stringMatching(/-outcome$/),
+      // Fora do canto do cabeçalho, onde cobria o "Gerar com IA" (RCHFLW-230).
+      position: 'bottom-center',
     })
     expect(notificationsMock.show).not.toHaveBeenCalledWith(expect.objectContaining({ color: 'teal' }))
   })
@@ -645,5 +647,24 @@ describe('CopilotGenerateBridge — o aviso do desfecho não fica sobre o "Gerar
     notificationsMock.hide.mockClear()
     hideGenerationOutcome()
     expect(notificationsMock.hide).not.toHaveBeenCalled()
+  })
+})
+
+describe('CopilotGenerateBridge — onde fica o aviso do desfecho (RCHFLW-230, opção c)', () => {
+  it('o aviso que não fecha sozinho vai para baixo ao centro; o "montado" (que fecha sozinho) fica no padrão', async () => {
+    kit.runAgent.mockImplementation(async () => { summary('Descreva o processo, por favor.') })
+    await act(async () => { requestCopilotGeneration('asdkjh', 'toast-a') })
+    const vazio = notificationsMock.show.mock.calls.map(c => c[0]).find(o => o.title === 'editor.ai.doneEmpty')
+    expect(vazio).toMatchObject({ autoClose: false, position: 'bottom-center' })
+
+    notificationsMock.show.mockClear()
+    kit.runAgent.mockImplementation(async () => {
+      buildOnCanvas([node('a', 'input', 'Entrada'), node('b', 'output', 'Saída')], [edge('a', 'b')])
+      summary('Montei Entrada e Saída.')
+    })
+    await act(async () => { requestCopilotGeneration('receber e devolver', 'toast-b') })
+    const montado = notificationsMock.show.mock.calls.map(c => c[0]).find(o => o.title === 'editor.ai.done')
+    expect(montado).toBeTruthy()
+    expect(montado.position).toBeUndefined()
   })
 })

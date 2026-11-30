@@ -115,6 +115,8 @@ describe('WorkflowEditor — Executar impedido', () => {
       title: 'editor.notif.runBlocked',
       message: 'editor.notif.runBlockedNotExecutable["Agente de vendas" (agent)]',
       color: 'red',
+      // Não fecha sozinho: fica embaixo ao centro, fora do "Executar" (RCHFLW-230).
+      position: 'bottom-center',
     }))
     expect(within(document.body).queryByTestId('run-input-confirm')).toBeNull()
     expect(workflowApiMock.update).not.toHaveBeenCalled()
