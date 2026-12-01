@@ -183,11 +183,10 @@ export default function AppLayout() {
     const navWidth = navCollapsed ? 84 : 232;
 
     return (
-        // key forces AppShell to re-evaluate navbar.width. Some Mantine
-        // v7 builds don't re-apply the CSS variable when only width
-        // changes; remounting on toggle is the safe escape hatch.
+        // Sem `key`: remontar o AppShell a cada recolher/expandir o menu descartava a tela inteira — edição não
+        // salva do editor, log do AG-UI Runner, conversa do Copilot (RCHFLW-235). O Mantine 9 reaplica a
+        // variável de largura quando navbar.width muda (AppShellMediaStyles re-renderiza com o prop).
         <AppShell
-            key={navCollapsed ? 'collapsed' : 'expanded'}
             // "alt": a sidebar ocupa a altura toda e a marca mora no topo dela,
             // em vez de o header branco atravessar por cima do painel colorido.
             layout="alt"

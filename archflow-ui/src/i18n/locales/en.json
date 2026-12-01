@@ -425,6 +425,8 @@
             "saved": "Saved",
             "savedMsg": "Workflow saved successfully",
             "saveError": "Error",
+            "saveErrorNotFound": "This flow no longer exists (it was deleted in another tab or by someone else). Copy what you need from the Code tab; saving here will not work.",
+            "saveErrorForbidden": "Your role does not allow saving this flow. Ask an administrator for edit access.",
             "saveErrorMsg": "Failed to save workflow",
             "execStarted": "Execution started",
             "execStartedMsg": "Execution ID: {{id}}",
@@ -462,6 +464,8 @@
             "runBlockedInvalidDecision": "Decision the engine refuses: {{fields}}.",
             "runBlockedInvalidBranch": "Edge on a branch the node does not declare — no value reaches it, and the run would end without going there: {{edges}}. Pick one of the branches on the edge or declare the case on the node.",
             "invalidBranchEdge": "\"{{source}}\" → \"{{target}}\" on branch «{{branch}}» (node branches: {{options}})",
+            "runBlockedMissingBranch": "Edge without a branch leaving a Condition or Switch — its target would always run, whatever the result: {{edges}}. Pick the branch on the edge or remove it.",
+            "missingBranchEdge": "\"{{source}}\" → \"{{target}}\" (node branches: {{options}})",
             "runBlockedDanglingConnection": "Connection to a step that does not exist: {{edges}}. Fix the target (Code tab) or remove the connection.",
             "runBlockedCycle": "The flow has a cycle, and the engine does not run flows with cycles: {{path}}. Remove one of the edges in the cycle.",
             "decisionProblem": {
