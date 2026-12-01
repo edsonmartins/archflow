@@ -1,10 +1,15 @@
 {
+    "errors": {
+        "serverUnreachable": "O servidor não respondeu. Confira a conexão e tente de novo em instantes."
+    },
     "acceptInvite": {
         "title": "Aceitar convite",
         "subtitle": "Defina a senha do seu acesso. Ela precisa ter pelo menos {{min}} caracteres.",
         "password": "Senha",
         "confirm": "Confirme a senha",
         "tooShort": "Pelo menos {{min}} caracteres",
+        "blank": "A senha não pode ser só espaços.",
+        "linkUsed": "Este link de convite já foi usado ou não é válido. Se você já ativou o acesso, entre pelo login; senão, peça um novo convite ao administrador.",
         "mismatch": "As senhas não conferem",
         "submit": "Ativar acesso",
         "done": "Acesso ativado. Entre com o usuário {{username}} e a senha que você definiu.",
@@ -911,6 +916,8 @@
         }
     },
     "triggers": {
+        "operation": "Operação",
+        "operationHint": "A operação do agente que o gatilho chama.",
         "subtitle": "Invocações recorrentes de agentes num agendamento cron do Quartz.",
         "listTitle": "Gatilhos",
         "listHint": "Clique numa linha para editar; use os ícones para disparar, editar ou excluir",
@@ -1357,6 +1364,13 @@
                 }
             },
             "tenantNew": {
+                "sectors": {
+                    "FoodDistribution": "Distribuição de alimentos",
+                    "Legal": "Jurídico",
+                    "Healthcare": "Saúde",
+                    "Fintech": "Fintech",
+                    "Other": "Outro"
+                },
                 "title": "Criar tenant",
                 "subtitle": "Provisione uma organização com os limites do plano e o primeiro administrador.",
                 "identityHint": "Como o tenant se chama e quem o administra.",
@@ -1375,6 +1389,8 @@
                     "name": "Nome do tenant",
                     "id": "ID do tenant",
                     "idHint": "Slug URL-safe, precisa ser único",
+                    "idInvalid": "Use só letras sem acento, números, _ ou - (até 64).",
+                    "emailInvalid": "E-mail inválido.",
                     "email": "E-mail do admin",
                     "emailHint": "O convite será enviado para este e-mail",
                     "sector": "Setor",
@@ -2606,6 +2622,7 @@
             "proposal": "Proposta",
             "editBeforeApprove": "Editar antes de aprovar",
             "yourDecision": "Sua decisão",
+            "onlyAdminsDecide": "Só administradores decidem aprovações. Você pode acompanhar o pedido, mas não aprovar, editar ou recusar.",
             "commentPlaceholder": "Comentário opcional (livre)",
             "approve": "Aprovar",
             "saveAndApprove": "Salvar e aprovar",

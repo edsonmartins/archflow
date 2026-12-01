@@ -1,5 +1,6 @@
 import { mensagemDoCorpoDeErro } from '../lib/errorMessage';
 import { loginPathFor } from '../lib/sessionNavigation';
+import { fetchOuFalhaDeRede } from '../lib/networkError';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
@@ -118,7 +119,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
     if (impersonating && !headers.has('X-Impersonate-Tenant')) {
         headers.set('X-Impersonate-Tenant', impersonating);
     }
-    return fetch(url, { ...options, headers });
+    return fetchOuFalhaDeRede(url, { ...options, headers });
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -138,7 +139,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
         headers['X-Impersonate-Tenant'] = impersonating;
     }
 
-    const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    const response = await fetchOuFalhaDeRede(`${API_BASE}${path}`, { ...options, headers });
 
     // O 401 do próprio POST /auth/login é senha errada, não sessão que caiu: segue como erro comum, com a
     // mensagem do backend no formulário. Antes ele recarregava a página no /login sem o ?from=, e o acerto
