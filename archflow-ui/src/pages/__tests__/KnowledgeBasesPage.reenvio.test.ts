@@ -97,6 +97,51 @@ async function escolherArquivo() {
   })
 }
 
+describe('KnowledgeBasesPage — trocar de base (RCHFLW-239)', () => {
+  it('a busca da base anterior não aparece na nova, e a nova busca não manda a versão da anterior', async () => {
+    knowledgeApiMock.listBases.mockResolvedValue([
+      { id: 'kb-1', tenantId: 't', workspaceId: null, name: 'Políticas', createdAt: '2026-11-25T09:00:00Z' },
+      { id: 'kb-2', tenantId: 't', workspaceId: null, name: 'Vazia', createdAt: '2026-11-25T08:00:00Z' },
+    ])
+    knowledgeApiMock.versions.mockResolvedValue([
+      { id: 'v-old', knowledgeBaseId: 'kb-1', status: 'INACTIVE', createdAt: '', chunkCount: 1 },
+    ])
+    knowledgeApiMock.search.mockResolvedValue([
+      { chunkId: 'c-1', documentId: 'doc-1', content: 'Trocas em até 7 dias', score: 0.9, position: 0 },
+    ])
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(h(MantineProvider, null, h(MemoryRouter, null, h(KnowledgeBasesPage))))
+    })
+    await waitFor(() => expect(knowledgeApiMock.listDocuments).toHaveBeenCalledWith('kb-1'))
+    const aba = [...document.querySelectorAll('[role="tab"]')].find(e => /search/i.test(e.textContent ?? ''))
+    if (aba) await act(async () => { fireEvent.click(aba) })
+    const campo = await waitFor(() => {
+      const found = document.querySelector('input[placeholder], input[type="search"]') as HTMLInputElement | null
+      expect(found).not.toBeNull()
+      return found!
+    })
+    await act(async () => { fireEvent.change(campo, { target: { value: 'troca' } }) })
+    await act(async () => { fireEvent.keyDown(campo, { key: 'Enter' }) })
+    await waitFor(() => expect(document.body.textContent).toContain('Trocas em até 7 dias'))
+
+    const baseB = [...document.querySelectorAll('*')].find(e => e.children.length === 0 && e.textContent === 'Vazia')
+    await act(async () => { fireEvent.click(baseB!) })
+    await waitFor(() => expect(knowledgeApiMock.listDocuments).toHaveBeenCalledWith('kb-2'))
+    // Deixa o carregamento da base nova terminar: durante ele a aba mostra o indicador, não os resultados.
+    await act(async () => { await new Promise(r => setTimeout(r, 100)) })
+    // Abre a aba Buscar da base nova, como no QA8.
+    const abaDaNova = [...document.querySelectorAll('[role="tab"]')].find(e => /search/i.test(e.textContent ?? ''))
+    if (abaDaNova) await act(async () => { fireEvent.click(abaDaNova) })
+
+    expect(document.body.textContent).not.toContain('Trocas em até 7 dias')
+    const campoDaNova = document.querySelector('input[placeholder], input[type="search"]') as HTMLInputElement | null
+    expect(campoDaNova?.value ?? '').toBe('')
+  })
+})
+
 describe('KnowledgeBasesPage — reenvio do mesmo conteúdo', () => {
   it('avisa que o conteúdo já estava na base e recarrega a lista', async () => {
     knowledgeApiMock.ingest.mockResolvedValue({
@@ -199,47 +244,3 @@ describe('KnowledgeBasesPage — arquivo vazio (RCHFLW-194)', () => {
   })
 })
 
-describe('KnowledgeBasesPage — trocar de base (RCHFLW-239)', () => {
-  it('a busca da base anterior não aparece na nova, e a nova busca não manda a versão da anterior', async () => {
-    knowledgeApiMock.listBases.mockResolvedValue([
-      { id: 'kb-1', tenantId: 't', workspaceId: null, name: 'Políticas', createdAt: '2026-11-25T09:00:00Z' },
-      { id: 'kb-2', tenantId: 't', workspaceId: null, name: 'Vazia', createdAt: '2026-11-25T08:00:00Z' },
-    ])
-    knowledgeApiMock.versions.mockResolvedValue([
-      { id: 'v-old', knowledgeBaseId: 'kb-1', status: 'INACTIVE', createdAt: '', chunkCount: 1 },
-    ])
-    knowledgeApiMock.search.mockResolvedValue([
-      { chunkId: 'c-1', documentId: 'doc-1', content: 'Trocas em até 7 dias', score: 0.9, position: 0 },
-    ])
-    container = document.createElement('div')
-    document.body.appendChild(container)
-    root = createRoot(container)
-    await act(async () => {
-      root!.render(h(MantineProvider, null, h(MemoryRouter, null, h(KnowledgeBasesPage))))
-    })
-    await waitFor(() => expect(knowledgeApiMock.listDocuments).toHaveBeenCalledWith('kb-1'))
-    const aba = [...document.querySelectorAll('[role="tab"]')].find(e => /search/i.test(e.textContent ?? ''))
-    if (aba) await act(async () => { fireEvent.click(aba) })
-    const campo = await waitFor(() => {
-      const found = document.querySelector('input[placeholder], input[type="search"]') as HTMLInputElement | null
-      expect(found).not.toBeNull()
-      return found!
-    })
-    await act(async () => { fireEvent.change(campo, { target: { value: 'troca' } }) })
-    await act(async () => { fireEvent.keyDown(campo, { key: 'Enter' }) })
-    await waitFor(() => expect(document.body.textContent).toContain('Trocas em até 7 dias'))
-
-    const baseB = [...document.querySelectorAll('*')].find(e => e.children.length === 0 && e.textContent === 'Vazia')
-    await act(async () => { fireEvent.click(baseB!) })
-    await waitFor(() => expect(knowledgeApiMock.listDocuments).toHaveBeenCalledWith('kb-2'))
-    // Deixa o carregamento da base nova terminar: durante ele a aba mostra o indicador, não os resultados.
-    await act(async () => { await new Promise(r => setTimeout(r, 100)) })
-    // Abre a aba Buscar da base nova, como no QA8.
-    const abaDaNova = [...document.querySelectorAll('[role="tab"]')].find(e => /search/i.test(e.textContent ?? ''))
-    if (abaDaNova) await act(async () => { fireEvent.click(abaDaNova) })
-
-    expect(document.body.textContent).not.toContain('Trocas em até 7 dias')
-    const campoDaNova = document.querySelector('input[placeholder], input[type="search"]') as HTMLInputElement | null
-    expect(campoDaNova?.value ?? '').toBe('')
-  })
-})
