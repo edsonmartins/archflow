@@ -16,6 +16,7 @@ import { UsageBar } from '../../../components/admin/UsageBar'
 import { confirmAction, confirmWithText } from '../../../lib/confirm'
 import { PLAN_COLORS, TENANT_STATUS_COLORS } from './tenantColors'
 import { AllowedModelsInput } from './AllowedModelsInput'
+import { mensagemTraduzida } from '../../../lib/serverMessages'
 
 export default function TenantDetail() {
   const { id } = useParams<{ id: string }>()
@@ -39,7 +40,7 @@ export default function TenantDetail() {
         if (!cancelled) setTenant(dto)
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : t('admin.superadmin.tenantDetail.loadFailed'))
+        if (!cancelled) setError(mensagemTraduzida(e, t, t('admin.superadmin.tenantDetail.loadFailed')))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -70,7 +71,7 @@ export default function TenantDetail() {
       }
       await reload()
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('admin.superadmin.tenantDetail.updateFailed'))
+      setError(mensagemTraduzida(e, t, t('admin.superadmin.tenantDetail.updateFailed')))
     } finally {
       setSubmitting(false)
     }
@@ -100,7 +101,7 @@ export default function TenantDetail() {
       notifications.show({ title: t('admin.superadmin.tenantDetail.deleted'), message: tenant.name, color: 'red' })
       navigate('/admin/tenants')
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('admin.superadmin.tenantDetail.deleteFailed'))
+      setError(mensagemTraduzida(e, t, t('admin.superadmin.tenantDetail.deleteFailed')))
     } finally {
       setSubmitting(false)
     }
@@ -129,7 +130,7 @@ export default function TenantDetail() {
       setEditingModels(null)
       notifications.show({ title: t('admin.superadmin.tenantDetail.modelsSaved'), message: tenant.name, color: 'teal' })
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('admin.superadmin.tenantDetail.updateFailed'))
+      setError(mensagemTraduzida(e, t, t('admin.superadmin.tenantDetail.updateFailed')))
     } finally {
       setSubmitting(false)
     }

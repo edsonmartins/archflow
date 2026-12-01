@@ -518,7 +518,7 @@ export default function CopilotAppOperator() {
 
     /** Toast vermelho e a recusa que volta ao agente (ver ToolRefusal). */
     const refuse = (tool: string, error: string, extra: Omit<ToolRefusal, 'ok' | 'error'> = {}): ToolRefusal => {
-        notifications.show({ color: 'red', message: `${tool} failed — ${error}` })
+        notifications.show({ color: 'red', message: t('copilot.toasts.toolFailed', { tool, error }) })
         return { ok: false, error, ...extra }
     }
     // Shared workflow list (deduped fetch in the store) instead of a private
@@ -730,7 +730,7 @@ export default function CopilotAppOperator() {
                     steps: [],
                     configuration: {},
                 })
-                notifications.show({ color: 'teal', message: `Created flow "${wf.metadata?.name ?? wf.id}"` })
+                notifications.show({ color: 'teal', message: t('copilot.toasts.created', { name: wf.metadata?.name ?? wf.id }) })
                 // A lista do contexto (e o total) passa a ter o fluxo novo (RCHFLW-208).
                 useWorkflowStore.getState().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a anterior */ })
                 // Com outro fluxo aberto, o canvas dele segue montado (e registrado) até o editor trocar de
@@ -741,7 +741,7 @@ export default function CopilotAppOperator() {
                 navigate(`/editor/${wf.id}`)
                 return { workflowId: wf.id, name: wf.metadata?.name ?? name ?? wf.id }
             } catch (e) {
-                notifications.show({ color: 'red', message: `Create failed: ${String(e)}` })
+                notifications.show({ color: 'red', message: t('copilot.toasts.createFailed', { error: String(e) }) })
                 // Relançar sozinho não encerra o laço: o CopilotKit pede a rodada seguinte se QUALQUER
                 // ferramenta do lote der certo com followUp, e o modelo costuma mandar createFlow + addNode no
                 // mesmo lote. Por isso o lote é marcado, e o guardEdit recusa o addNode/connectNodes dele — sem
@@ -824,13 +824,13 @@ export default function CopilotAppOperator() {
                 createdByCopilotRef.current.add(id)
                 if (insertBefore !== undefined) {
                     const rewiredEdges = canvas.insertBefore(id, insertBefore) ?? 0
-                    notifications.show({ color: 'teal', message: `Added "${nodeType}" node (${id}) before ${insertBefore}` })
+                    notifications.show({ color: 'teal', message: t('copilot.toasts.addedBefore', { nodeType, id, before: insertBefore }) })
                     return {
                         ok: true, id, nodeType, label: label ?? nodeType, queued: false,
                         insertedBefore: insertBefore, rewiredEdges,
                     }
                 }
-                notifications.show({ color: 'teal', message: `Added "${nodeType}" node (${id})` })
+                notifications.show({ color: 'teal', message: t('copilot.toasts.added', { nodeType, id }) })
                 return { ok: true, id, nodeType, label: label ?? nodeType, queued: false }
             }
             // O id é escolhido já na fila (e não na drenagem): é por ele que um connectNodes enfileirado
@@ -842,7 +842,7 @@ export default function CopilotAppOperator() {
             })
             notifications.show({
                 color: 'blue',
-                message: `Queued "${nodeType}" (${id}) — create or open a flow in the editor to apply it.`,
+                message: t('copilot.toasts.queuedNode', { nodeType, id }),
             })
             return { ok: true, id, nodeType, label: label ?? nodeType, queued: true }
         },
@@ -897,11 +897,11 @@ export default function CopilotAppOperator() {
                         ?? duplicateError(sourceId, targetId, branch, queuedEdges)
                         ?? branchTakenError(sourceId, targetId, branch, queuedBranches, queuedEdges)
                 if (refused) {
-                    notifications.show({ color: 'red', message: `Connect failed — ${refused}` })
+                    notifications.show({ color: 'red', message: t('copilot.toasts.connectFailed', { error: refused }) })
                     return { ok: false, error: refused, nodes: queued, ...(queuedBranches ? { branches: queuedBranches } : {}) }
                 }
                 store.enqueueCanvasOp({ kind: 'connect', sourceId, targetId, ...(branch !== undefined ? { branch } : {}) })
-                notifications.show({ color: 'blue', message: 'Queued connection — open a flow to apply it.' })
+                notifications.show({ color: 'blue', message: t('copilot.toasts.queuedConnection') })
                 return { ok: true, sourceId, targetId, ...(branch !== undefined ? { branch } : {}), queued: true }
             }
             const nodes = canvas.listNodes()
@@ -922,10 +922,10 @@ export default function CopilotAppOperator() {
             // RCHFLW-149: o canvas devolve false quando não guardou a aresta — e o agente ouve isso, não um ok.
             if (error || !canvas.connectNodes(sourceId, targetId, branch)) {
                 const message = error ?? `the canvas did not keep the edge ${sourceId} -> ${targetId}`
-                notifications.show({ color: 'red', message: `Connect failed — ${message}` })
+                notifications.show({ color: 'red', message: t('copilot.toasts.connectFailed', { error: message }) })
                 return { ok: false, error: message, nodes, ...(branches?.length ? { branches } : {}) }
             }
-            notifications.show({ color: 'teal', message: `Connected ${sourceId} → ${targetId}${branch ? ` (${branch})` : ''}` })
+            notifications.show({ color: 'teal', message: t('copilot.toasts.connected', { source: sourceId, target: targetId, branch: branch ? ` (${branch})` : '' }) })
             return { ok: true, sourceId, targetId, ...(branch !== undefined ? { branch } : {}), queued: false }
         },
     })
@@ -986,7 +986,7 @@ export default function CopilotAppOperator() {
             if (canvas) {
                 const result = canvas.configureNode(nodeId, { config: patch.set, unset: patch.unset, label: newLabel })
                 if (!result) return refuse(tool, `unknown node id: ${nodeId}`, { nodes })
-                notifications.show({ color: 'teal', message: `Configured "${newLabel ?? node.label}" (${nodeId})` })
+                notifications.show({ color: 'teal', message: t('copilot.toasts.configured', { label: newLabel ?? node.label, id: nodeId }) })
                 return {
                     ok: true, nodeId, label: newLabel ?? node.label,
                     config: visibleConfig(node.nodeType, result), queued: false,
@@ -999,7 +999,7 @@ export default function CopilotAppOperator() {
                 merged = applyConfig(op.config, patch)
                 return { ...op, config: merged, ...(newLabel !== undefined ? { label: newLabel } : {}) }
             }))
-            notifications.show({ color: 'blue', message: `Queued configuration for "${newLabel ?? node.label}"` })
+            notifications.show({ color: 'blue', message: t('copilot.toasts.queuedConfiguration', { label: newLabel ?? node.label }) })
             return {
                 ok: true, nodeId, label: newLabel ?? node.label,
                 config: visibleConfig(node.nodeType, merged), queued: true,
@@ -1026,7 +1026,7 @@ export default function CopilotAppOperator() {
                 if (!createdByCopilotRef.current.has(nodeId)
                     && !(await confirmCopilotNodeRemoval(t, { id: nodeId, label: node.label }))) {
                     // Recusa, não erro: o agente precisa ler que foi o usuário que disse não, para não insistir.
-                    notifications.show({ color: 'orange', message: `Kept "${node.label}" (${nodeId})` })
+                    notifications.show({ color: 'orange', message: t('copilot.toasts.kept', { label: node.label, id: nodeId }) })
                     return {
                         ok: false, declined: true,
                         error: `the user declined removing node ${nodeId}: it was already in the flow; keep it`,
@@ -1043,7 +1043,7 @@ export default function CopilotAppOperator() {
                 const removedEdges = live.listEdges()
                     .filter(e => e.sourceId === nodeId || e.targetId === nodeId).length
                 if (!live.removeNode(nodeId)) return refuse(tool, `unknown node id: ${nodeId}`, { nodes: liveNodes })
-                notifications.show({ color: 'teal', message: `Removed "${node.label}" (${nodeId})` })
+                notifications.show({ color: 'teal', message: t('copilot.toasts.removed', { label: node.label, id: nodeId }) })
                 return { ok: true, nodeId, removedEdges, queued: false }
             }
             const queued = queuedNodeRefs()
@@ -1060,7 +1060,7 @@ export default function CopilotAppOperator() {
                 if (touches) removedEdges++
                 return !touches
             }))
-            notifications.show({ color: 'blue', message: `Removed queued node ${nodeId}` })
+            notifications.show({ color: 'blue', message: t('copilot.toasts.removedQueuedNode', { id: nodeId }) })
             return { ok: true, nodeId, removedEdges, queued: true }
         },
     })
@@ -1091,7 +1091,7 @@ export default function CopilotAppOperator() {
                 const removedBranches = branchesBetween(sourceId, targetId, branch, edges)
                 const removed = canvas.removeEdge(sourceId, targetId, branch)
                 if (!removed) return refuse(tool, `no edge ${edgeLabel(sourceId, targetId, branch)}`, { edges })
-                notifications.show({ color: 'teal', message: `Removed edge ${edgeLabel(sourceId, targetId, branch)}` })
+                notifications.show({ color: 'teal', message: t('copilot.toasts.removedEdge', { edge: edgeLabel(sourceId, targetId, branch) }) })
                 return {
                     ok: true, sourceId, targetId, removed, queued: false,
                     ...(removedBranches.length ? { removedBranches } : {}),
@@ -1116,7 +1116,7 @@ export default function CopilotAppOperator() {
             }
             const removedBranches = branchesBetween(sourceId, targetId, branch, edges)
             rewriteQueue(ops => ops.filter(op => !isMatch(op)))
-            notifications.show({ color: 'blue', message: `Removed queued edge ${edgeLabel(sourceId, targetId, branch)}` })
+            notifications.show({ color: 'blue', message: t('copilot.toasts.removedQueuedEdge', { edge: edgeLabel(sourceId, targetId, branch) }) })
             return {
                 ok: true, sourceId, targetId, removed, queued: true,
                 ...(removedBranches.length ? { removedBranches } : {}),

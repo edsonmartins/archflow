@@ -10,6 +10,7 @@ import { globalConfigApi, tenantApi, type PlanDefaults } from '../../../services
 import { PageHeader } from '../../../components/PageHeader'
 import { SectionCard } from '../../../components/SectionCard'
 import { AllowedModelsInput } from './AllowedModelsInput'
+import { mensagemTraduzida } from '../../../lib/serverMessages'
 
 export default function TenantNew() {
   const navigate = useNavigate()
@@ -96,7 +97,7 @@ export default function TenantNew() {
       notifications.show({ title: t('admin.superadmin.tenantNew.created'), message: t('admin.superadmin.tenantNew.createdMsg', { name }), color: 'teal' })
       navigate('/admin/tenants')
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('admin.superadmin.tenantNew.createFailed'))
+      setError(mensagemTraduzida(e, t, t('admin.superadmin.tenantNew.createFailed')))
     } finally {
       setLoading(false)
     }
