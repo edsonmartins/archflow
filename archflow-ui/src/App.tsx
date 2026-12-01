@@ -10,6 +10,7 @@ import { useLocalStorage } from '@mantine/hooks';
 import { Notifications } from '@mantine/notifications';
 import { NOTIFICATION_MAX_HEIGHT } from './lib/longNotification';
 import { createBrowserRouter, RouterProvider, Routes, Route, Navigate } from 'react-router-dom';
+import RouteErrorPage from './pages/RouteErrorPage';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { theme } from './theme';
@@ -91,7 +92,7 @@ function App() {
  * alterações não salvas pelo useBlocker (RCHFLW-124), que só existe num router de dados — com o BrowserRouter
  * a navegação do menu descartava a edição sem aviso. A rota única '*' mantém a árvore de Routes como estava.
  */
-const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
+const router = createBrowserRouter([{ path: '*', element: <AppRoutes />, errorElement: <RouteErrorPage /> }]);
 
 /** Enquanto a página preguiçosa carrega: o "Loading..." fixo aparecia em inglês com a interface em português (QA8). */
 function RouteLoading() {
