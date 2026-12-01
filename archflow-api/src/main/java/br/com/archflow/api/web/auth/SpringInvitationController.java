@@ -33,16 +33,6 @@ public class SpringInvitationController {
         this.users = users;
     }
 
-    /**
-     * {@code GET /api/auth/invitations/status?token=...} → {@code {"status": "VALID"|"INVALID"|"EXPIRED"}}. Pública
-     * como o aceite: a página consulta ao abrir e avisa logo que o link já foi usado ou venceu (RCHFLW-241). Não
-     * consome o convite nem diz de quem ele é.
-     */
-    @GetMapping("/status")
-    public Map<String, String> status(@RequestParam(name = "token", required = false) String token) {
-        return Map.of("status", users.invitationStatus(token).name());
-    }
-
     @PostMapping("/accept")
     public AcceptInvitationResponse accept(@RequestBody(required = false) AcceptInvitationRequest request) {
         if (request == null) {
@@ -54,5 +44,15 @@ public class SpringInvitationController {
     @ExceptionHandler(WorkspaceUserException.class)
     public ResponseEntity<Map<String, Object>> handleRefusal(WorkspaceUserException ex) {
         return SpringWorkspaceController.refusal(ex);
+    }
+
+    /**
+     * {@code GET /api/auth/invitations/status?token=...} → {@code {"status": "VALID"|"INVALID"|"EXPIRED"}}. Pública
+     * como o aceite: a página consulta ao abrir e avisa logo que o link já foi usado ou venceu (RCHFLW-241). Não
+     * consome o convite nem diz de quem ele é.
+     */
+    @GetMapping("/status")
+    public Map<String, String> status(@RequestParam(name = "token", required = false) String token) {
+        return Map.of("status", users.invitationStatus(token).name());
     }
 }

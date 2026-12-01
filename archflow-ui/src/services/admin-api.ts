@@ -1,6 +1,6 @@
 import type { TenantInfo, TenantLimits, TenantUsage, PlanType } from '../stores/useTenantStore'
-import { mensagemDoCorpoDeErro } from '../lib/errorMessage'
 import { fetchOuFalhaDeRede } from '../lib/networkError'
+import { mensagemDoCorpoDeErro } from '../lib/errorMessage'
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 
