@@ -2386,6 +2386,18 @@
             }
         },
         "conversation": {
+            "stuckPending": "Ainda não saiu pelo canal — pode estar fora do ar.",
+            "resend": "Reenviar",
+            "channelDown": "O canal desta conversa está fora do ar ({{status}}): a resposta fica pendente até ele voltar.",
+            "media": {
+                "image": "imagem",
+                "audio": "áudio",
+                "video": "vídeo",
+                "document": "documento",
+                "sticker": "figurinha",
+                "location": "localização",
+                "file": "anexo"
+            },
             "delivery": {"pending": "Enviando", "sent": "Enviada", "delivered": "Entregue", "read": "Lida", "failed": "Não entregue"},
             "subtitle": "Leia o histórico, responda no canal do cliente ou transfira para um humano.",
             "transcript": "Mensagens",
@@ -2415,6 +2427,7 @@
                 "suspended": "suspenso"
             },
             "sender": {
+                "fluxo": "Fluxo (automático)",
                 "contato": "Cliente",
                 "operador": "Operador",
                 "bot": "Bot",
