@@ -243,4 +243,3 @@ describe('KnowledgeBasesPage — arquivo vazio (RCHFLW-194)', () => {
     expect(knowledgeApiMock.upload).not.toHaveBeenCalled()
   })
 })
-
