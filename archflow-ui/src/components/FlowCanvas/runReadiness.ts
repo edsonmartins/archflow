@@ -173,6 +173,11 @@ export interface RunBlockers {
    */
   cycle?: string[]
   /**
+   * Nós sem nenhuma aresta num fluxo que tem arestas (QA8 ED-20): o servidor recusa o fluxo, mas só depois de criar a
+   * execução — cada tentativa deixava uma execução FAILED no histórico, embora o editor já mostrasse o aviso.
+   */
+  looseNodes?: string[]
+  /**
    * O canvas não tem nenhum passo que rode (vazio, ou só notas). O motor recusa ("o fluxo precisa de ao menos um
    * passo"), mas só depois de o editor salvar e criar a execução FAILED (RCHFLW-214). Opcional, como os demais.
    */
@@ -219,6 +224,11 @@ function kindOf(step: RunCandidateStep): string {
 export function runBlockers(steps: RunCandidateStep[], connections?: RunCandidateConnection[]): RunBlockers {
   const result: RunBlockers = { notExecutable: [], missing: [], invalidExpressions: [], invalidDecisions: [] }
   if (connections) Object.assign(result, connectionBlockers(steps, connections))
+  if (connections && connections.length > 0) {
+    const ligados = new Set(connections.flatMap(c => [c.sourceId, c.targetId]))
+    const soltos = steps.filter(step => !isAnnotationStep(step) && !ligados.has(step.id))
+    if (soltos.length > 0) result.looseNodes = soltos.map(step => step.label?.trim() || step.id)
+  }
   const runnable = steps.filter(step => !isAnnotationStep(step))
   if (runnable.length === 0) result.empty = true
   for (const inv of invalidControlExpressions(runnable)) {
@@ -321,7 +331,7 @@ function findCycle(ids: string[], next: Map<string, string[]>): string[] | null 
 }
 
 export function hasRunBlockers(blockers: RunBlockers): boolean {
-  return blockers.notExecutable.length > 0 || blockers.missing.length > 0
+  return blockers.notExecutable.length > 0 || blockers.missing.length > 0 || (blockers.looseNodes?.length ?? 0) > 0
     || (blockers.invalidExpressions?.length ?? 0) > 0 || (blockers.invalidDecisions?.length ?? 0) > 0
     || (blockers.invalidBranches?.length ?? 0) > 0 || (blockers.danglingConnections?.length ?? 0) > 0
     || (blockers.cycle?.length ?? 0) > 0 || blockers.empty === true
@@ -369,6 +379,9 @@ export function runBlockersMessage(t: TFunction, blockers: RunBlockers): string 
     parts.push(t('editor.notif.runBlockedDanglingConnection', {
       edges: blockers.danglingConnections.map(d => `"${d.label}" → ${d.target}`).join(', '),
     }))
+  }
+  if (blockers.looseNodes?.length) {
+    parts.push(t('editor.notif.runBlockedLooseNodes', { nodes: blockers.looseNodes.map(l => `"${l}"`).join(', ') }))
   }
   if (blockers.cycle?.length) {
     parts.push(t('editor.notif.runBlockedCycle', { path: blockers.cycle.map(l => `"${l}"`).join(' → ') }))

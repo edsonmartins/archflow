@@ -389,6 +389,7 @@ export function AgentFields({ nodeData, update, isAssistant, nodeId }: AgentFiel
             placeholder={herdado('maxTokens')}
             onChange={gravarNumero('maxTokens')}
             min={1}
+            allowDecimal={false} /* tokens são inteiros (QA8 ED-19: "12,7" gravava 12.7) */
             max={ctxWindow}
             step={256}
             size="xs"

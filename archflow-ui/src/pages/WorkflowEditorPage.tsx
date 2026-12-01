@@ -43,6 +43,8 @@ import { usePermissions }    from '../lib/permissions'
 import { unknownNodeTypeSteps } from '../lib/unknownNodeTypes'
 import type { WorkflowDetail } from '../services/api'
 import EmptyState            from '../components/EmptyState'
+import i18next from 'i18next'
+import { rascunhosInvalidos } from '../lib/invalidDrafts'
 
 /**
  * Floating chevron button that sits flush to the canvas edge and
@@ -134,6 +136,21 @@ function newDraft(name: string): WorkflowDetail {
     steps: [],
     configuration: {},
   }
+}
+
+/**
+ * Campo do painel com texto que não pôde ir para o documento (JSON inválido): Salvar/Executar gravariam o valor
+ * anterior e diriam "salvo", e a edição sumia no F5 (QA8 ED-19). Avisa qual campo e devolve true para parar.
+ */
+function avisarRascunhosInvalidos(): boolean {
+  const campos = rascunhosInvalidos()
+  if (campos.length === 0) return false
+  notifications.show({
+    color: 'red',
+    title: i18next.t('editor.notif.invalidDraftTitle'),
+    message: i18next.t('editor.notif.invalidDraftMsg', { fields: campos.map(c => `"${c}"`).join(', ') }),
+  })
+  return true
 }
 
 /** O PUT foi recusado porque o fluxo mudou no servidor desde que o editor o leu (RCHFLW-125). */
@@ -593,6 +610,7 @@ export function WorkflowEditor() {
 
   const handleSave = useCallback(async () => {
     if (!current) return
+    if (avisarRascunhosInvalidos()) return
     try {
       await saveWorkflow()
       notifications.show({
@@ -786,12 +804,16 @@ export function WorkflowEditor() {
         // isso: a desconexão cancela, só um pouco depois (ver StopOutcome no agui-client).
         notifications.show(desfecho === 'failed'
           ? { title: t('editor.notif.execStopError'), message: t('editor.notif.execStopErrorMsg'), color: 'red' }
+          : desfecho === 'unconfirmed'
+            ? { title: t('editor.notif.execStopUnconfirmed'), message: t('editor.notif.execStopUnconfirmedMsg'),
+                color: 'orange' }
           : desfecho === 'byDisconnect'
             ? { title: t('editor.notif.execStopping'), message: t('editor.notif.execStoppingMsg'), color: 'yellow' }
             : { title: t('editor.notif.execStopped'), message: t('editor.notif.execStoppedMsg'), color: 'yellow' })
       })
       return
     }
+    if (avisarRascunhosInvalidos()) return
     // Nó sem execução ou campo obrigatório vazio: o run nem começa, e o aviso diz qual nó (e qual campo)
     // corrigir (RCHFLW-11, RCHFLW-92). Com YAML não salvo na aba Código, o canvas não é o que vai rodar —
     // aí quem recusa é o servidor, no início da execução.
@@ -1374,8 +1396,9 @@ export function WorkflowEditor() {
           {canUpdate && (
             <button
               onClick={view === 'yaml' ? handleSaveYaml : handleSave}
-              disabled={isSaving || (view === 'yaml' && !yamlDirty)}
-              style={{ ...btnStyle, opacity: isSaving ? 0.6 : 1 }}
+              // Sem fluxo carregado não há o que salvar: o botão ficava habilitado e não fazia nada (QA8 ED-17).
+              disabled={isSaving || !current || (view === 'yaml' && !yamlDirty)}
+              style={{ ...btnStyle, opacity: isSaving || !current ? 0.6 : 1 }}
               data-testid="editor-save"
             >
               {isSaving ? t('common.saving') : view === 'yaml' ? t('editor.saveYaml') : t('editor.save')}
@@ -1694,6 +1717,10 @@ export function WorkflowEditor() {
 // ── Empty state do canvas ────────────────────────────────────────
 function EmptyCanvas() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  // O caminho para sair daqui (QA8 ED-17): a tela dizia "crie ou carregue um fluxo" sem botão para nenhum dos dois, e
+  // a paleta e o Salvar não faziam nada.
+  const canCreate = usePermissions()('workflow:create')
   return (
     <div
       style={{
@@ -1719,6 +1746,16 @@ function EmptyCanvas() {
       </div>
       <div style={{ fontSize: 13, color: 'var(--color-text-tertiary)', maxWidth: 260, textAlign: 'center' }}>
         {t('editor.emptyHint')}
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {canCreate && (
+          <button style={btnStyle} onClick={() => navigate('/editor?new=1')} data-testid="editor-empty-new">
+            {t('editor.emptyNew')}
+          </button>
+        )}
+        <button style={btnStyle} onClick={() => navigate('/workflows')} data-testid="editor-empty-open">
+          {t('editor.emptyOpen')}
+        </button>
       </div>
     </div>
   )

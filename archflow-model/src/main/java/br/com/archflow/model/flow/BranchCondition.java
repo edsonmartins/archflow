@@ -31,11 +31,27 @@ public final class BranchCondition {
         if (branch == null || branch.isBlank() || kind == null) {
             return null;
         }
-        String ramo = branch.trim().replace("'", "");
+        String literal = literal(branch.trim());
         return switch (kind.trim().toLowerCase(Locale.ROOT)) {
-            case "condition", "switch" -> "${" + stepId + ".branch} == '" + ramo + "'";
-            case "decision" -> "${" + stepId + ".route} == '" + ramo + "'";
+            case "condition", "switch" -> "${" + stepId + ".branch} == " + literal;
+            case "decision" -> "${" + stepId + ".route} == " + literal;
             default -> null;
         };
+    }
+
+    /**
+     * O valor que a condição derivada compara com a saída do nó. Um ramo com apóstrofo ("d'água") vai entre aspas
+     * duplas e é comparado como está (QA8 ED-18): antes o apóstrofo era retirado, e o caso declarado "d'água" nunca
+     * casava com 'dágua' — a aresta nascia marcada como não declarada. Só um ramo com os dois tipos de aspas, que
+     * nenhum literal comporta, perde os apóstrofos.
+     */
+    public static String comparedValue(String branch) {
+        String ramo = branch == null ? "" : branch.trim();
+        return ramo.indexOf('\'') >= 0 && ramo.indexOf('"') >= 0 ? ramo.replace("'", "") : ramo;
+    }
+
+    private static String literal(String ramo) {
+        String valor = comparedValue(ramo);
+        return valor.indexOf('\'') >= 0 ? "\"" + valor + "\"" : "'" + valor + "'";
     }
 }
