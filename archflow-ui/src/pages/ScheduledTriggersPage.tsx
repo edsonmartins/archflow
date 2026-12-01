@@ -245,6 +245,12 @@ export default function ScheduledTriggersPage() {
                     await triggersApi.remove(trigger.id)
                     await reload()
                 } catch (e) {
+                    // Já excluído em outra aba (QA8 EX-21): a linha ficava na lista com "Trigger not found".
+                    if (e instanceof ApiError && e.status === 404) {
+                        notifications.show({ color: 'gray', message: t('triggers.alreadyDeleted', { name: trigger.name }) })
+                        await reload()
+                        return
+                    }
                     notifications.show({ color: 'red', title: t('triggers.deleteFailed'),
                         message: e instanceof ApiError ? e.message : String(e) })
                 }
@@ -268,13 +274,18 @@ export default function ScheduledTriggersPage() {
             }
         } catch (e) {
             notifications.show({ color: 'red', title: t('triggers.fireFailed'),
-                message: e instanceof ApiError ? e.message : String(e) })
+                message: e instanceof ApiError && e.status === 404 ? t('triggers.alreadyDeleted', { name: trigger.name })
+                    : e instanceof ApiError ? e.message : String(e) })
             // O servidor grava a falha no gatilho (status "com falha", sem requestId). Sem reler, a linha
             // seguia com o desfecho e o "Ver resposta" do disparo anterior, como se ele fosse o último.
             await reload()
         } finally {
-            firingRef.current.delete(trigger.id)
-            setFiring(new Set(firingRef.current))
+            // A trava segue um instante depois da resposta (QA8 EX-21): o disparo responde em ~10 ms, antes do
+            // 2º clique de um duplo clique humano (~150 ms), e o agente era invocado duas vezes.
+            window.setTimeout(() => {
+                firingRef.current.delete(trigger.id)
+                setFiring(new Set(firingRef.current))
+            }, FIRE_COOLDOWN_MS)
         }
     }
 
@@ -521,6 +532,9 @@ function TriggerRunModal({ trigger, onClose }: { trigger: ScheduledTrigger | nul
         </Modal>
     )
 }
+
+/** Quanto o "Disparar agora" fica travado depois da resposta (ver o finally do fire). */
+const FIRE_COOLDOWN_MS = 1500
 
 type NewDraft = {
     name: string

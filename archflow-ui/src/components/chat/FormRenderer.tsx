@@ -58,6 +58,12 @@ export default function FormRenderer({
                     newErrors[field.id] = t('chat.form.required', { label: field.label });
                 }
             }
+            // E-mail no formato mínimo (QA8 EX-16): "joao.sem.arroba" passava e ia para o fluxo.
+            const valor = values[field.id];
+            if (!newErrors[field.id] && field.type === 'EMAIL' && typeof valor === 'string' && valor.trim() !== ''
+                && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(valor.trim())) {
+                newErrors[field.id] = t('chat.form.invalidEmail', { label: field.label });
+            }
         }
         if (Object.keys(newErrors).length > 0) {
             setErrors(newErrors);

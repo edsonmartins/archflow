@@ -180,7 +180,8 @@ describe('Disparar agora (RCHFLW-176)', () => {
     expect(acoesDaLinha(linha)).toContain('firing')
 
     await act(async () => { disparo.resolve(gatilho()) })
-    await waitFor(() => expect(acoesDaLinha(tabela.records[0])).toContain('fire'))
+    // A trava dura um instante depois da resposta (QA8 EX-21: o 2º clique de um duplo clique humano vem ~150 ms depois).
+    await waitFor(() => expect(acoesDaLinha(tabela.records[0])).toContain('fire'), { timeout: 3000 })
     // Terminada a requisição, outro clique é outro disparo.
     triggersMock.fireNow.mockResolvedValue(gatilho())
     await act(async () => { tabela.onIconClick!('fire', tabela.records[0]) })
@@ -193,7 +194,18 @@ describe('Disparar agora (RCHFLW-176)', () => {
 
     await act(async () => { tabela.onIconClick!('fire', tabela.records[0]) })
 
-    expect(acoesDaLinha(tabela.records[0])).toContain('fire')
+    await waitFor(() => expect(acoesDaLinha(tabela.records[0])).toContain('fire'), { timeout: 3000 })
+  })
+
+  it('QA8 EX-21: o 2º clique que chega logo depois da resposta (duplo clique humano) não dispara de novo', async () => {
+    triggersMock.fireNow.mockResolvedValue(gatilho())
+    await render()
+
+    await act(async () => { tabela.onIconClick!('fire', tabela.records[0]) })
+    await act(async () => { await new Promise(r => setTimeout(r, 150)) })
+    await act(async () => { tabela.onIconClick!('fire', tabela.records[0]) })
+
+    expect(triggersMock.fireNow).toHaveBeenCalledTimes(1)
   })
 })
 
