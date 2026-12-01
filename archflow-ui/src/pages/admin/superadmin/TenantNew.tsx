@@ -1,3 +1,4 @@
+import { mensagemTraduzida } from '../../../lib/serverMessages'
 import {
   TextInput, Select, NumberInput, Button, Stack, Group, Divider, Text, Alert, SimpleGrid, Grid,
 } from '@mantine/core'
@@ -10,7 +11,6 @@ import { globalConfigApi, tenantApi, type PlanDefaults } from '../../../services
 import { PageHeader } from '../../../components/PageHeader'
 import { SectionCard } from '../../../components/SectionCard'
 import { AllowedModelsInput } from './AllowedModelsInput'
-import { mensagemTraduzida } from '../../../lib/serverMessages'
 
 export default function TenantNew() {
   const navigate = useNavigate()
