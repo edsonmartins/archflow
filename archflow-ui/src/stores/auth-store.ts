@@ -102,3 +102,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     clearError: () => set({ error: null, errorCode: null }),
     isAuthenticated: () => !!get().token,
 }));
+
+/**
+ * Um 403 de permissão (o servidor já recusa pelos papéis atuais) relê o `/auth/me`: os botões se ajustam ao papel
+ * novo sem F5 (QA8 AU-12). `services/api` só avisa pelo evento — importar este store de lá criaria um ciclo.
+ * Limitado a uma releitura a cada 10 s, para uma tela que recebe vários 403 seguidos.
+ */
+export const FORBIDDEN_EVENT = 'archflow:forbidden';
+let ultimaReleitura = 0;
+if (typeof window !== 'undefined') {
+    window.addEventListener(FORBIDDEN_EVENT, () => {
+        const agora = Date.now();
+        if (agora - ultimaReleitura < 10_000) return;
+        ultimaReleitura = agora;
+        void useAuthStore.getState().loadUser();
+    });
+}

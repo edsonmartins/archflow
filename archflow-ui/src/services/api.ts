@@ -154,6 +154,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
 
     if (!response.ok) {
+        // Recusa por papel: avisa o auth-store para reler os papéis atuais (QA8 AU-12). Pelo nome do evento, sem
+        // importar o store (ciclo).
+        if (response.status === 403 && typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('archflow:forbidden'));
+        }
         const body = await response.text().catch(() => '');
         const fallback = response.statusText || `HTTP ${response.status}`;
         throw new ApiError(response.status, mensagemDoCorpoDeErro(body, fallback), body);

@@ -149,6 +149,15 @@ class ApiKeyControllerImplTest {
         }
 
         @Test
+        @DisplayName("QA8 AU-16: nome acima de 128 caracteres é 400 legível, não 500 no banco")
+        void nomeLongoDemais() {
+            assertThatThrownBy(() -> controller.createApiKey(T, "owner-1",
+                    new CreateApiKeyRequest("Integração ção ✅".repeat(20), Set.of("WORKFLOW_READ"), null)))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("at most 128");
+            verifyNoInteractions(apiKeyService);
+        }
+
+        @Test
         @DisplayName("nome vazio ou nenhum escopo: 400 legível, nada criado")
         void requiresNameAndScopes() {
             assertThatThrownBy(() -> controller.createApiKey(T, "owner-1",
