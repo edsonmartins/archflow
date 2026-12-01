@@ -129,15 +129,6 @@ function documentKey(workflow: WorkflowDetail | null | undefined): string | null
  * filtro de Execuções acumulava vários, indistinguíveis. O fluxo nasce no primeiro Salvar (ou quando o Gerar
  * com IA monta o primeiro nó).
  */
-function newDraft(name: string): WorkflowDetail {
-  return {
-    id: '',
-    metadata: { name, description: '', version: '1.0.0', category: '', tags: [] },
-    steps: [],
-    configuration: {},
-  }
-}
-
 /**
  * Campo do painel com texto que não pôde ir para o documento (JSON inválido): Salvar/Executar gravariam o valor
  * anterior e diriam "salvo", e a edição sumia no F5 (QA8 ED-19). Avisa qual campo e devolve true para parar.
@@ -151,6 +142,15 @@ function avisarRascunhosInvalidos(): boolean {
     message: i18next.t('editor.notif.invalidDraftMsg', { fields: campos.map(c => `"${c}"`).join(', ') }),
   })
   return true
+}
+
+function newDraft(name: string): WorkflowDetail {
+  return {
+    id: '',
+    metadata: { name, description: '', version: '1.0.0', category: '', tags: [] },
+    steps: [],
+    configuration: {},
+  }
 }
 
 /** O PUT foi recusado porque o fluxo mudou no servidor desde que o editor o leu (RCHFLW-125). */
