@@ -187,6 +187,15 @@
         "emptyFile": "O arquivo está vazio",
         "unsupportedType": "\"{{name}}\" não é um tipo que a base lê. Envie TXT, Markdown, PDF ou DOCX.",
         "unsupportedTypeOf": "Tipo não suportado ({{type}}). Envie TXT, Markdown, PDF ou DOCX.",
+        "docErrors": {
+            "notUtf8": "O texto não está em UTF-8. Salve o arquivo como UTF-8 e envie de novo.",
+            "encryptedPdf": "PDF protegido por senha não é suportado. Envie uma cópia sem proteção.",
+            "pdfUnreadable": "Não foi possível ler o texto do PDF (pode ser uma imagem escaneada).",
+            "docxUnreadable": "Não foi possível ler o texto do DOCX.",
+            "noText": "O documento não tem texto.",
+            "tooManyCharacters": "O documento passa do limite de {{max}} caracteres.",
+            "tooManyPages": "O PDF passa do limite de {{max}} páginas."
+        },
         "viewContent": "Ver conteúdo",
         "contentTitle": "Conteúdo indexado — {{name}}",
         "contentHint": "{{count}} trecho(s), na ordem do documento. É isto que a busca e os fluxos com RAG podem usar.",

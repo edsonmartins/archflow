@@ -187,6 +187,15 @@
         "emptyFile": "The file is empty",
         "unsupportedType": "\"{{name}}\" is not a type the knowledge base reads. Upload TXT, Markdown, PDF or DOCX.",
         "unsupportedTypeOf": "Unsupported type ({{type}}). Upload TXT, Markdown, PDF or DOCX.",
+        "docErrors": {
+            "notUtf8": "The text is not UTF-8. Save the file as UTF-8 and upload it again.",
+            "encryptedPdf": "Password-protected PDFs are not supported. Upload an unprotected copy.",
+            "pdfUnreadable": "Could not read text from the PDF (it may be a scanned image).",
+            "docxUnreadable": "Could not read text from the DOCX.",
+            "noText": "The document has no text.",
+            "tooManyCharacters": "The document exceeds the limit of {{max}} characters.",
+            "tooManyPages": "The PDF exceeds the limit of {{max}} pages."
+        },
         "viewContent": "View content",
         "contentTitle": "Indexed content — {{name}}",
         "contentHint": "{{count}} chunk(s), in document order. This is what search and RAG flows can use.",
