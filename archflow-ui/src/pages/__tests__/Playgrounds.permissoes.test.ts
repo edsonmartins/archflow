@@ -147,3 +147,19 @@ describe('Telas que acionam agente — exigem workflow:execute (QA2 RCHFLW-158)'
     expect(falta('pg-message-btn')).toBe('workflow:execute')
   })
 })
+
+describe('Nova conversa — duplo clique (RCHFLW-236)', () => {
+  it('dois cliques criam uma conversa só', async () => {
+    conversationMock.createConversation.mockReturnValue(new Promise(() => {}))
+    entrarComo('EXECUTOR')
+    await render(() => h(ConversationsListPage))
+    await waitFor(() => botao('conversation-new'))
+
+    await act(async () => {
+      fireEvent.click(botao('conversation-new'))
+      fireEvent.click(botao('conversation-new'))
+    })
+
+    expect(conversationMock.createConversation).toHaveBeenCalledTimes(1)
+  })
+})

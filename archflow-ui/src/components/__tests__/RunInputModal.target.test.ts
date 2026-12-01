@@ -105,3 +105,30 @@ describe('RunInputModal — qual versão vai rodar', () => {
     expect(workflowApiMock.deployment).not.toHaveBeenCalled()
   })
 })
+
+describe('RunInputModal — uma execução por abertura (RCHFLW-236)', () => {
+  it('duplo clique em Executar e Ctrl+Enter repetido confirmam uma vez só', async () => {
+    const onConfirm = vi.fn()
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    const render = (opened: boolean) => root!.render(h(MantineProvider, null,
+      h(RunInputModal, { workflowId: 'wf-1', opened, onClose: () => {}, onConfirm, runs: 'draft' })))
+    await act(async () => { render(true) })
+    const body = within(document.body)
+    const executar = await waitFor(() => body.getByTestId('run-input-confirm'))
+
+    await act(async () => { executar.click(); executar.click() })
+    const campo = body.getByTestId('run-input-text')
+    await act(async () => {
+      campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }))
+    })
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+
+    // Fechar e abrir de novo libera a próxima execução.
+    await act(async () => { render(false) })
+    await act(async () => { render(true) })
+    await act(async () => { body.getByTestId('run-input-confirm').click() })
+    expect(onConfirm).toHaveBeenCalledTimes(2)
+  })
+})

@@ -2531,6 +2531,7 @@
         "status": "Status",
         "empty": "No conversations found.",
         "loadError": "Failed to load conversations",
+        "createError": "Could not start the conversation.",
         "table": {
             "id": "ID",
             "user": "User",
