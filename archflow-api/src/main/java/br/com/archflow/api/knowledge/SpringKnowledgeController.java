@@ -1,10 +1,13 @@
 package br.com.archflow.api.knowledge;
 
+import br.com.archflow.api.audit.AuditTrail;
 import br.com.archflow.api.config.TenantContext;
+import br.com.archflow.observability.audit.AuditAction;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/knowledge-bases")
@@ -15,10 +18,22 @@ public class SpringKnowledgeController {
         this.service = service;
     }
 
+    private AuditTrail auditTrail = AuditTrail.noop();
+
+    /** Trilha de auditoria (RCHFLW-237); opcional, no-op sem ela. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuditTrail(AuditTrail auditTrail) {
+        if (auditTrail != null) {
+            this.auditTrail = auditTrail;
+        }
+    }
+
     @PostMapping
     public ResponseEntity<KnowledgeBase> create(@RequestBody CreateBaseRequest request) {
-        return ResponseEntity.status(201).body(service.createBase(
-                TenantContext.currentTenantId(), request.workspaceId(), request.name()));
+        KnowledgeBase base = service.createBase(TenantContext.currentTenantId(), request.workspaceId(), request.name());
+        auditTrail.record(AuditAction.CREATE, "knowledge_base", base.id(), true, null,
+                base.name() == null ? Map.of() : Map.of("name", base.name()));
+        return ResponseEntity.status(201).body(base);
     }
 
     @GetMapping
@@ -35,6 +50,11 @@ public class SpringKnowledgeController {
             throw new IllegalArgumentException("fileId is required");
         }
         var result = service.ingest(TenantContext.currentTenantId(), id, request.fileId());
+        if (result != null) {
+            // Envio de documento para a base (RCHFLW-237): o recurso é a base; o arquivo vai no contexto.
+            auditTrail.record(AuditAction.DATA_IMPORT, "knowledge_base", id, true, null,
+                    Map.of("fileId", request.fileId()));
+        }
         return result == null ? ResponseEntity.notFound().build()
                 : ResponseEntity.accepted().body(result);
     }

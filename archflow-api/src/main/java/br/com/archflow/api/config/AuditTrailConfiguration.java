@@ -47,13 +47,16 @@ public class AuditTrailConfiguration {
             ObjectProvider<TenantControllerImpl> tenantControllers,
             ObjectProvider<GlobalConfigControllerImpl> globalConfigControllers,
             ObjectProvider<GlobalConfigStore> globalConfigStores,
-            ObjectProvider<ApprovalQueueService> approvalQueues) {
+            ObjectProvider<ApprovalQueueService> approvalQueues,
+            ObjectProvider<br.com.archflow.api.admin.impl.WorkspaceControllerImpl> workspaceControllers) {
         return () -> {
             // Decisões de aprovação (humanas e do prazo) entram na trilha (RCHFLW-195 item 1).
             approvalQueues.ifAvailable(q -> q.setAuditTrail(auditTrail));
             authControllers.ifAvailable(c -> c.setAuditTrail(auditTrail));
             apiKeyControllers.ifAvailable(c -> c.setAuditTrail(auditTrail));
             tenantControllers.ifAvailable(c -> c.setAuditTrail(auditTrail));
+            // Convites, troca de papel e remoção de usuário (RCHFLW-237).
+            workspaceControllers.ifAvailable(c -> c.setAuditTrail(auditTrail));
             globalConfigControllers.ifAvailable(c -> {
                 c.setAuditTrail(auditTrail);
                 c.setAuditRepository(auditRepositories::getIfAvailable);
