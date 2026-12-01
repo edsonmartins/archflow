@@ -131,6 +131,12 @@ export default function VoicePlaygroundPage() {
         const client = clientRef.current;
         if (!client) return;
         await client.stop();
+        // O cliente parado não é reaproveitado (RCHFLW-242): ele guarda a persona com que foi criado, e a próxima
+        // sessão abria /realtime/{tenant}/{persona antiga} mesmo com outra escolhida no select. O transcrito fica.
+        if (clientRef.current === client) {
+            disposeListeners();
+            clientRef.current = null;
+        }
     };
 
     const handleReset = useCallback(() => {
@@ -147,7 +153,14 @@ export default function VoicePlaygroundPage() {
 
     // Reset client when persona changes mid-session
     useEffect(() => {
-        if (status === 'idle' || status === 'closed') return;
+        if (status === 'idle' || status === 'closed') {
+            // Sem sessão ativa: só descarta o cliente da persona anterior (se sobrou algum), sem apagar o transcrito.
+            if (clientRef.current) {
+                disposeListeners();
+                clientRef.current = null;
+            }
+            return;
+        }
         handleReset();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [persona]);

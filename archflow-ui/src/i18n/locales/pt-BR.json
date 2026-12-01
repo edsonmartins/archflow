@@ -2100,6 +2100,13 @@
         "empty": "Execute um workflow para ver seus eventos AG-UI chegando."
     },
     "copilot": {
+        "tools": {
+            "opening": "Abrindo «{{page}}»…",
+            "unknownPage": "Página desconhecida: {{page}}",
+            "running": "Executando o fluxo {{workflowId}}…",
+            "runStarted": "Fluxo iniciado",
+            "runFailed": "Falha ao executar"
+        },
         "errors": {
             "queuedConnectFailed": "Conexão pedida ao copiloto não aplicada: o nó {{source}} ou {{target}} não existe no fluxo.",
             "generateFailed": "Não foi possível gerar o fluxo",

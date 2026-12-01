@@ -2100,6 +2100,13 @@
         "empty": "Run a workflow to see its AG-UI events stream in."
     },
     "copilot": {
+        "tools": {
+            "opening": "Opening «{{page}}»…",
+            "unknownPage": "Unknown page: {{page}}",
+            "running": "Running flow {{workflowId}}…",
+            "runStarted": "Workflow started",
+            "runFailed": "Run failed"
+        },
         "errors": {
             "queuedConnectFailed": "Connection requested from the copilot not applied: node {{source}} or {{target}} is not in the flow.",
             "generateFailed": "Could not generate the flow",
