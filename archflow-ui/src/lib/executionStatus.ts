@@ -38,3 +38,16 @@ export function executionPollIntervalMs(status: string | null | undefined): numb
     if (status === 'PAUSED' || status === 'AWAITING_APPROVAL') return 5000
     return null
 }
+
+/**
+ * A taxa de sucesso da lista de Execuções: concluídas sobre as que <b>terminaram em sucesso ou falha</b> (RCHFLW-238).
+ * Antes o denominador era o total, e 3 concluídas de 5 com 2 pausadas davam 60%. Pausada, em execução, cancelada a
+ * pedido e recusada na aprovação (STOPPED) ficam fora — a mesma regra da Visão geral da observabilidade. Sem
+ * nenhuma terminada, null (a tela não inventa um 0%).
+ */
+export function executionSuccessRate(statuses: readonly (string | null | undefined)[]): number | null {
+    const completed = statuses.filter(s => s === 'COMPLETED').length
+    const failed = statuses.filter(s => s === 'FAILED').length
+    const finished = completed + failed
+    return finished === 0 ? null : completed / finished
+}

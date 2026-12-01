@@ -25,3 +25,14 @@ describe('STOPPED (recusada no portão de aprovação)', () => {
     expect(EXECUTION_STATUS_COLOR.STOPPED).not.toBe(EXECUTION_STATUS_COLOR.CANCELLED)
   })
 })
+
+describe('executionSuccessRate (RCHFLW-238)', () => {
+  it('concluídas sobre as que terminaram em sucesso ou falha — pausadas, recusadas e canceladas ficam fora', async () => {
+    const { executionSuccessRate } = await import('../executionStatus')
+    // QA8: 3 concluídas de 5 com 2 pausadas davam 60%.
+    expect(executionSuccessRate(['COMPLETED', 'COMPLETED', 'COMPLETED', 'PAUSED', 'PAUSED'])).toBe(1)
+    expect(executionSuccessRate(['COMPLETED', 'FAILED', 'STOPPED', 'CANCELLED', 'RUNNING'])).toBe(0.5)
+    expect(executionSuccessRate(['PAUSED', 'RUNNING'])).toBeNull()
+    expect(executionSuccessRate([])).toBeNull()
+  })
+})
