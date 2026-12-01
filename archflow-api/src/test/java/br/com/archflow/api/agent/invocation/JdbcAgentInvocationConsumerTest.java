@@ -87,7 +87,10 @@ class JdbcAgentInvocationConsumerTest {
     }
 
     private AgentInvocationConsumer start(AgentInvocationExecutor executor) {
-        AgentInvocationConsumer consumer = new AgentInvocationConsumer(queue, store, executor, fastSettings(4));
+        // O mesmo relógio da fila e dos resultados gravados: com o do sistema, a retenção (168 h) contava a partir de
+        // hoje e, a partir de 01/12/2026, apagava o resultado de 24/11 antes de o consumidor confirmá-lo — o
+        // terminalButUnconfirmedIsNotRerun passava a reexecutar a invocação.
+        AgentInvocationConsumer consumer = new AgentInvocationConsumer(queue, store, executor, fastSettings(4), clock);
         consumers.add(consumer);
         consumer.start();
         return consumer;
