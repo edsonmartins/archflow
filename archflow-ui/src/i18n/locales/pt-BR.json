@@ -1199,8 +1199,7 @@
                     "span": "Span",
                     "attribute": "Atributo",
                     "value": "Valor"
-                },
-                "notFound": "Trace não encontrado. Ele pode ter saído da janela de traces guardados ou o link é de outro tenant."
+                }
             },
             "running": {
                 "hint": "Lista ao vivo, atualizada a cada 2 segundos",
