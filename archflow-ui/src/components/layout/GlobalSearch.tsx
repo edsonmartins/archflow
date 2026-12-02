@@ -7,6 +7,7 @@ import { executionApi, type ExecutionSummary } from '../../services/api';
 import { conversationApi, type Conversation } from '../../services/conversation-api';
 import { templateApi } from '../../services/template-api';
 import type { WorkflowTemplate } from '../../data/templates';
+import { textosDoModelo } from '../templates/categoria';
 import { useWorkflowStore } from '../../stores/workflow-store';
 import { useTenantStore } from '../../stores/useTenantStore';
 
@@ -152,9 +153,10 @@ export default function GlobalSearch({ pageActions }: GlobalSearchProps) {
             group: t('nav.templates'),
             actions: templates.map((tpl) => ({
                 id: `search-tpl-${tpl.id}`,
-                label: tpl.name,
-                description: tpl.summary || undefined,
-                keywords: [tpl.id, ...(tpl.tags ?? [])],
+                // O nome que a galeria mostra (pt-BR); o original fica nas palavras-chave (QA8 RCHFLW-254).
+                label: textosDoModelo(tpl, t).nome,
+                description: textosDoModelo(tpl, t).resumo || undefined,
+                keywords: [tpl.id, tpl.name, ...(tpl.tags ?? [])],
                 onClick: () => navigate(`/templates/${tpl.id}`),
                 leftSection: <IconTemplate size={18} />,
             })),

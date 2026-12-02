@@ -34,6 +34,7 @@ import {
     chaveDaCategoria,
     rotuloDaComplexidade,
     templateCombinaComBusca,
+    textosDoModelo,
 } from '../components/templates/categoria';
 
 type Complexity = WorkflowTemplate['complexity'] | 'all';
@@ -175,6 +176,7 @@ function TemplateCard({
 }) {
     const { t } = useTranslation();
     const cat = categoriaVisivel(template.category, t);
+    const textos = textosDoModelo(template, t);
     const stepCount = template.steps?.length ?? 0;
     const unsupported = template.unsupportedNodeTypes ?? [];
     // Ausente com passos = ninguém conferiu (backend fora ou sem o endpoint): sem selo pareceria "roda".
@@ -199,7 +201,7 @@ function TemplateCard({
                     </span>
                     <Stack gap={2} style={{ minWidth: 0 }}>
                         <Text fw={600} size="sm" lineClamp={2}>
-                            {template.name}
+                            {textos.nome}
                         </Text>
                         <Group gap={4} wrap="nowrap">
                             <IconStack2 size={12} style={{ color: 'var(--mantine-color-dimmed)', flexShrink: 0 }} />
@@ -218,7 +220,7 @@ function TemplateCard({
             </Group>
 
             <Text size="xs" c="dimmed" lineClamp={3} style={{ flex: 1 }} mb="md">
-                {template.summary}
+                {textos.resumo}
             </Text>
 
             {unsupported.length > 0 && (

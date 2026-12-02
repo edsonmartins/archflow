@@ -144,7 +144,7 @@
             "noBase": "Select a base",
             "documents_one": "{{count}} ready for search",
             "documents_other": "{{count}} ready for search",
-            "chunks": "Indexed fragments",
+            "chunks": "From ready documents (what search can reach)",
             "versions_one": "{{count}} version",
             "versions_other": "{{count}} versions"
         },
@@ -2160,6 +2160,18 @@
         "catalogHint": "{{shown}} of {{total}} templates",
         "noMatchesHint": "Try another search term, category or complexity.",
         "stepsServer": "No steps",
+        "catalogo": {
+            "sac-basic": { "name": "Customer support agent", "summary": "Conversational SAC with intent classification, persona routing and tool calls.", "description": "A starter customer support agent that classifies user intent, routes to a specialized persona (order tracking, complaints, FAQ), runs guardrails for PII and identification, and finally calls a tool to fetch the answer. Mirrors the SAC pattern documented in archflow-conversation." },
+            "rag-doc-qa": { "name": "Document Q&A (RAG)", "summary": "Retrieval-augmented assistant that answers questions from your knowledge base.", "description": "Receives a question, searches the knowledge base chosen on the Answer from knowledge base node and asks the LLM to answer from the retrieved excerpts. Choose the knowledge base on that node before running." },
+            "code-reviewer": { "name": "Code reviewer", "summary": "Reviews a pull request diff, flags issues and suggests improvements.", "description": "Pulls a diff from the input, runs static checks via tools, asks an LLM to review the code with a structured rubric, and outputs a markdown comment ready to be posted to GitHub." },
+            "content-writer": { "name": "Long-form content writer", "summary": "Outlines, drafts and polishes a long-form article from a brief.", "description": "Three sequential LLM steps: an outliner turns the brief into a section structure, a drafter writes the full article from the brief and the outline, and an editor revises the draft for clarity, consistency and fidelity to the brief. Each step receives the original brief alongside the previous step's output. Useful for blog posts, newsletters and product descriptions." },
+            "web-research": { "name": "Web research → report", "summary": "Searches the web, scrapes top results and summarizes them into a structured report.", "description": "Issues a web search, fetches the top results in parallel, runs an extractor to get clean text, and uses an LLM to compile a report with sources. Citations propagate to the chat surface for verification." },
+            "email-triage": { "name": "Email triage assistant", "summary": "Classifies incoming emails, drafts replies and routes high-priority ones to a human.", "description": "Pulls a new email, classifies it (sales, support, spam, urgent), drafts a reply via LLM, and sends low-confidence cases to the human approval queue. Demonstrates the human-in-the-loop pattern." },
+            "customer-support": { "name": "Customer Support with RAG", "summary": "Searches the knowledge base you choose, classifies the inquiry as billing, technical, sales or general and answers it with the matching LLM agent. Optionally flags frustrated customers. For frustrated customers, and for inquiries the classifier cannot classify with enough confidence, an LLM drafts the reply from the knowledge base and the draft waits in the archflow approval queue: the reviewer approves it as the answer, edits it, or rejects it to end the run without an answer. No e-mail is sent." },
+            "knowledge-base": { "name": "Knowledge Base with RAG", "summary": "RAG-powered knowledge base for intelligent document Q&A with citations" },
+            "document-processing": { "name": "Document Processing with Extraction", "summary": "Automated document processing with text extraction, entity recognition, and summarization" },
+            "agent-supervisor": { "name": "Agent Supervisor with Orchestration", "summary": "Multi-agent supervisor pattern for task decomposition and agent coordination" }
+        },
         "categories": {
             "customer_support": "Customer Support",
             "rag": "RAG / Knowledge",

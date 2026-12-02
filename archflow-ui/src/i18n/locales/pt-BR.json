@@ -144,7 +144,7 @@
             "noBase": "Selecione uma base",
             "documents_one": "{{count}} pronto para busca",
             "documents_other": "{{count}} prontos para busca",
-            "chunks": "Fragmentos indexados",
+            "chunks": "Dos documentos prontos (que a busca alcança)",
             "versions_one": "{{count}} versão",
             "versions_other": "{{count}} versões"
         },
@@ -2160,6 +2160,18 @@
         "catalogHint": "{{shown}} de {{total}} templates",
         "noMatchesHint": "Tente outro termo, categoria ou complexidade.",
         "stepsServer": "Sem passos",
+        "catalogo": {
+            "sac-basic": { "name": "Agente de atendimento ao cliente", "summary": "SAC conversacional com classificação de intenção, roteamento por persona e chamada de ferramentas.", "description": "Um agente de atendimento inicial que classifica a intenção do usuário, encaminha para uma persona especializada (rastreio de pedidos, reclamações, perguntas frequentes), aplica guardrails de dados pessoais e identificação e, por fim, chama uma ferramenta para buscar a resposta. Segue o padrão de SAC documentado no archflow-conversation." },
+            "rag-doc-qa": { "name": "Perguntas sobre documentos (RAG)", "summary": "Assistente com recuperação aumentada que responde perguntas a partir da sua base de conhecimento.", "description": "Recebe uma pergunta, busca na base de conhecimento escolhida no nó \"Answer from knowledge base\" e pede ao LLM que responda a partir dos trechos encontrados. Escolha a base nesse nó antes de executar." },
+            "code-reviewer": { "name": "Revisor de código", "summary": "Revisa o diff de um pull request, aponta problemas e sugere melhorias.", "description": "Lê um diff da entrada, roda verificações estáticas por ferramentas, pede a um LLM que revise o código com um roteiro estruturado e devolve um comentário em Markdown pronto para publicar no GitHub." },
+            "content-writer": { "name": "Redator de textos longos", "summary": "Esboça, redige e revisa um artigo longo a partir de um briefing.", "description": "Três passos de LLM em sequência: o primeiro transforma o briefing numa estrutura de seções, o segundo escreve o artigo completo a partir do briefing e do esboço, e o terceiro revisa o rascunho em clareza, consistência e fidelidade ao briefing. Cada passo recebe o briefing original junto com a saída do passo anterior. Útil para posts de blog, newsletters e descrições de produto." },
+            "web-research": { "name": "Pesquisa na web → relatório", "summary": "Busca na web, coleta os principais resultados e os resume num relatório estruturado.", "description": "Faz uma busca na web, baixa os principais resultados em paralelo, extrai o texto limpo com um extrator e usa um LLM para montar um relatório com as fontes. As citações seguem para a interface de chat, para conferência." },
+            "email-triage": { "name": "Assistente de triagem de e-mails", "summary": "Classifica os e-mails recebidos, redige respostas e encaminha os prioritários a uma pessoa.", "description": "Lê um e-mail novo, classifica-o (vendas, suporte, spam, urgente), redige uma resposta com o LLM e manda os casos de baixa confiança para a fila de aprovação humana. Demonstra o padrão human-in-the-loop." },
+            "customer-support": { "name": "Atendimento ao cliente com RAG", "summary": "Busca na base de conhecimento escolhida, classifica a solicitação como cobrança, técnica, vendas ou geral e responde com o agente LLM correspondente. Opcionalmente sinaliza clientes frustrados. Para eles, e para solicitações que o classificador não consegue classificar com confiança suficiente, um LLM redige a resposta a partir da base e o rascunho aguarda na fila de aprovação do archflow: o revisor o aprova como resposta, edita ou rejeita para encerrar a execução sem resposta. Nenhum e-mail é enviado." },
+            "knowledge-base": { "name": "Base de conhecimento com RAG", "summary": "Base de conhecimento com RAG para perguntas e respostas sobre documentos, com citações." },
+            "document-processing": { "name": "Processamento de documentos com extração", "summary": "Processamento automático de documentos com extração de texto, reconhecimento de entidades e resumo." },
+            "agent-supervisor": { "name": "Supervisor de agentes com orquestração", "summary": "Padrão de supervisor multiagente para decompor tarefas e coordenar agentes." }
+        },
         "categories": {
             "customer_support": "Atendimento",
             "rag": "RAG / Conhecimento",
