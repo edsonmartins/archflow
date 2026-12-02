@@ -1048,12 +1048,18 @@ function NodeFields({ nodeId, nodeData, readOnly }: { nodeId: string; nodeData: 
             invalidMessage={f('jsonSchemaInvalid')}
           />
           {isInput && (
-            <Switch
-              checked={storedFlag(nodeData, 'inputRequired')}
-              onChange={e => update('inputRequired', e.currentTarget.checked)}
-              label={f('rejectIfMissing')}
-              size="xs"
-            />
+            <>
+              <Switch
+                checked={storedFlag(nodeData, 'inputRequired')}
+                onChange={e => update('inputRequired', e.currentTarget.checked)}
+                label={f('rejectIfMissing')}
+                size="xs"
+              />
+              {/* O motor aplica a chave (RCHFLW-246): sem entrada, a execução falha antes do primeiro passo. */}
+              <Text size="xs" c="dimmed" lh={1.4} data-testid="input-required-hint">
+                {f('rejectIfMissingHint')}
+              </Text>
+            </>
           )}
         </>
       )}

@@ -14,6 +14,7 @@ import br.com.archflow.model.error.ExecutionError;
 import br.com.archflow.model.flow.*;
 import br.com.archflow.model.tenant.DefaultTenant;
 import br.com.archflow.engine.validation.FlowValidator;
+import br.com.archflow.engine.validation.RunInputRequirement;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 
 import java.util.*;
@@ -198,6 +199,9 @@ public class DefaultFlowEngine implements FlowEngine {
             Flow flow = flowRepository.findById(flowId)
                     .orElseThrow(() -> new FlowNotFoundException(flowId));
             flowValidator.validate(flow);
+            // A entrada como os passos a veriam: a chave "input" ou, sem ela, o objeto inteiro (RunInputSeeding).
+            Map<String, Object> entrada = input == null ? Map.of() : input;
+            RunInputRequirement.check(flow, entrada.containsKey("input") ? entrada.get("input") : entrada);
             ExecutionContext context = createInitialContext(flow, input);
             return Map.entry(flow, context);
         });
@@ -207,6 +211,8 @@ public class DefaultFlowEngine implements FlowEngine {
     public CompletableFuture<FlowResult> execute(Flow flow, ExecutionContext context) {
         return submitFlow(flow.getId(), () -> {
             flowValidator.validate(flow);
+            // O nó Entrada com inputRequired recusa a execução sem entrada antes do primeiro passo (RCHFLW-246).
+            RunInputRequirement.check(flow, context.get("input").orElse(null));
             if (context.getState() == null) {
                 FlowState initialState = createInitialState(flow.getId(), context.getTenantId());
                 context.setState(initialState);
