@@ -16,6 +16,7 @@ import {
 } from '../../../components/VTable'
 import { PLAN_COLORS, TENANT_STATUS_COLORS } from './tenantColors'
 import { compactTokens } from '../../../lib/usageFormat'
+import { mensagemTraduzida } from '../../../lib/serverMessages'
 
 type TenantRow = {
   id: string
@@ -60,7 +61,7 @@ export default function TenantList() {
         setStats(statsDto)
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : t('admin.superadmin.tenants.loadFailed'))
+        if (!cancelled) setError(mensagemTraduzida(e, t, t('admin.superadmin.tenants.loadFailed')))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)

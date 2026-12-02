@@ -13,6 +13,7 @@ import brandLogo from '../assets/brand/logo-dark-bg.png';
 import brandMark from '../assets/brand/mark.png';
 import LoginArchitecture from './LoginArchitecture';
 import { LOGIN_FROM_PARAM, isLogoutNavigation, safeReturnTarget } from '../lib/sessionNavigation';
+import { traduzirRecusa } from '../lib/serverMessages';
 
 /**
  * Login em duas colunas: à esquerda o painel da marca (marinho da sidebar com
@@ -108,7 +109,7 @@ export default function LoginPage() {
                                     onClose={clearError}
                                 >
                                     {/* O servidor manda a frase em inglês para clientes de API; aqui vale o código. */}
-                                    {errorCode ? t(`login.errors.${errorCode}`, { defaultValue: error }) : error}
+                                    {errorCode ? t(`login.errors.${errorCode}`, { defaultValue: error }) : traduzirRecusa(error, t)}
                                 </Alert>
                             )}
 

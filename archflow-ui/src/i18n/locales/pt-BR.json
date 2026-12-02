@@ -52,7 +52,7 @@
         "suspendTenantTitle": "Suspender tenant",
         "suspendTenantMessage": "O tenant \"{{name}}\" perderá o acesso até ser reativado. Deseja continuar?",
         "removeUserTitle": "Remover usuário",
-        "removeUserMessage": "Remover {{name}} deste workspace? As chaves de API dele param na hora. Uma sessão já aberta termina na próxima renovação do token de acesso (até 15 minutos, no padrão).",
+        "removeUserMessage": "Remover {{name}} deste workspace? O acesso dele termina na hora: chaves de API e sessões já abertas param de funcionar na próxima ação.",
         "revokeInviteTitle": "Revogar convite",
         "revokeInviteMessage": "Revogar o convite de {{name}}?",
         "revokeKeyTitle": "Revogar chave de API",
@@ -1613,7 +1613,7 @@
                 "inviteSentMsg": "Convite enviado para {{email}}",
                 "sendInvite": "Enviar convite",
                 "editRole": "Editar função",
-                "roleChangeHint": "A nova função vale na hora para as chaves de API do usuário. Na sessão já aberta, vale a partir da próxima renovação do token de acesso (até 15 minutos, no padrão).",
+                "roleChangeHint": "A nova função vale na hora, para as chaves de API e para a sessão já aberta. Na tela da pessoa, os botões se ajustam ao recarregar a página; até lá, uma ação que a nova função não permite é recusada.",
                 "save": "Salvar",
                 "permissionsTitle": "Matriz de permissões",
                 "permissions": {
@@ -1788,6 +1788,7 @@
         "accepted": "Aceito",
         "requestIdMsg": "requestId: {{id}}",
         "invokeFailed": "Falha ao invocar",
+        "payloadNotObject": "O payload precisa ser um objeto JSON, por exemplo {\"topic\": \"clima\"}.",
         "sendFailed": "Falha ao enviar",
         "result": {
             "title": "Resultado",
@@ -2160,6 +2161,24 @@
             "openThreads": "Abrir conversas",
             "headerTitle": "Copilot",
             "welcome": "Como posso ajudar você hoje?"
+        },
+        "toasts": {
+            "toolFailed": "{{tool}} falhou — {{error}}",
+            "created": "Fluxo «{{name}}» criado",
+            "createFailed": "Falha ao criar o fluxo: {{error}}",
+            "addedBefore": "Nó «{{nodeType}}» ({{id}}) adicionado antes de {{before}}",
+            "added": "Nó «{{nodeType}}» ({{id}}) adicionado",
+            "queuedNode": "«{{nodeType}}» ({{id}}) na fila — crie ou abra um fluxo no editor para aplicar.",
+            "connectFailed": "Falha ao ligar — {{error}}",
+            "queuedConnection": "Ligação na fila — abra um fluxo para aplicar.",
+            "connected": "{{source}} → {{target}}{{branch}} ligados",
+            "configured": "«{{label}}» ({{id}}) configurado",
+            "queuedConfiguration": "Configuração de «{{label}}» na fila",
+            "kept": "«{{label}}» ({{id}}) mantido",
+            "removed": "«{{label}}» ({{id}}) removido",
+            "removedQueuedNode": "Nó {{id}} retirado da fila",
+            "removedEdge": "Ligação {{edge}} removida",
+            "removedQueuedEdge": "Ligação {{edge}} retirada da fila"
         }
     },
     "templates": {
@@ -2693,5 +2712,14 @@
         "sticky-note":      { "label": "Nota adesiva",       "description": "Card de comentário / anotação amarelo" },
         "group-frame":      { "label": "Quadro de grupo",    "description": "Caixa que agrupa nós visualmente" },
         "section-divider":  { "label": "Separador de seção", "description": "Divisor horizontal com rótulo" }
+    },
+    "serverErrors": {
+        "authUnavailable": "O login está indisponível no momento. Tente de novo em instantes.",
+        "tenantNotFound": "Tenant não encontrado: {{id}}",
+        "defaultNotSuspendable": "O tenant padrão ({{id}}) não pode ser suspenso.",
+        "tenantIdRequired": "Informe o ID do tenant.",
+        "tenantSuspended": "O tenant {{id}} está suspenso.",
+        "adminOnly": "Só administradores podem fazer isso.",
+        "requiresPermission": "Seu papel não tem a permissão {{permission}} para esta ação."
     }
 }

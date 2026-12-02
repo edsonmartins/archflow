@@ -1,3 +1,4 @@
+import { mensagemTraduzida } from '../../../lib/serverMessages'
 import {
   TextInput, Select, NumberInput, Button, Stack, Group, Divider, Text, Alert, SimpleGrid, Grid,
 } from '@mantine/core'
@@ -96,7 +97,7 @@ export default function TenantNew() {
       notifications.show({ title: t('admin.superadmin.tenantNew.created'), message: t('admin.superadmin.tenantNew.createdMsg', { name }), color: 'teal' })
       navigate('/admin/tenants')
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('admin.superadmin.tenantNew.createFailed'))
+      setError(mensagemTraduzida(e, t, t('admin.superadmin.tenantNew.createFailed')))
     } finally {
       setLoading(false)
     }

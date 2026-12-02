@@ -52,7 +52,7 @@
         "suspendTenantTitle": "Suspend tenant",
         "suspendTenantMessage": "The tenant \"{{name}}\" will lose access until reactivated. Continue?",
         "removeUserTitle": "Remove user",
-        "removeUserMessage": "Remove {{name}} from this workspace? Their API keys stop at once. A session that is already open ends at the next access token renewal (within 15 minutes, by default).",
+        "removeUserMessage": "Remove {{name}} from this workspace? Their access ends at once: API keys and sessions already open stop working on the next action.",
         "revokeInviteTitle": "Revoke invite",
         "revokeInviteMessage": "Revoke the invite for {{name}}?",
         "revokeKeyTitle": "Revoke API key",
@@ -1613,7 +1613,7 @@
                 "inviteSentMsg": "Invite sent to {{email}}",
                 "sendInvite": "Send Invite",
                 "editRole": "Edit role",
-                "roleChangeHint": "The new role applies at once to the user's API keys. In a session that is already open, it applies from the next access token renewal (within 15 minutes, by default).",
+                "roleChangeHint": "The new role applies at once, to the API keys and to the session already open. On that person's screen, the buttons adjust when the page is reloaded; until then, an action the new role does not allow is refused.",
                 "save": "Save",
                 "permissionsTitle": "Permission Matrix",
                 "permissions": {
@@ -1788,6 +1788,7 @@
         "accepted": "Accepted",
         "requestIdMsg": "requestId: {{id}}",
         "invokeFailed": "Invoke failed",
+        "payloadNotObject": "The payload must be a JSON object, for example {\"topic\": \"weather\"}.",
         "sendFailed": "Send failed",
         "result": {
             "title": "Result",
@@ -2160,6 +2161,24 @@
             "openThreads": "Open threads",
             "headerTitle": "Copilot",
             "welcome": "How can I help you today?"
+        },
+        "toasts": {
+            "toolFailed": "{{tool}} failed — {{error}}",
+            "created": "Created flow «{{name}}»",
+            "createFailed": "Create failed: {{error}}",
+            "addedBefore": "Added «{{nodeType}}» node ({{id}}) before {{before}}",
+            "added": "Added «{{nodeType}}» node ({{id}})",
+            "queuedNode": "Queued «{{nodeType}}» ({{id}}) — create or open a flow in the editor to apply it.",
+            "connectFailed": "Connect failed — {{error}}",
+            "queuedConnection": "Queued connection — open a flow to apply it.",
+            "connected": "Connected {{source}} → {{target}}{{branch}}",
+            "configured": "Configured «{{label}}» ({{id}})",
+            "queuedConfiguration": "Queued configuration for «{{label}}»",
+            "kept": "Kept «{{label}}» ({{id}})",
+            "removed": "Removed «{{label}}» ({{id}})",
+            "removedQueuedNode": "Removed queued node {{id}}",
+            "removedEdge": "Removed edge {{edge}}",
+            "removedQueuedEdge": "Removed queued edge {{edge}}"
         }
     },
     "templates": {
@@ -2693,5 +2712,14 @@
         "sticky-note":      { "label": "Sticky note",      "description": "Yellow comment / annotation card" },
         "group-frame":      { "label": "Group frame",      "description": "Bounding box that visually groups nodes" },
         "section-divider":  { "label": "Section divider",  "description": "Labeled horizontal divider" }
+    },
+    "serverErrors": {
+        "authUnavailable": "Sign-in is unavailable right now. Try again in a moment.",
+        "tenantNotFound": "Tenant not found: {{id}}",
+        "defaultNotSuspendable": "The default tenant ({{id}}) cannot be suspended.",
+        "tenantIdRequired": "Enter the tenant ID.",
+        "tenantSuspended": "Tenant {{id}} is suspended.",
+        "adminOnly": "Only administrators can do this.",
+        "requiresPermission": "Your role does not have the {{permission}} permission for this action."
     }
 }

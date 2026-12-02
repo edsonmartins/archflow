@@ -19,6 +19,7 @@ import { SectionCard } from '../../../components/SectionCard'
 import {
   VxTable, colunaAcoes, colunaApagada, colunaDupla, colunaStatus, type VxColumn,
 } from '../../../components/VTable'
+import { mensagemTraduzida } from '../../../lib/serverMessages'
 
 /** Cor por papel do backend; um papel novo sem cor fica cinza, mas aparece. */
 const ROLE_COLORS: Record<string, string> = { ADMIN: 'blue', DESIGNER: 'teal', EXECUTOR: 'violet', VIEWER: 'gray' }
@@ -60,7 +61,7 @@ export default function UserManagement() {
       setUsers(list)
       setRoles(available)
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('admin.tenant.users.loadFailed'))
+      setError(mensagemTraduzida(e, t, t('admin.tenant.users.loadFailed')))
     } finally {
       setLoading(false)
     }
