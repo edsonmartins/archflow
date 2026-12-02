@@ -118,6 +118,11 @@ public class SpringWorkflowYamlController {
         }
         parsed.put("id", id);
         recusarConexaoSemDestino(parsed);
+        // Nome vazio ou longo demais (QA8): pela aba Código entrava o que o título do editor recusa.
+        String problemaDoNome = SpringWorkflowCrudController.problemaDoNome(parsed);
+        if (problemaDoNome != null) {
+            throw new InvalidYamlException("Invalid YAML: " + problemaDoNome, problemaDoNome, null, null, null);
+        }
 
         WorkflowRuntimeStore.Update result = store.updateWorkflow(tenantId, id,
                 SpringWorkflowCrudController.versaoEsperada(ifMatch), existing -> {

@@ -11,7 +11,8 @@ import { CopyIconButton } from './CopyIconButton'
 import {
     ApiError, workflowApi, type WorkflowDeployment, type WorkflowVersion,
 } from '../services/api'
-import { compareDocuments } from '../lib/documentDiff'
+import { compareDocuments, sameFlowContent } from '../lib/documentDiff'
+import { mensagemDoErro } from '../lib/errorMessage'
 
 /**
  * "Publish" surface for a workflow: how to call it from outside the app.
@@ -48,6 +49,11 @@ export function PublishModal({
     onConflict?: () => void
 }) {
     const { t } = useTranslation()
+    // A frase do erro, sem o "ApiError:" que o String(error) punha na frente (QA8); 404 e 403 ditos em português.
+    const textoDoErro = (error: unknown): string =>
+        error instanceof ApiError && error.status === 404 ? t('editor.publish.errorNotFound')
+            : error instanceof ApiError && error.status === 403 ? t('editor.publish.errorForbidden')
+                : mensagemDoErro(error, t('editor.publish.errorUnknown'))
     const origin = window.location.origin
     const [comment, setComment] = useState('')
     const [publishing, setPublishing] = useState(false)
@@ -75,7 +81,7 @@ export function PublishModal({
         } catch (error) {
             notifications.show({
                 color: 'red',
-                message: t('editor.publish.historyError', { error: String(error) }),
+                message: t('editor.publish.historyError', { error: textoDoErro(error) }),
             })
         } finally {
             setLoadingHistory(false)
@@ -93,6 +99,23 @@ export function PublishModal({
         try {
             const ready = prepare ? await prepare() : {}
             if (!ready) return
+            // Nada mudou desde a versão que já está em produção (QA8): publicar de novo criava uma versão idêntica.
+            const latest = versions.reduce<WorkflowVersion | null>((m, v) => (!m || v.number > m.number ? v : m), null)
+            let unchanged = false
+            if (latest && deployment?.versionId === latest.id) {
+                try {
+                    unchanged = sameFlowContent(await workflowApi.get(workflowId), latest.document)
+                } catch {
+                    // Sem ler o rascunho, publica como antes: quem decide se há o que publicar é a pessoa.
+                }
+            }
+            if (latest && unchanged) {
+                notifications.show({
+                    color: 'blue',
+                    message: t('editor.publish.unchanged', { number: latest.number }),
+                })
+                return
+            }
             const result = await workflowApi.publish(workflowId, comment || undefined, 'PRODUCTION', ready.updatedAt)
             setPublished(result.version)
             setDeployment(result.deployment)
@@ -109,7 +132,7 @@ export function PublishModal({
             }
             notifications.show({
                 color: 'red',
-                message: t('editor.publish.error', { error: String(error) }),
+                message: t('editor.publish.error', { error: textoDoErro(error) }),
             })
         } finally {
             setPublishing(false)
@@ -128,7 +151,7 @@ export function PublishModal({
         } catch (error) {
             notifications.show({
                 color: 'red',
-                message: t('editor.publish.rollbackError', { error: String(error) }),
+                message: t('editor.publish.rollbackError', { error: textoDoErro(error) }),
             })
         } finally {
             setRollingBack(null)

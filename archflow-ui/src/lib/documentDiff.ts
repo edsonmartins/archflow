@@ -125,3 +125,26 @@ export function compareDocuments(left?: unknown, right?: unknown): { changed: bo
         text: lines.map(entry => `${entry.op} ${entry.line}`).join('\n'),
     }
 }
+
+/** Campos do documento que a gravação e o rótulo do ciclo de vida mexem sem mudar o que o fluxo executa. */
+const NOT_CONTENT_KEYS = new Set(['updatedAt', 'status'])
+
+function stableJson(value: unknown, top = true): string {
+    if (Array.isArray(value)) return `[${value.map(v => stableJson(v, false)).join(',')}]`
+    if (value && typeof value === 'object') {
+        const entries = Object.entries(value as Record<string, unknown>)
+            .filter(([k, v]) => v !== undefined && !(top && NOT_CONTENT_KEYS.has(k)))
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v, false)}`).join(',')}}`
+    }
+    return JSON.stringify(value) ?? 'null'
+}
+
+/**
+ * Se dois documentos de fluxo têm o mesmo conteúdo — sem `updatedAt`/`status` e sem depender da ordem das chaves
+ * (QA8): o Publicar sem nenhuma mudança criava uma versão idêntica à que já estava em produção.
+ */
+export function sameFlowContent(a: unknown, b: unknown): boolean {
+    if (!a || !b) return false
+    return stableJson(a) === stableJson(b)
+}

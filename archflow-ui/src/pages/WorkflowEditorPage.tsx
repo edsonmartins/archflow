@@ -3,6 +3,8 @@ import { useBlocker, useNavigate, useParams, useSearchParams, type BlockerFuncti
 import { useTranslation }    from 'react-i18next'
 import { notifications }     from '@mantine/notifications'
 import { EDITOR_PERSISTENT_NOTIFICATION_POSITION } from '../lib/editorNotifications'
+import { WORKFLOW_NAME_MAX_LENGTH } from '../lib/workflowName'
+import { flowContentChanged } from '../components/FlowCanvas/flowContentChanged'
 import { LONG_NOTIFICATION_STYLES } from '../lib/longNotification'
 import { Badge, Button, Group, Modal, Paper, Stack, Text, Textarea } from '@mantine/core'
 import {
@@ -148,7 +150,7 @@ export function WorkflowEditor() {
 
   const {
     currentWorkflow: storedWorkflow, fetchWorkflow: loadWorkflow, updateWorkflow, createWorkflow, renameCurrent,
-    loading: isSaving,
+    saving: isSaving,
   } = useWorkflowStore()
   // ── Rascunho do Novo Fluxo (RCHFLW-131) ───────────────────────
   // /editor?new=1 abre um fluxo só em memória (newDraft). draftSeq identifica o rascunho do canvas: cada
@@ -767,8 +769,10 @@ export function WorkflowEditor() {
   useEffect(() => hideRunBlocked, [hideRunBlocked])
   // O aviso do desfecho do "Gerar com IA" também é deste editor (RCHFLW-230).
   useEffect(() => () => { hideGenerationOutcome() }, [])
+  // Só quando o conteúdo muda (QA8): selecionar o nó para corrigi-lo também troca o array de nós (o `selected`), e o
+  // aviso sumia justo no clique que ia ao campo que ele apontava.
   useEffect(() => useFlowStore.subscribe((state, prev) => {
-    if (state.nodes !== prev.nodes || state.edges !== prev.edges) hideRunBlocked()
+    if (flowContentChanged(prev, state)) hideRunBlocked()
   }), [hideRunBlocked])
 
   const handleExecute = useCallback(async () => {
@@ -990,6 +994,9 @@ export function WorkflowEditor() {
   const handleGenerate = useCallback(() => {
     const goal = aiGoal.trim()
     if (!goal) return
+    // A mesma condição do botão Gerar (RCHFLW-131): o Ctrl+Enter chamava isto direto e mandava o copiloto a um editor
+    // ainda sem canvas (QA8).
+    if (!current || !canvasApi) return
     setAiOpen(false)
     setAiGoal('')
     aiDraftRef.current = isDraft
@@ -1003,7 +1010,7 @@ export function WorkflowEditor() {
       color:   'grape',
     })
     requestCopilotGeneration(t('editor.ai.promptTemplate', { goal }), notificationId)
-  }, [aiGoal, isDraft, t])
+  }, [aiGoal, isDraft, t, current, canvasApi])
 
   useEffect(() => {
     if (!isDraft) return
@@ -1241,6 +1248,8 @@ export function WorkflowEditor() {
               aria-label={t('editor.renameHint')}
               autoFocus
               value={titleDraft}
+              // O mesmo teto do servidor (QA8): um título de 5.000 caracteres era aceito e estourava a lista.
+              maxLength={WORKFLOW_NAME_MAX_LENGTH}
               onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={commitTitleEdit}
               onKeyDown={(e) => {
@@ -1584,7 +1593,8 @@ export function WorkflowEditor() {
               it back without hunting a menu. Sem workflow:update (RCHFLW-74)
               não há paleta nem o botão dela: o canvas só leitura não registra
               a API de inserir nem aceita o drop, então os itens não fariam nada. */}
-          {canUpdate && (
+          {/* Sem fluxo aberto (/editor sem id, QA8) não há canvas para receber o nó: a paleta não faria nada. */}
+          {canUpdate && workflowData && (
             <div
               style={{
                 width:      paletteVisible ? 240 : 0,
@@ -1620,7 +1630,7 @@ export function WorkflowEditor() {
               <EmptyCanvas />
             )}
 
-            {canUpdate && (
+            {canUpdate && workflowData && (
               <PanelToggle
                 side="left"
                 open={paletteVisible}

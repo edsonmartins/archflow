@@ -93,6 +93,9 @@ const panelOperationField = field('operation', 'memoryOperation')
  * Obrigatórios que dependem do que o nó já escolheu. Com Base de conhecimento (RCHFLW-55) a busca não usa o vector
  * store, e o chat do RAG herda o provider como um LLM Chat; sem ela, o RagChainAdapter exige os três providers.
  */
+/** Os nós cujos campos de vector store uma Base de conhecimento dispensa (ver CONDITIONAL_REQUIRED_FIELDS). */
+const KNOWLEDGE_BASE_NODE_TYPES: ReadonlySet<string> = new Set(['rag', 'vector-search'])
+
 export const CONDITIONAL_REQUIRED_FIELDS: Readonly<Record<string, (config: Record<string, unknown>) => RequiredField[]>> = {
   'vector-search': config => (knowledgeBaseOf(config) ? [] : vectorStoreFields(
     backendOf(config, 'vectorBackend'), field('vectorBackend', 'vectorBackend', ['provider']))),
@@ -143,6 +146,12 @@ export interface RunBlockers {
   notExecutable: { id: string; label: string; type: string }[]
   /** Campos obrigatórios vazios: o nó e a chave i18n do rótulo do campo. */
   missing: { id: string; label: string; labelKey: string }[]
+  /**
+   * Nós (rótulos) de RAG/busca vetorial com campos do vector store vazios, que uma Base de conhecimento dispensaria
+   * (QA8): o aviso pedia só o vector store e os providers, e quem tinha uma base não sabia que bastava escolhê-la.
+   * Só complementa `missing`; não bloqueia por si.
+   */
+  knowledgeBaseAlternative?: string[]
   /**
    * Expressões de condition/switch que o motor não avalia ou que leem um passo inexistente (RCHFLW-116) — o
    * servidor recusa o mesmo antes do primeiro passo —, e a "Mensagem do usuário" do LLM Chat pelas mesmas regras
@@ -244,10 +253,15 @@ export function runBlockers(steps: RunCandidateStep[], connections?: RunCandidat
         ? [PANEL_OPERATIONS[kind] ? panelOperationField : operationField] : []),
       ...(CONDITIONAL_REQUIRED_FIELDS[kind]?.(config) ?? []),
     ]
+    let missingHere = false
     for (const f of required) {
       if ([f.key, ...(f.alternatives ?? [])].every(k => isEmpty(config[k]))) {
         result.missing.push({ id: step.id, label, labelKey: f.labelKey })
+        missingHere = true
       }
+    }
+    if (missingHere && KNOWLEDGE_BASE_NODE_TYPES.has(kind) && !knowledgeBaseOf(config)) {
+      result.knowledgeBaseAlternative = [...(result.knowledgeBaseAlternative ?? []), label]
     }
     if (kind === 'decision') {
       for (const f of decisionConfigFindings(step.config)) {
@@ -339,6 +353,12 @@ export function runBlockersMessage(t: TFunction, blockers: RunBlockers): string 
   if (blockers.missing.length > 0) {
     parts.push(t('editor.notif.runBlockedMissing', {
       fields: blockers.missing.map(m => `"${m.label}" → ${t(m.labelKey)}`).join(', '),
+    }))
+  }
+  if (blockers.knowledgeBaseAlternative?.length) {
+    parts.push(t('editor.notif.runBlockedOrKnowledgeBase', {
+      nodes: blockers.knowledgeBaseAlternative.map(l => `"${l}"`).join(', '),
+      knowledgeBase: t('editor.properties.fields.knowledgeBase'),
     }))
   }
   if (blockers.invalidExpressions?.length) {

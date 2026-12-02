@@ -7,7 +7,9 @@
  * integration would sit on top of later.
  */
 
+import i18n from 'i18next'
 import { ApiError, authFetch, executionApi } from './api'
+import { mensagemDoCorpoDeErro } from '../lib/errorMessage'
 
 export interface AgUiEvent {
     type: string
@@ -73,11 +75,12 @@ export function runAgUiWorkflow(
         // HTTP-level failures (401/500/...) never produce SSE frames — emit a
         // synthetic RUN_ERROR so callers can leave their "executing" state.
         if (!response.ok) {
-            dispatch({ type: 'RUN_ERROR', message: `HTTP ${response.status} ${response.statusText}`.trim() })
+            const corpo = await response.text().catch(() => '')
+            dispatch({ type: 'RUN_ERROR', message: runHttpErrorMessage(response.status, corpo) })
             return
         }
         if (!response.body) {
-            dispatch({ type: 'RUN_ERROR', message: 'Empty response stream' })
+            dispatch({ type: 'RUN_ERROR', message: i18n.t('editor.notif.runHttpEmpty') })
             return
         }
 
@@ -130,4 +133,15 @@ export function runAgUiWorkflow(
             return e instanceof ApiError && e.status === 403 ? 'byDisconnect' : 'failed'
         }
     }
+}
+
+/**
+ * A frase de uma recusa HTTP ao iniciar o run (QA8): o toast mostrava "HTTP 403 Forbidden" cru e em inglês. 403, 404
+ * e 5xx têm frase própria; nos outros vale a frase do servidor, ou o código quando não há nenhuma.
+ */
+export function runHttpErrorMessage(status: number, body: string): string {
+    if (status === 403) return i18n.t('editor.notif.runHttpForbidden')
+    if (status === 404) return i18n.t('editor.notif.runHttpNotFound')
+    if (status >= 500) return i18n.t('editor.notif.runHttpServer', { status })
+    return mensagemDoCorpoDeErro(body, '') || i18n.t('editor.notif.runHttpOther', { status })
 }

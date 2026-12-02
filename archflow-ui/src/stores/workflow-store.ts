@@ -15,6 +15,11 @@ interface WorkflowState {
     workflows: WorkflowSummary[];
     currentWorkflow: WorkflowDetail | null;
     executions: ExecutionSummary[];
+    /**
+     * Uma gravação (createWorkflow/updateWorkflow) em curso. O "Salvando…" do editor lia `loading`, que qualquer
+     * leitura liga — a busca global ou o copiloto relendo a lista faziam o botão piscar e travar (QA8).
+     */
+    saving: boolean;
     loading: boolean;
     error: string | null;
     /**
@@ -73,6 +78,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     workflows: [],
     currentWorkflow: null,
     executions: [],
+    saving: false,
     loading: false,
     error: null,
     workflowsStatus: 'idle',
@@ -119,7 +125,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     },
 
     createWorkflow: async (workflow) => {
-        set({ loading: true, error: null });
+        set({ loading: true, saving: true, error: null });
         try {
             const created = await workflowApi.create(workflow);
             set((state) => ({
@@ -133,18 +139,19 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
                     stepCount: created.steps.length,
                 }],
                 loading: false,
+                saving: false,
             }));
             // Uma leitura em voo pode ser de antes do POST e sobrescreveria a lista sem este fluxo (RCHFLW-208).
             if (get().workflowsStatus === 'loaded') get().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a que já tem o fluxo */ });
             return created;
         } catch (e) {
-            set({ loading: false, error: e instanceof Error ? e.message : 'Failed to create workflow' });
+            set({ loading: false, saving: false, error: e instanceof Error ? e.message : 'Failed to create workflow' });
             throw e;
         }
     },
 
     updateWorkflow: async (id, workflow, expectedUpdatedAt) => {
-        set({ loading: true, error: null });
+        set({ loading: true, saving: true, error: null });
         try {
             const updated = await workflowApi.update(id, workflow, expectedUpdatedAt);
             set((state) => ({
@@ -153,9 +160,10 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
                     w.id === id ? { ...w, name: updated.metadata.name, updatedAt: new Date().toISOString() } : w
                 ),
                 loading: false,
+                saving: false,
             }));
         } catch (e) {
-            set({ loading: false, error: e instanceof Error ? e.message : 'Failed to update workflow' });
+            set({ loading: false, saving: false, error: e instanceof Error ? e.message : 'Failed to update workflow' });
             // Rethrow (like createWorkflow) so callers can block dependent
             // actions — the editor must not report "saved" or run a stale
             // version when the PUT failed.

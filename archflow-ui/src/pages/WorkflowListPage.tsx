@@ -7,12 +7,12 @@ import {
     IconAlertCircle, IconRobot, IconFileText, IconPlayerPause,
     IconAlertTriangle, IconTopologyRing, IconTemplate, IconSparkles, IconBolt,
 } from '@tabler/icons-react';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LONG_NOTIFICATION_STYLES } from '../lib/longNotification';
 import { useWorkflowStore } from '../stores/workflow-store';
-import { ApiError, workflowApi } from '../services/api';
+import { ApiError, executionApi, workflowApi } from '../services/api';
 import { OptionCard } from '../components/OptionCard';
 import { PageHeader, type Accent } from '../components/PageHeader';
 import { StatCard } from '../components/admin/StatCard';
@@ -24,6 +24,9 @@ import { usePermissions } from '../lib/permissions';
 import { notifications } from '@mantine/notifications';
 import { hasRunBlockers, runBlockers, runBlockersMessage, RUN_BLOCKED_NOTIFICATION_ID } from '../components/FlowCanvas/runReadiness';
 import { workflowDataFromDocument } from '../components/FlowCanvas/workflowSerde';
+import { matchesSearch } from '../lib/searchText';
+import { workflowsNeedingAttention } from '../lib/workflowAttention';
+import { mensagemDoErro } from '../lib/errorMessage';
 
 /*
  * Dois conceitos que o card misturava (RCHFLW-132), lidos do código e não inventados aqui:
@@ -55,16 +58,28 @@ export default function WorkflowListPage() {
     useEffect(() => { fetchWorkflows() }, [fetchWorkflows]);
 
     const filtered = useMemo(() => {
-        const q = search.toLowerCase().trim();
-        if (!q) return workflows;
-        return workflows.filter(w => w.name.toLowerCase().includes(q) || w.description.toLowerCase().includes(q));
+        // Sem acento e sem caixa (QA8): "devolucao" acha "Devolução".
+        if (!search.trim()) return workflows;
+        return workflows.filter(w => matchesSearch(search, w.name, w.description));
     }, [search, workflows]);
+
+    // "Pedem atenção" vem das execuções (QA8): falha e pausa são estados da execução, não do fluxo. Lido à parte do
+    // store, para não mexer no `loading` que a lista e o editor usam.
+    const [attentionIds, setAttentionIds] = useState<Set<string>>(new Set());
+    useEffect(() => {
+        let vivo = true;
+        Promise.resolve()
+            .then(() => executionApi.list({ limit: 200 }))
+            .then(execs => { if (vivo && Array.isArray(execs)) setAttentionIds(workflowsNeedingAttention(execs)); })
+            .catch(() => { /* sem as execuções o cartão fica em 0, como antes */ });
+        return () => { vivo = false; };
+    }, [workflows]);
 
     const counts = useMemo(() => ({
         published: workflows.filter(w => w.publishedVersion != null).length,
         unpublished: workflows.filter(w => w.publishedVersion == null).length,
-        attention: workflows.filter(w => w.status === 'failed' || w.status === 'paused').length,
-    }), [workflows]);
+        attention: workflows.filter(w => attentionIds.has(w.id)).length,
+    }), [workflows, attentionIds]);
     const totalSteps = useMemo(() => workflows.reduce((n, w) => n + (w.stepCount ?? 0), 0), [workflows]);
 
     // O diálogo diz qual fluxo sai e que o histórico fica (RCHFLW-122); o servidor recusa (409) enquanto houver
@@ -90,9 +105,34 @@ export default function WorkflowListPage() {
         }
     };
 
+    // Um clique por exclusão (QA8): o duplo clique em Excluir mandava dois DELETE, e o 404 do segundo virava o erro
+    // que o diálogo do próximo fluxo abria mostrando.
+    // A trava é um ref (síncrona): dois cliques no mesmo quadro veriam o estado ainda falso.
+    const deleteLockRef = useRef(false);
+    const [deleteBusy, setDeleteBusy] = useState(false);
+    const confirmDelete = async () => {
+        if (deleteLockRef.current) return;
+        deleteLockRef.current = true;
+        setDeleteBusy(true);
+        try { await handleDelete(); } finally { deleteLockRef.current = false; setDeleteBusy(false); }
+    };
+    const openDelete = (id: string) => { setDeleteError(null); setDeleteId(id); };
+
+    // Ativar/Desativar falhava em silêncio (QA8): 403, 404 ou rede não diziam nada e o card ficava como estava.
     const handleToggleStatus = async (id: string, currentStatus: string) => {
-        await workflowApi.setStatus(id, currentStatus === 'active' ? 'draft' : 'active');
-        await fetchWorkflows();
+        try {
+            await workflowApi.setStatus(id, currentStatus === 'active' ? 'draft' : 'active');
+        } catch (e) {
+            notifications.show({
+                color: 'red',
+                title: t('workflows.toggleError'),
+                message: e instanceof ApiError && e.status === 404 ? t('workflows.toggleErrorNotFound')
+                    : e instanceof ApiError && e.status === 403 ? t('workflows.toggleErrorForbidden')
+                        : mensagemDoErro(e, t('workflows.toggleErrorMsg')),
+            });
+        }
+        // Relê mesmo na falha: o fluxo pode ter sido excluído ou mudado em outra aba.
+        await fetchWorkflows().catch(() => { /* o erro da lista aparece no alerta da página */ });
     };
     // Rodar pede a entrada antes (RunInputModal); sem ela o fluxo rodava sempre sem input.
     const [runId, setRunId] = useState<string | null>(null);
@@ -367,7 +407,7 @@ export default function WorkflowListPage() {
                                         {canDelete && (
                                             <Tooltip label={t('workflows.actions.delete')}>
                                                 <ActionIcon variant="subtle" color="red" aria-label={t('workflows.actions.delete')}
-                                                            onClick={() => setDeleteId(w.id)}>
+                                                            onClick={() => openDelete(w.id)}>
                                                     <IconTrash size={16} />
                                                 </ActionIcon>
                                             </Tooltip>
@@ -424,7 +464,8 @@ export default function WorkflowListPage() {
                 )}
                 <Group justify="flex-end" mt="md">
                     <Button variant="light" onClick={closeDelete}>{t('common.cancel')}</Button>
-                    <Button color="red" onClick={handleDelete} data-testid="delete-workflow-confirm">{t('common.delete')}</Button>
+                    <Button color="red" onClick={() => void confirmDelete()} loading={deleteBusy}
+                            data-testid="delete-workflow-confirm">{t('common.delete')}</Button>
                 </Group>
             </Modal>
 
