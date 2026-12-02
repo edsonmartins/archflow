@@ -998,13 +998,17 @@ export function WorkflowEditor() {
     // /editor/:id?ai=1 (from the create-workflow modal) opens the AI
     // prompt straight away; strip the flag so refreshes don't re-open it.
     if (searchParams.get('ai') === '1') {
-      hideGenerationOutcome()
-      setAiOpen(true)
+      // Sem workflow:update o modal abria com o Gerar morto e sem explicação (QA8): o botão do cabeçalho já
+      // some para esse papel, e o ?ai=1 digitado na barra de endereço passa a ser só descartado.
+      if (canUpdate) {
+        hideGenerationOutcome()
+        setAiOpen(true)
+      }
       const next = new URLSearchParams(searchParams)
       next.delete('ai')
       setSearchParams(next, { replace: true })
     }
-  }, [searchParams, setSearchParams])
+  }, [searchParams, setSearchParams, canUpdate])
 
   // Gerar com IA num rascunho (RCHFLW-131): o fluxo nasce quando o copiloto monta o primeiro nó — se a geração
   // falhar antes disso, nada é gravado. O que ele monta depois fica como alteração não salva, como no fluxo

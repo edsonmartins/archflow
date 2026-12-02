@@ -114,3 +114,28 @@ describe('Início com a API fora do ar (RCHFLW-199)', () => {
     expect(ui.getByTestId('cta')).toBeTruthy()
   })
 })
+
+describe('atalho da fila de aprovações (QA8)', () => {
+  it('contagem que falhou não vira "0 solicitações": o atalho diz que não há dados', async () => {
+    workflowApiMock.list.mockResolvedValue([])
+    executionApiMock.list.mockResolvedValue([])
+    approvalApiMock.pendingCount.mockRejectedValue(new TypeError('Failed to fetch'))
+
+    const ui = await render()
+
+    await waitFor(() => expect(ui.getByTestId('dashboard-approvals').textContent)
+      .toContain('dashboard.hints.unavailable'))
+    expect(ui.getByTestId('dashboard-approvals').textContent).not.toContain('dashboard.shortcuts.approvalsHint')
+  })
+
+  it('contagem que respondeu mostra o número', async () => {
+    workflowApiMock.list.mockResolvedValue([])
+    executionApiMock.list.mockResolvedValue([])
+    approvalApiMock.pendingCount.mockResolvedValue({ count: 1 })
+
+    const ui = await render()
+
+    await waitFor(() => expect(ui.getByTestId('dashboard-approvals').textContent)
+      .toContain('dashboard.shortcuts.approvalsHint'))
+  })
+})

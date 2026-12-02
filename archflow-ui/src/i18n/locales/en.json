@@ -1808,8 +1808,8 @@
         "responseHint": "The agent's result and the body returned by the trigger endpoint",
         "emptyTitle": "No response yet",
         "emptyHint": "Pick an agent, then invoke it or send a message — the response shows up here.",
-        "title": "Agent Playground",
-        "info": "Trigger an agent directly (on-demand) or send a conversational message. Both go through the <code>AgentInvocationQueue</code>; the agent runs in the background and its result shows up here when it finishes.",
+        "title": "Agent lab",
+        "info": "Trigger an agent directly (on-demand) or send a conversational message. Both go through the invocation queue; the agent runs in the background and its result shows up here when it finishes.",
         "tenantId": "Tenant ID",
         "tenantLockedHint": "The tenant of your access; another tenant requires the administrator role",
         "sessionId": "Session ID (optional)",
@@ -1828,6 +1828,7 @@
         "jsonPayload": "JSON payload",
         "invokeBtn": "Invoke agent",
         "message": "Message",
+        "defaultMessage": "Hello, agent!",
         "sendBtn": "Send message",
         "response": "Response",
         "selectFirst": "Select an agent first",
@@ -1882,6 +1883,18 @@
         "personaHint": "The agent role used for this session",
         "reset": "Reset",
         "startFailed": "Failed to start session",
+        "fallbackPersonas": {
+            "order_tracking": "Order tracking",
+            "complaint": "Complaint handler",
+            "sales": "Sales assistant",
+            "general": "General assistant"
+        },
+        "errors": {
+            "micDenied": "Microphone permission denied. Allow the microphone for this site in the browser settings.",
+            "micNotFound": "No microphone found on this device.",
+            "connectTimeout": "The voice server did not respond in time. Try again in a moment.",
+            "connectFailed": "Could not connect to the voice server."
+        },
         "micHint": "Audio is streamed as PCM16 24kHz frames over a WebSocket scoped to your tenant. Nothing is recorded server-side beyond the transcript.",
         "transcript": "Transcript",
         "status": {
@@ -2102,7 +2115,8 @@
         "loadFailedTitle": "Could not load the home page",
         "loadFailed": "The server did not respond, so the numbers below are not up to date. Reload the page when it is back.",
         "hints": {
-            "workflows": "{{count}} published",
+            "workflows_one": "{{count}} published",
+            "workflows_other": "{{count}} published",
             "published": "With a version published to production",
             "failedRuns": "In the last {{count}} runs",
             "failedNone": "No failures — all good",
@@ -2117,9 +2131,11 @@
         },
         "shortcuts": {
             "workflows": "Manage workflows",
-            "workflowsHint": "{{count}} workflows in your workspace",
+            "workflowsHint_one": "{{count}} workflow in your workspace",
+            "workflowsHint_other": "{{count}} workflows in your workspace",
             "approvals": "Approval queue",
-            "approvalsHint": "{{count}} requests waiting for a decision"
+            "approvalsHint_one": "{{count}} request waiting for a decision",
+            "approvalsHint_other": "{{count}} requests waiting for a decision"
         }
     },
     "agui": {
@@ -2128,9 +2144,11 @@
         "requestTitle": "Run",
         "requestHint": "Workflow to fire over the AG-UI endpoint",
         "workflowId": "Workflow ID",
+        "workflowIdPlaceholder": "Paste a flow ID (see Workflows)",
         "input": "Run input",
         "run": "Run",
         "stop": "Stop",
+        "stopped": "Run stopped.",
         "stopError": "Could not cancel the run on the server; it may still be running. Check Executions.",
         "stopByDisconnect": "Your role cannot cancel through the API (requires execution:manage). The connection was closed and the server stops the run as soon as it notices the disconnect. Check Executions.",
         "events": "AG-UI events",
@@ -2179,19 +2197,20 @@
         "exampleTitles": {
             "context": "Reads the screen",
             "navigate": "Navigates",
-            "run": "Runs workflows",
+            "run": "Runs flows",
             "status": "Shows notifications"
         },
         "securityTitle": "How it connects",
-        "whereHint": "The copilot is mounted once in the app shell, so it is available on every page — this page only explains what it can do.",
+        "whereHint": "The copilot is mounted once in the app shell and follows you from page to page — except in Admin, which has its own layout. This page only explains what it can do.",
+        "noAccess": "The copilot chat is not shown for your role: each message runs the agent, which requires the workflow:execute permission (Executor, Designer or Admin roles).",
         "title": "Copilot (AG-UI)",
-        "subtitle": "The copilot is the sidebar available on every page (bottom-right). It is connected to the archflow agent over AG-UI, is screen-aware, and can operate the app.",
+        "subtitle": "The copilot is the chat at the bottom-right of the app pages (outside Admin). It is connected to the archflow agent over AG-UI, is screen-aware, and can operate the app.",
         "tryTitle": "Try asking the copilot:",
         "examples": {
-            "context": "\"Which workflows do I have?\" — it reads the screen (useAgentContext).",
-            "navigate": "\"Open executions\" / \"Go to the marketplace\" — it navigates (navigateTo).",
-            "run": "\"Run the workflow wf-demo-001\" — it executes it and opens Executions (runWorkflow).",
-            "status": "\"Show a status saying: all good\" — it shows a notification (showStatus)."
+            "context": "\"Which flows do I have?\" — it reads what is on screen.",
+            "navigate": "\"Open executions\" / \"Go to templates\" — it navigates through the menu pages.",
+            "run": "\"Run the flow <name of one of your flows>\" — it executes it and opens Executions.",
+            "status": "\"Show a notice saying: all good\" — it shows a notification."
         },
         "hint": "Direct AG-UI connection (no Node runtime): the Java backend is the security boundary.",
         "chat": {

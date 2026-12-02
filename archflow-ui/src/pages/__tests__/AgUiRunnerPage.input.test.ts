@@ -61,8 +61,16 @@ async function type(text: string) {
   await act(async () => { fireEvent.change(inputField(), { target: { value: text } }) })
 }
 
+// O ID começa vazio (QA8: o antigo 'wf-demo-001' não existe num banco novo).
+async function typeWorkflowId(id = 'wf-1') {
+  const el = within(container).getByTestId('agui-workflow-id')
+  const field = (el.tagName === 'INPUT' ? el : el.querySelector('input')) as HTMLInputElement
+  await act(async () => { fireEvent.change(field, { target: { value: id } }) })
+}
+
 async function runWith(text: string | null) {
   await render()
+  await typeWorkflowId()
   if (text !== null) await type(text)
   await act(async () => { fireEvent.click(within(container).getByTestId('agui-run')) })
   await waitFor(() => expect(runMock).toHaveBeenCalledTimes(1))
@@ -72,7 +80,7 @@ async function runWith(text: string | null) {
 describe('AgUiRunnerPage — entrada do run', () => {
   it('texto livre vai como mensagem do usuário (vira ${input}), não a palavra fixa "run"', async () => {
     const [id, input] = await runWith('meu boleto venceu')
-    expect(id).toBe('wf-demo-001')
+    expect(id).toBe('wf-1')
     expect(input).toEqual({ messages: [{ role: 'user', content: 'meu boleto venceu' }] })
   })
 
@@ -98,6 +106,7 @@ describe('AgUiRunnerPage — entrada do run', () => {
 
   it('Ctrl+Enter no campo dispara o run com a entrada digitada', async () => {
     await render()
+    await typeWorkflowId()
     await type('oi')
     await act(async () => { fireEvent.keyDown(inputField(), { key: 'Enter', ctrlKey: true }) })
     await waitFor(() => expect(runMock).toHaveBeenCalledTimes(1))

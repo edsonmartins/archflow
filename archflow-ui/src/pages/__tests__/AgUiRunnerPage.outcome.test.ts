@@ -44,11 +44,19 @@ afterEach(async () => {
   container?.remove()
 })
 
+// O ID começa vazio (QA8: o antigo 'wf-demo-001' não existe num banco novo).
+async function typeWorkflowId(id = 'wf-1') {
+  const el = within(container).getByTestId('agui-workflow-id')
+  const field = (el.tagName === 'INPUT' ? el : el.querySelector('input')) as HTMLInputElement
+  await act(async () => { fireEvent.change(field, { target: { value: id } }) })
+}
+
 async function run(): Promise<(ev: AgUiEvent) => void> {
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
   await act(async () => { root!.render(h(MantineProvider, null, h(AgUiRunnerPage))) })
+  await typeWorkflowId()
   await act(async () => { fireEvent.click(within(container).getByTestId('agui-run')) })
   await waitFor(() => expect(runMock).toHaveBeenCalledTimes(1))
   const onEvent = runMock.mock.calls[0][2]

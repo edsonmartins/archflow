@@ -11,6 +11,7 @@ import { Notifications } from '@mantine/notifications';
 import { NOTIFICATION_MAX_HEIGHT } from './lib/longNotification';
 import { createBrowserRouter, RouterProvider, Routes, Route, Navigate } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
 import { theme } from './theme';
 import AppLayout from './components/layout/AppLayout';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -92,10 +93,16 @@ function App() {
  */
 const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
 
+/** Enquanto a página preguiçosa carrega: o "Loading..." fixo aparecia em inglês com a interface em português (QA8). */
+function RouteLoading() {
+    const { t } = useTranslation();
+    return <div style={{ padding: 40, textAlign: 'center' }}>{t('common.loading')}</div>;
+}
+
 /** A árvore de rotas do app; exportada para os testes montarem as rotas reais num router de memória. */
 export function AppRoutes() {
     return (
-                <Suspense fallback={<div style={{ padding: 40, textAlign: 'center' }}>Loading...</div>}>
+                <Suspense fallback={<RouteLoading />}>
                     <Routes>
                         <Route path="/login" element={<LoginPage />} />
                         {/* Aceite de convite (RCHFLW-85): público, quem aceita ainda não tem login. */}

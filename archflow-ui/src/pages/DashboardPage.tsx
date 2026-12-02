@@ -43,7 +43,8 @@ export default function DashboardPage() {
     const workflowsPending = workflowsStatus === 'idle' || workflowsStatus === 'loading';
     const unavailable = executionsStatus === 'failed';
     const { impersonating, currentRole } = useTenantStore();
-    const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
+    // undefined = carregando; null = a contagem falhou. O atalho dizia "0 solicitações" nos dois casos (QA8).
+    const [pendingApprovals, setPendingApprovals] = useState<number | null | undefined>(undefined);
 
     useEffect(() => {
         fetchWorkflows();
@@ -157,7 +158,7 @@ export default function DashboardPage() {
                     color={pendingApprovals ? 'orange' : undefined}
                     icon={IconShieldCheck}
                     accent="amber"
-                    hint={t('dashboard.hints.pendingApprovals')}
+                    hint={pendingApprovals === null ? t('dashboard.hints.unavailable') : t('dashboard.hints.pendingApprovals')}
                 />
             </SimpleGrid>
 
@@ -212,7 +213,9 @@ export default function DashboardPage() {
                         icon={<IconShieldCheck size={20} />}
                         color="orange"
                         title={t('dashboard.shortcuts.approvals')}
-                        description={t('dashboard.shortcuts.approvalsHint', { count: pendingApprovals ?? 0 })}
+                        description={pendingApprovals === null ? t('dashboard.hints.unavailable')
+                            : pendingApprovals === undefined ? t('common.loading')
+                            : t('dashboard.shortcuts.approvalsHint', { count: pendingApprovals })}
                         onClick={() => navigate('/approvals')}
                         testId="dashboard-approvals"
                     />
