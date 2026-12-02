@@ -349,6 +349,22 @@ export function referencedInputFields(
   return [...declared].filter(f => read.has(f))
 }
 
+/**
+ * Se o fluxo lê a entrada do run (RCHFLW-243): tem um nó Entrada — ele repassa a entrada ao passo seguinte — ou alguma
+ * referência que o motor resolve lê a raiz {@code input} ({@code ${input}}, {@code ${input.campo}}), inclusive a
+ * {@code condition} escrita à mão numa aresta. É o que faz o Copilot pedir a entrada antes de rodar, como o modal do
+ * Rodar; um fluxo que não lê nada roda sem ela.
+ */
+export function readsRunInput(steps: readonly ControlCandidateStep[], edgeConditions: readonly string[] = []): boolean {
+  if (steps.some(s => kindsOf(s).includes('input'))) return true
+  for (const text of [...steps.flatMap(resolvedTexts), ...edgeConditions]) {
+    for (const m of text.matchAll(VAR)) {
+      if (m[1].split('.')[0].trim() === 'input') return true
+    }
+  }
+  return false
+}
+
 /** Os ids, os nós de saída de texto e os campos de entrada declarados de um conjunto de passos. */
 export function flowRefsOf(steps: readonly ControlCandidateStep[]): FlowRefs {
   return {

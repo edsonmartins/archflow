@@ -1,4 +1,8 @@
+import type { TFunction } from 'i18next'
 import { ApiError, workflowApi, type WorkflowDetail, type WorkflowVersion } from '../services/api'
+import { runBlockers, runBlockersMessage, type RunBlockers } from '../components/FlowCanvas/runReadiness'
+import { workflowDataFromDocument } from '../components/FlowCanvas/workflowSerde'
+import type { WorkflowData } from '../components/FlowCanvas/types'
 
 /**
  * O que um botão de executar vai rodar (RCHFLW-89).
@@ -73,4 +77,31 @@ export async function productionRunDocument(
     } catch {
         return null
     }
+}
+
+/**
+ * A checagem do Rodar da lista (RCHFLW-133) sobre o documento que o caminho de produção roda: o alvo, os passos e
+ * arestas como o editor os lê, e o que impede o run. É a mesma para a lista e para o runWorkflow do Copilot
+ * (RCHFLW-243) — antes o Copilot rodava sem conferir nada. {@code null} quando o documento não pôde ser lido: o
+ * servidor recusa o mesmo no início da execução, e a tela não afirma o que não sabe.
+ */
+export async function productionRunCheck(workflowId: string)
+    : Promise<{ target: RunTarget; data: WorkflowData; blockers: RunBlockers } | null> {
+    const run = await productionRunDocument(workflowId)
+    if (!run) return null
+    const data = workflowDataFromDocument(run.document)
+    const blockers = runBlockers(data.steps.map(s => ({
+        id: s.id, label: s.label, componentId: s.componentId, type: s.type, config: s.config,
+    })), data.connections)
+    return { target: run.target, data, blockers }
+}
+
+/**
+ * O texto do aviso "Execução impedida" do caminho de produção: com versão publicada, diz que o problema está nela
+ * (QA8 ED-13) — o editor mostra o rascunho, e nada indicava que era preciso publicar de novo.
+ */
+export function productionRunBlockedMessage(t: TFunction, target: RunTarget, blockers: RunBlockers): string {
+    return target.kind === 'published'
+        ? `${t('workflows.runBlockedPublished', { number: target.number })} ${runBlockersMessage(t, blockers)}`
+        : runBlockersMessage(t, blockers)
 }

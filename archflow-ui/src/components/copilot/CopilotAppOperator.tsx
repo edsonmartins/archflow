@@ -32,6 +32,12 @@ import CopilotClockContext from './CopilotClockContext'
 import { usePermissions } from '../../lib/permissions'
 import { useAuthStore } from '../../stores/auth-store'
 import { mensagemTraduzida } from '../../lib/serverMessages'
+import i18next from 'i18next'
+import { productionRunBlockedMessage, productionRunCheck } from '../../lib/runTarget'
+import { toExecuteBody } from '../../lib/runInput'
+import { hasRunBlockers, RUN_BLOCKED_NOTIFICATION_ID } from '../FlowCanvas/runReadiness'
+import { readsRunInput } from '../FlowCanvas/controlExpressions'
+import { LONG_NOTIFICATION_STYLES } from '../../lib/longNotification'
 
 /** page key -> route. Exposed to the agent so it can navigate by name. */
 const ROUTES: Record<string, string> = {
@@ -91,7 +97,7 @@ export function firstSentence(text: string): string {
 }
 
 type NavigateToParams = { page: string }
-type RunWorkflowParams = { workflowId: string }
+type RunWorkflowParams = { workflowId: string; input?: string }
 type ShowStatusParams = { message: string }
 type ReportGapParams = { capability: string }
 
@@ -752,12 +758,22 @@ export default function CopilotAppOperator() {
 
     useFrontendTool({
         name: 'runWorkflow',
-        description: 'Execute a workflow by its id, then open the executions page. '
+        description: 'Execute a workflow by its id, then open that execution. '
             + 'Use the workflow ids from the context, exactly as listed (with the "wf-" prefix). Call it once per '
             + 'request, every time the user asks — even to run the same flow again — and only say a flow ran when '
-            + 'this tool returned ok:true with an executionId in THIS turn.',
-        parameters: z.object({ workflowId: z.string().describe('the id of the workflow to run') }),
-        handler: async ({ workflowId: ref }: RunWorkflowParams) => {
+            + 'this tool returned ok:true with an executionId in THIS turn. '
+            + 'The run is checked first, like the Run button of the workflow list: a flow with a problem (a node '
+            + 'that cannot run, a required field left empty, an invalid condition, a loop...) is refused with the '
+            + 'reason — tell the user what to fix, do not retry. A flow that reads the run input (it has an input '
+            + 'node or uses ${input}) needs `input`: if the user did not say what to send, ask them, then call '
+            + 'again with `input`. Never invent the input. `input` is the text the user gave, or a JSON object '
+            + '(each key becomes a variable); pass an empty string only when the user explicitly wants to run '
+            + 'without input.',
+        parameters: z.object({
+            workflowId: z.string().describe('the id of the workflow to run'),
+            input: z.string().optional().describe('the run input the user gave: free text, or a JSON object'),
+        }),
+        handler: async ({ workflowId: ref, input }: RunWorkflowParams) => {
             // O modelo mandava o id sem o "wf-" (3 de 4 conversas): 404 cru com o fluxo existindo (QA8 CP-08).
             const found = resolveWorkflowRef(ref, workflows)
             if (workflowsStatus === 'loaded' && !found) {
@@ -772,15 +788,50 @@ export default function CopilotAppOperator() {
                 return { ok: false, error: `workflow ${found.id} has no steps: it cannot run. Tell the user` }
             }
             const workflowId = found?.id ?? ref
+            // RCHFLW-243: a mesma checagem do Rodar da lista, sobre o documento que o /execute roda. Sem ela o Copilot
+            // criava a execução que terminava FAILED. Sem conseguir ler o documento, segue: o servidor recusa o mesmo.
+            const check = await productionRunCheck(workflowId)
+            if (check && hasRunBlockers(check.blockers)) {
+                notifications.show({
+                    id: RUN_BLOCKED_NOTIFICATION_ID,
+                    color: 'red',
+                    title: t('editor.notif.runBlocked'),
+                    message: productionRunBlockedMessage(t, check.target, check.blockers),
+                    styles: LONG_NOTIFICATION_STYLES,
+                    // Fecha sozinho (mais devagar, a mensagem é longa): o Copilot está em toda página, e o aviso não
+                    // pode ficar sobre as outras telas (RCHFLW-214). O motivo também volta ao chat.
+                    autoClose: 15000,
+                })
+                return {
+                    ok: false,
+                    // O motivo em inglês para o modelo, como as demais recusas.
+                    error: 'run blocked: '
+                        + productionRunBlockedMessage(i18next.getFixedT('en'), check.target, check.blockers)
+                        + ' Tell the user what to fix; do not run it again until they fix it',
+                }
+            }
+            // A entrada que o modal do Rodar pede: o Copilot rodava com {} e o fluxo que lê ${input} recebia "".
+            if (input === undefined && check && readsRunInput(check.data.steps,
+                check.data.connections.map(c => c.condition ?? '').filter(c => c !== ''))) {
+                notifications.show({ color: 'orange', title: t('copilot.tools.runFailed'),
+                    message: t('copilot.tools.runNeedsInput', { name: found?.name ?? workflowId }) })
+                return {
+                    ok: false,
+                    error: `workflow ${workflowId} reads the run input and no input was given. Ask the user what `
+                        + 'to send, then call runWorkflow again with `input`. Do not invent it',
+                }
+            }
             try {
+                // O corpo do Rodar da lista (toExecuteBody): texto → {input}, objeto JSON → variáveis, vazio → {}
                 const res = await api.post<{ executionId: string; status: string }>(
-                    `/workflows/${encodeURIComponent(workflowId)}/execute`, {})
+                    `/workflows/${encodeURIComponent(workflowId)}/execute`, toExecuteBody(input ?? '') ?? {})
                 notifications.show({
                     color: 'teal',
                     title: t('copilot.tools.runStarted'),
                     message: `${workflowId} → ${res.executionId}`,
                 })
-                navigate('/executions')
+                // O detalhe da execução iniciada, como o Rodar da lista — não a lista de execuções.
+                navigate(`/executions/${encodeURIComponent(res.executionId)}`)
                 return { ok: true, executionId: res.executionId, status: res.status }
             } catch (e) {
                 const message = e instanceof Error ? e.message : String(e)
