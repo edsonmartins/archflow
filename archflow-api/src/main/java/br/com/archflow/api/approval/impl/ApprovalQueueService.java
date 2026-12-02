@@ -641,12 +641,12 @@ public class ApprovalQueueService {
             Duration prazo = effectiveTimeout(state);
             try {
                 CompletableFuture<FlowResult> run = flowEngine.submitApproval(state.getFlowId(),
-                        requestId, false, null, TIMEOUT_DECIDER, "expirada apos " + prazo);
+                        requestId, false, null, TIMEOUT_DECIDER, "Expirada após " + prazoLegivel(prazo));
                 resolved++;
                 log.info("Aprovação {} expirada após {} (flow={}) — recusada automaticamente",
                         requestId, prazo, state.getFlowId());
                 auditarDecisao(requestId, state.getFlowId(), state.getTenantId(), "REJECTED", TIMEOUT_DECIDER,
-                        "expirada apos " + prazo, true);
+                        "Expirada após " + prazoLegivel(prazo), true);
                 acompanharExecucao(state.getFlowId(), requestId, false, run);
             } catch (RuntimeException e) {
                 // Uma decisão humana concorrente já pode ter consumido o id;

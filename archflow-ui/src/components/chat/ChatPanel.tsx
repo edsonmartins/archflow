@@ -472,6 +472,8 @@ export default function ChatPanel({ conversationId, workflowId, onConversationCh
         } catch (err) {
             console.error('Failed to send message:', err);
             optimisticUser.current.delete(userMessage.id);
+            // O texto volta para o campo (QA8 EX-15): na falha ele era apagado, e "tente novamente" pedia redigitar.
+            setInput((atual) => (atual.trim() === '' ? text : atual));
             setMessages((prev) => [
                 ...prev,
                 {

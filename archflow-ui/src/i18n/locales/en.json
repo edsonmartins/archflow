@@ -1007,6 +1007,7 @@
         "saveFailed": "Save failed",
         "deleteFailed": "Delete failed",
         "fireFailed": "Fire failed",
+        "alreadyDeleted": "Trigger «{{name}}» had already been deleted (in another tab or by someone else).",
         "fired": "Fired",
         "firedMsg": "Submitted invocation for {{name}}",
         "run": {
@@ -2036,12 +2037,14 @@
             "notExecuted": "Not executed",
             "awaiting": "Awaiting approval",
             "rejected": "Rejected",
+            "cancelled": "Cancelled",
             "decidedBy": "Decided by",
             "outputLabel": "Output"
         },
         "rerun": "Run again",
         "rerunStarted": "New execution started",
         "rerunFailed": "Could not start a new execution",
+        "rerunWorkflowGone": "This execution's flow was deleted — it cannot run again. The history stays here.",
         "rawJson": "Raw JSON",
         "showRaw": "Show raw JSON",
         "hideRaw": "Hide raw JSON",
@@ -2545,7 +2548,8 @@
         "form": {
             "cancel": "Cancel",
             "submit": "Submit",
-            "required": "{{label}} is required"
+            "required": "{{label}} is required",
+            "invalidEmail": "{{label}}: invalid e-mail"
         },
         "send": "Send",
         "messagesRegion": "Conversation messages",
@@ -2699,6 +2703,7 @@
             "decidedTitle": "Recorded decision",
             "decidedHint": "This request has already been decided — read from the engine's durable state",
             "decidedBy": "Decided by",
+            "decidedByTimeout": "Deadline (automatic rejection)",
             "decidedAt": "When",
             "decidedComment": "Comment",
             "submitFailed": "Failed to submit decision",

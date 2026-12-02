@@ -68,7 +68,7 @@ public class AgUiController {
      */
     private final ScheduledThreadPoolExecutor relogio = novoRelogio();
     /** Intervalo do batimento; zero ou negativo desliga. */
-    private volatile Duration batimento = Duration.ofSeconds(15);
+    private volatile Duration batimento = Duration.ofSeconds(2);
 
     public AgUiController(WorkflowRuntimeStore store,
                           WorkflowDeserializer deserializer,
@@ -92,9 +92,13 @@ public class AgUiController {
      * Sem batimento, uma conexão fechada durante um passo longo só é notada na próxima escrita — e
      * um passo de LLM não escreve nada até terminar. É o comentário periódico que revela a
      * desconexão a tempo de cancelar (RCHFLW-54). {@code PT0S} desliga.
+     *
+     * <p>2 s, não 15 s (QA8 EX-05): quem não é ADMIN não cancela pela API (403) e depende da desconexão. Com 15 s, um
+     * passo de LLM de ~9 s terminava, os passos seguintes rodavam e a execução que entregou tudo ficava "Cancelada".
+     * Um comentário SSE a cada 2 s por conexão aberta é barato.</p>
      */
     @Autowired(required = false)
-    public void setBatimento(@Value("${archflow.agui.heartbeat:PT15S}") Duration batimento) {
+    public void setBatimento(@Value("${archflow.agui.heartbeat:PT2S}") Duration batimento) {
         this.batimento = batimento != null ? batimento : Duration.ZERO;
     }
 

@@ -36,6 +36,7 @@ import { PageHeader } from '../components/PageHeader';
 import { SectionCard } from '../components/SectionCard';
 import { PermissionTooltip } from '../components/PermissionTooltip';
 import { usePermissions } from '../lib/permissions';
+import { quemDecidiu } from '../lib/decider';
 
 /** O texto do campo de edição: a própria proposta quando ela é texto; senão, o JSON dela. */
 function editableProposal(proposal: unknown): string {
@@ -130,7 +131,7 @@ export default function ApprovalDetailPage() {
             notifications.show({
                 title: t('approvals.detail.decisionSubmitted'),
                 message: result.decidedBy
-                    ? t('approvals.detail.decidedMsg', { decision: decisionLabel, who: result.decidedBy })
+                    ? t('approvals.detail.decidedMsg', { decision: decisionLabel, who: quemDecidiu(result.decidedBy, t) })
                     : `${decisionLabel} · ${result.requestId.slice(0, 12)}`,
                 color:
                     decision === 'APPROVED'
@@ -153,7 +154,7 @@ export default function ApprovalDetailPage() {
                     setEditMode(false);
                     setSubmitError(t('approvals.detail.alreadyDecided', {
                         status: t(`approvals.status.${atual.status}`, { defaultValue: atual.status }),
-                        who: atual.decidedBy ?? '—',
+                        who: quemDecidiu(atual.decidedBy, t),
                     }));
                     return;
                 }
@@ -314,7 +315,7 @@ export default function ApprovalDetailPage() {
                 >
                     <Stack gap="md">
                         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-                            <Meta label={t('approvals.detail.decidedBy')} value={approval.decidedBy ?? '—'} />
+                            <Meta label={t('approvals.detail.decidedBy')} value={quemDecidiu(approval.decidedBy, t)} />
                             <Meta label={t('approvals.detail.decidedAt')}
                                   value={formatInstant(approval.decidedAt ?? null, locale)} />
                         </SimpleGrid>
