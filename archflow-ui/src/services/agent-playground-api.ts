@@ -1,4 +1,5 @@
 import { authFetch } from './api'
+import { mensagemDoCorpoDeErro } from '../lib/errorMessage'
 
 export interface InvokeResponse {
     requestId: string
@@ -58,7 +59,7 @@ export const agentPlaygroundApi = {
             method: 'POST',
             body: JSON.stringify({ tenantId, sessionId, payload }),
         }).then(async r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`)
+            if (!r.ok) throw await erroDaResposta(r)
             return r.json() as Promise<InvokeResponse>
         }),
 
@@ -68,7 +69,7 @@ export const agentPlaygroundApi = {
             method: 'POST',
             body: JSON.stringify({ tenantId, sessionId, agentId, message, metadata: {}, operation }),
         }).then(async r => {
-            if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`)
+            if (!r.ok) throw await erroDaResposta(r)
             return r.json() as Promise<MessageResponse>
         }),
 
@@ -78,7 +79,16 @@ export const agentPlaygroundApi = {
                 + `?tenantId=${encodeURIComponent(tenantId)}`)
             .then(async r => {
                 if (r.status === 404) throw new InvocationNotFoundError(await r.text())
-                if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`)
+                if (!r.ok) throw await erroDaResposta(r)
                 return r.json() as Promise<InvocationResult>
             }),
+}
+
+/**
+ * A recusa do servidor como frase (RCHFLW-266/65): antes ia "HTTP 400: {json}" cru para o toast. A frase do corpo
+ * ({message|error}) sai pelo mesmo extrator dos outros clientes; sem corpo, o status.
+ */
+async function erroDaResposta(r: Response): Promise<Error> {
+    const corpo = await r.text().catch(() => '')
+    return new Error(mensagemDoCorpoDeErro(corpo, r.statusText || `HTTP ${r.status}`))
 }

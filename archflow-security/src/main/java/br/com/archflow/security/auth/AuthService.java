@@ -139,7 +139,8 @@ public class AuthService {
                 user.getFullName(),
                 user.getEmail(),
                 roles,
-                jwtService.getAccessTokenExpirationMs()
+                jwtService.getAccessTokenExpirationMs(),
+                user.getTenantId()
         );
     }
 
@@ -221,7 +222,8 @@ public class AuthService {
                     user.getFullName(),
                     user.getEmail(),
                     roles,
-                    jwtService.getAccessTokenExpirationMs()
+                    jwtService.getAccessTokenExpirationMs(),
+                    user.getTenantId()
             );
 
         } catch (JwtService.JwtException e) {
@@ -405,10 +407,19 @@ public class AuthService {
         private final String email;
         private final String[] roles;
         private final long expiresIn;
+        /** O tenant do usuário autenticado (o mesmo que vai no token); null = workspace padrão. */
+        private final String tenantId;
 
         public AuthenticationResult(String accessToken, String refreshToken,
                                    String userId, String username, String fullName, String email,
                                    String[] roles, long expiresIn) {
+            this(accessToken, refreshToken, userId, username, fullName, email, roles, expiresIn, null);
+        }
+
+        public AuthenticationResult(String accessToken, String refreshToken,
+                                   String userId, String username, String fullName, String email,
+                                   String[] roles, long expiresIn, String tenantId) {
+            this.tenantId = tenantId;
             this.accessToken = accessToken;
             this.refreshToken = refreshToken;
             this.userId = userId;
@@ -450,6 +461,10 @@ public class AuthService {
 
         public long expiresIn() {
             return expiresIn;
+        }
+
+        public String tenantId() {
+            return tenantId;
         }
 
         // Calculate expiresAt from expiresIn

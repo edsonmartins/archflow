@@ -13,6 +13,7 @@ import {
 import { approvalApi, type ApprovalResponse } from '../services/approval-api';
 import { useTenantStore } from '../stores/useTenantStore';
 import { approvalTenantParam } from '../lib/approvalTenant';
+import { proposalSummary } from '../lib/proposalSummary';
 import { PageHeader } from '../components/PageHeader';
 import { SectionCard } from '../components/SectionCard';
 import { StatCard } from '../components/admin/StatCard';
@@ -82,7 +83,8 @@ export default function ApprovalQueuePage() {
                 it.flowId.toLowerCase().includes(q) ||
                 (it.flowName ?? '').toLowerCase().includes(q) ||
                 (it.title ?? '').toLowerCase().includes(q) ||
-                (it.description ?? '').toLowerCase().includes(q),
+                (it.description ?? '').toLowerCase().includes(q) ||
+                (proposalSummary(it.proposal, 500) ?? '').toLowerCase().includes(q),
         );
     }, [items, search]);
 
@@ -102,11 +104,14 @@ export default function ApprovalQueuePage() {
 
     const colunas = useMemo((): VxColumn[] => [
         // O título do nó (quando há) é o nome do pedido; a descrição vai embaixo. Sem título, a
-        // descrição é o nome e o id do pedido vai embaixo, como antes.
+        // descrição é o nome e o id do pedido vai embaixo, como antes. Com proposta, é o resumo dela que vai
+        // embaixo: pedidos do mesmo nó tinham título e descrição iguais, e as linhas ficavam idênticas (QA8,
+        // RCHFLW-253).
         colunaDupla(
             { field: 'description', title: t('approvals.table.description'), width: 'auto', minWidth: 300 },
             (r) => String(r.title ?? r.description ?? '—'),
-            (r) => (r.title && r.description ? String(r.description) : String(r.requestId).slice(0, 12)),
+            (r) => proposalSummary(r.proposal)
+                ?? (r.title && r.description ? String(r.description) : String(r.requestId).slice(0, 12)),
         ),
         // O nome do fluxo, com a execução embaixo — antes, "exec-249a1515 · ap" no lugar do nome
         // (RCHFLW-129). Sem nome (servidor sem registro de execuções), o id, como antes.
@@ -193,7 +198,11 @@ export default function ApprovalQueuePage() {
                 actions={
                     <Group gap="xs" wrap="wrap">
                         <Badge size="lg" variant="light" color="orange" radius="sm">
-                            {t('approvals.pending', { count: items.length })}
+                            {/* Com busca, o selo diz quantas a tabela mostra (QA8, RCHFLW-253); os cards seguem
+                                contando a fila inteira, como o badge da barra lateral. */}
+                            {search.trim()
+                                ? t('approvals.pendingFiltered', { shown: filtered.length, count: items.length })
+                                : t('approvals.pending', { count: items.length })}
                         </Badge>
                         <TextInput
                             size="sm"

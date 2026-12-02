@@ -145,3 +145,31 @@ describe('ApprovalQueuePage — a fila se atualiza sozinha', () => {
         expect(cell()?.textContent).toBe('approvals.time.expired')
     })
 })
+
+/** QA8 (RCHFLW-253): pedidos do mesmo nó ficavam idênticos na fila, e o selo ignorava a busca. */
+describe('ApprovalQueuePage — resumo da proposta e selo da busca', () => {
+    it('a segunda linha da descrição é o resumo da proposta', async () => {
+        approvalApiMock.listPending.mockResolvedValue([
+            pedido('req-1', 'exec-1', 'QA'), { ...pedido('req-2', 'exec-2', 'QA'), proposal: { valor: 120 } },
+        ])
+        await render()
+
+        const desc = (id: string) =>
+            container.querySelector(`[data-testid="approval-row-${id}"] [data-col="description"]`)?.textContent
+        expect(desc('req-1')).toBe('Reembolso · valor: 800')
+        expect(desc('req-2')).toBe('Reembolso · valor: 120')
+    })
+
+    it('com busca, o selo diz quantas a tabela mostra', async () => {
+        approvalApiMock.listPending.mockResolvedValue([pedido('req-1', 'exec-1', 'QA'), pedido('req-2', 'exec-2', 'QA')])
+        await render()
+        const input = container.querySelector('[data-testid="approvals-search"]') as HTMLInputElement
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+        await act(async () => {
+            setter.call(input, 'nada-casa')
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+        })
+
+        expect(container.textContent).toContain('approvals.pendingFiltered')
+    })
+})

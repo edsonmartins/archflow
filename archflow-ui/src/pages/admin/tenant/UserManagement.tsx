@@ -5,8 +5,9 @@ import {
 import {
   IconPlus, IconAlertCircle, IconUsers, IconShieldLock, IconCheck, IconUserPlus, IconCopy, IconLink,
 } from '@tabler/icons-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { statusExibido } from '../../../lib/statusDoConvite'
 import {
   userApi, invitationLink, type TenantUser, type WorkspaceRole, type InviteUserResponse,
 } from '../../../services/admin-api'
@@ -19,10 +20,11 @@ import { SectionCard } from '../../../components/SectionCard'
 import {
   VxTable, colunaAcoes, colunaApagada, colunaDupla, colunaStatus, type VxColumn,
 } from '../../../components/VTable'
+import { mensagemTraduzida } from '../../../lib/serverMessages'
 
 /** Cor por papel do backend; um papel novo sem cor fica cinza, mas aparece. */
 const ROLE_COLORS: Record<string, string> = { ADMIN: 'blue', DESIGNER: 'teal', EXECUTOR: 'violet', VIEWER: 'gray' }
-const STATUS_COLORS: Record<string, string> = { active: 'green', invited: 'orange', disabled: 'gray' }
+const STATUS_COLORS: Record<string, string> = { active: 'green', invited: 'orange', expired: 'red', disabled: 'gray' }
 
 /** `workflow:read` → chave i18n `workflow_read` (`:` é o separador de namespace do i18next). */
 const permissionKey = (permission: string) => permission === '*:*' ? 'all' : permission.replace(/[:*]/g, '_')
@@ -60,7 +62,7 @@ export default function UserManagement() {
       setUsers(list)
       setRoles(available)
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('admin.tenant.users.loadFailed'))
+      setError(mensagemTraduzida(e, t, t('admin.tenant.users.loadFailed')))
     } finally {
       setLoading(false)
     }
@@ -83,8 +85,13 @@ export default function UserManagement() {
     setInviteOpen(true)
   }
 
+  // Um convite por clique (RCHFLW-236): trava síncrona, o estado só desabilita o botão no próximo render.
+  const [inviting, setInviting] = useState(false)
+  const invitingRef = useRef(false)
   const handleInvite = async () => {
-    if (!inviteRole || !inviteEmail) return
+    if (!inviteRole || !inviteEmail || invitingRef.current) return
+    invitingRef.current = true
+    setInviting(true)
     setInviteError(null)
     try {
       const created = await userApi.invite({ email: inviteEmail, role: inviteRole })
@@ -93,6 +100,9 @@ export default function UserManagement() {
     } catch (e) {
       // No próprio diálogo: o administrador corrige o e-mail ou o papel sem perder o que digitou.
       setInviteError(mensagemDeUsuarioDoWorkspace(e, t, t('admin.tenant.users.inviteFailed')))
+    } finally {
+      invitingRef.current = false
+      setInviting(false)
     }
   }
 
@@ -146,12 +156,13 @@ export default function UserManagement() {
     ),
     colunaStatus(
       { field: 'status', title: t('admin.tenant.users.columns.status'), width: 170,
-        fieldFormat: (r) => t(`admin.tenant.users.status.${r.status}`, { defaultValue: String(r.status) }) },
-      (r) => STATUS_COLORS[r.status as string] ?? 'gray',
+        fieldFormat: (r) => t(`admin.tenant.users.status.${statusExibido(r)}`, { defaultValue: String(r.status) }) },
+      (r) => STATUS_COLORS[statusExibido(r)] ?? 'gray',
     ),
     colunaApagada({ field: 'lastAccessAt', title: t('admin.tenant.users.columns.lastAccess'), width: 190,
       fieldFormat: (r) => r.status === 'invited'
-        ? t('admin.tenant.users.inviteExpires', { when: formatInstant(r.invitationExpiresAt as string | null, locale) })
+        ? t(statusExibido(r) === 'expired' ? 'admin.tenant.users.inviteExpired' : 'admin.tenant.users.inviteExpires',
+            { when: formatInstant(r.invitationExpiresAt as string | null, locale) })
         : (r.lastAccessAt ? formatInstant(r.lastAccessAt as string, locale) : '—') }),
     colunaAcoes([
       { nome: 'edit', icone: 'pencil', rotulo: t('admin.tenant.users.editTooltip'),
@@ -281,16 +292,20 @@ export default function UserManagement() {
                 when: formatInstant(invitation.expiresAt, locale) })}
             </Alert>
             <Code block style={{ wordBreak: 'break-all' }} data-testid="invite-link-url">{link}</Code>
+            {/* "Copiar link" ocupa o lugar do "Enviar convite" (RCHFLW-236): o 2º clique de um duplo clique caía no
+                "Concluir", o diálogo fechava e o link — única via, o archflow não envia e-mail — se perdia. */}
             <Group justify="flex-end">
+              <Button variant="default" onClick={() => setInviteOpen(false)} data-testid="invite-done">
+                {t('admin.tenant.users.done')}
+              </Button>
               <CopyButton value={link}>
                 {({ copied, copy }) => (
-                  <Button variant="light" leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-                          onClick={copy}>
+                  <Button leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                          onClick={copy} data-testid="invite-copy">
                     {copied ? t('admin.tenant.users.linkCopied') : t('admin.tenant.users.copyLink')}
                   </Button>
                 )}
               </CopyButton>
-              <Button onClick={() => setInviteOpen(false)}>{t('admin.tenant.users.done')}</Button>
             </Group>
           </Stack>
         ) : (
@@ -309,7 +324,7 @@ export default function UserManagement() {
             <Group justify="flex-end">
               <Button variant="light" onClick={() => setInviteOpen(false)}>{t('common.cancel')}</Button>
               <Button onClick={() => void handleInvite()} disabled={!inviteEmail || !inviteRole}
-                      data-testid="invite-send">
+                      loading={inviting} data-testid="invite-send">
                 {t('admin.tenant.users.sendInvite')}
               </Button>
             </Group>

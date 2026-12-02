@@ -2,6 +2,7 @@ package br.com.archflow.api.web.linktor;
 
 import br.com.archflow.api.linktor.LinktorHttpClient;
 import br.com.archflow.api.linktor.LinktorHttpException;
+import br.com.archflow.api.linktor.LinktorIndisponivelException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -116,15 +117,23 @@ public class SpringLinktorInboxController {
     private <T> ResponseEntity<?> safe(IoCallable<T> body) {
         try {
             return ResponseEntity.ok(body.call());
+        } catch (LinktorIndisponivelException e) {
+            // Desligada ou sem URL: o código diz qual, para a tela traduzir sem procurar palavras na frase (QA8).
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", e.getMessage(), "code", e.codigo()));
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(Map.of("error", e.getMessage()));
+                    .body(Map.of("error", String.valueOf(e.getMessage())));
         } catch (LinktorHttpException e) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .body(Map.of("error", e.getMessage(), "linktorStatus", e.status()));
         } catch (IOException e) {
+            // Linktor inacessível (porta fechada, DNS): a ConnectException vem sem mensagem e o Map.of com null
+            // virava NullPointerException — 500 "Internal Server Error" na tela (QA8 OB-17). 502 com a frase e o
+            // código para a UI traduzir.
+            String detalhe = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                    .body(Map.of("error", e.getMessage()));
+                    .body(Map.of("error", "Linktor did not respond: " + detalhe, "code", "LINKTOR_UNREACHABLE"));
         }
     }
 

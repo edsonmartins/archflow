@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { branchOptions, defaultBranch, nextFreeBranch, renamedCase, undeclaredBranch } from '../branches'
+import { branchOptions, comparedBranchValue, defaultBranch, nextFreeBranch, renamedCase, undeclaredBranch } from '../branches'
 import { connectionsForStep, connectionsFromSteps } from '../workflowSerde'
 
 describe('branchOptions', () => {
@@ -129,9 +129,11 @@ describe('undeclaredBranch (RCHFLW-147)', () => {
     expect(undeclaredBranch('llm-chat', {}, { branch: 'qualquer' })).toBeNull()
   })
 
-  it('compara o ramo sem apóstrofos, como a BranchCondition e o ExecutableNodesValidator', () => {
-    // A aresta "d'água" vira `== 'dágua'`: o caso "d'água" nunca a alcança, e o servidor recusa o fluxo.
-    expect(undeclaredBranch('switch', { switchCases: "d'água" }, { branch: "d'água" })).toBe("d'água")
-    expect(undeclaredBranch('switch', { switchCases: 'dágua' }, { branch: "d'água" })).toBeNull()
+  it('QA8 ED-18: compara o ramo como está, como a BranchCondition e o ExecutableNodesValidator', () => {
+    // A aresta "d'água" vira `== "d'água"`: o caso "d'água" a alcança; "dágua" é outro caso.
+    expect(undeclaredBranch('switch', { switchCases: "d'água" }, { branch: "d'água" })).toBeNull()
+    expect(undeclaredBranch('switch', { switchCases: 'dágua' }, { branch: "d'água" })).toBe("d'água")
+    // Apóstrofo e aspas duplas juntos não cabem num literal: os apóstrofos saem, como no servidor.
+    expect(comparedBranchValue(`o'"x`)).toBe('o"x')
   })
 })

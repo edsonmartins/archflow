@@ -168,12 +168,16 @@ describe('galeria de templates — nós sem executor', () => {
 })
 
 describe('detalhe do template por papel (RCHFLW-74)', () => {
-  it('sem workflow:create (VIEWER, EXECUTOR) não oferece "Usar": clonar cria um fluxo', async () => {
+  // O botão fica cinza com a permissão que falta, em vez de sumir sem explicação (QA8 RCHFLW-254).
+  it('sem workflow:create (VIEWER, EXECUTOR) "Usar" fica desativado com a permissão que falta', async () => {
     for (const papel of ['VIEWER', 'EXECUTOR']) {
       entrarComo(papel)
       const ui = await render('/templates/ok')
       await waitFor(() => expect(container.textContent).toContain('Tudo roda'))
-      expect(ui.queryByTestId('template-clone')).toBeNull()
+      const button = ui.getByTestId('template-clone') as HTMLButtonElement
+      expect(button.disabled).toBe(true)
+      expect(button.closest('[data-permission-missing]')?.getAttribute('data-permission-missing'))
+        .toBe('workflow:create')
       await act(async () => { root?.unmount() })
       container.remove()
     }

@@ -20,6 +20,7 @@ import EmptyState from '../components/EmptyState'
 import { useActingTenant } from '../lib/actingTenant'
 import { usePermissions } from '../lib/permissions'
 import { PermissionTooltip } from '../components/PermissionTooltip'
+import { mensagemTraduzida } from '../lib/serverMessages'
 
 /** Which endpoint produced the last response — shown as a tag on the response panel. */
 type Origem = 'invoke' | 'message'
@@ -113,8 +114,9 @@ export default function AgentPlaygroundPage() {
     const tenantId = acting.locked ? (acting.tenantId ?? tenantInput) : tenantInput
     const [sessionId, setSess]  = useState('')
     const [agentId, setAgent]   = useState<string | null>(null)
-    const [payload, setPayload] = useState('{"topic":"weather"}')
-    const [message, setMessage] = useState('Hello, agent!')
+    // Valores iniciais no idioma da interface (QA8): antes vinham {"topic":"weather"} e "Hello, agent!" fixos.
+    const [payload, setPayload] = useState('{}')
+    const [message, setMessage] = useState(() => t('agentPlayground.defaultMessage'))
     const [operation, setOperation] = useState<string | null>(null)
     const [response, setResp]   = useState<unknown>(null)
     const [origem, setOrigem]   = useState<Origem | null>(null)
@@ -137,9 +139,20 @@ export default function AgentPlaygroundPage() {
             notifications.show({ color: 'yellow', title: t('agentPlayground.agent'), message: t('agentPlayground.selectFirst') })
             return
         }
+        // O payload é um objeto JSON (RCHFLW-266/65): a mensagem do JSON.parse, em inglês, ia direto para o toast, e
+        // "[1,2]" era enviado mesmo assim e voltava como 400 cru.
+        let parsed: Record<string, unknown>
+        try {
+            const valor: unknown = payload.trim() ? JSON.parse(payload) : {}
+            if (valor === null || typeof valor !== 'object' || Array.isArray(valor)) throw new Error('not an object')
+            parsed = valor as Record<string, unknown>
+        } catch {
+            notifications.show({ color: 'red', title: t('agentPlayground.invokeFailed'),
+                message: t('agentPlayground.payloadNotObject') })
+            return
+        }
         setBusy('invoke')
         try {
-            const parsed = payload.trim() ? JSON.parse(payload) : {}
             const res = await agentPlaygroundApi.invoke(agentId, tenantId, sessionId || undefined, parsed)
             setResp(res)
             setOrigem('invoke')
@@ -147,7 +160,7 @@ export default function AgentPlaygroundPage() {
             notifications.show({ color: 'green', title: t('agentPlayground.invoked'), message: t('agentPlayground.requestIdMsg', { id: res.requestId }) })
         } catch (e) {
             notifications.show({ color: 'red', title: t('agentPlayground.invokeFailed'),
-                message: e instanceof Error ? e.message : String(e) })
+                message: mensagemTraduzida(e, t, String(e)) })
         } finally {
             setBusy(null)
         }
@@ -172,7 +185,7 @@ export default function AgentPlaygroundPage() {
             notifications.show({ color: 'green', title: t('agentPlayground.accepted'), message: t('agentPlayground.requestIdMsg', { id: res.requestId }) })
         } catch (e) {
             notifications.show({ color: 'red', title: t('agentPlayground.sendFailed'),
-                message: e instanceof Error ? e.message : String(e) })
+                message: mensagemTraduzida(e, t, String(e)) })
         } finally {
             setBusy(null)
         }

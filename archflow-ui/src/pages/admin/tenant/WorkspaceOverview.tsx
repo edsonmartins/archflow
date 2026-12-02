@@ -12,6 +12,7 @@ import { SectionCard } from '../../../components/SectionCard'
 import { StatCard } from '../../../components/admin/StatCard'
 import EmptyState from '../../../components/EmptyState'
 import { compactTokens, formatReais } from '../../../lib/usageFormat'
+import { mensagemTraduzida } from '../../../lib/serverMessages'
 
 /**
  * Visão geral do workspace (RCHFLW-75): tudo medido — fluxos e execuções do tenant, tokens e custo
@@ -36,7 +37,7 @@ export default function WorkspaceOverview() {
         if (!cancelled) setSummary(dto)
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : t('admin.tenant.workspace.loadFailed'))
+        if (!cancelled) setError(mensagemTraduzida(e, t, t('admin.tenant.workspace.loadFailed')))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)

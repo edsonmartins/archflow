@@ -1,5 +1,8 @@
+import { TOKEN_REFRESHED_EVENT } from '../lib/sessionEvents';
 import { mensagemDoCorpoDeErro } from '../lib/errorMessage';
+import { jsonBody } from '../lib/jsonBody';
 import { loginPathFor } from '../lib/sessionNavigation';
+import { fetchOuFalhaDeRede } from '../lib/networkError';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
@@ -79,6 +82,11 @@ async function ensureFreshToken(): Promise<void> {
                 const res = await response.json();
                 if (res.accessToken) sessionStorage.setItem('archflow_token', res.accessToken);
                 if (res.refreshToken) sessionStorage.setItem('archflow_refresh_token', res.refreshToken);
+                // O auth-store relê o usuário: a função trocada por um admin vale no menu e nas rotas sem F5
+                // (QA8, RCHFLW-251). Pelo nome do evento — importar o store daqui criaria um ciclo.
+                if (res.accessToken && typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event(TOKEN_REFRESHED_EVENT));
+                }
             } catch {
                 // rede indisponível: deixa o request original decidir (401 → login)
             } finally {
@@ -118,7 +126,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
     if (impersonating && !headers.has('X-Impersonate-Tenant')) {
         headers.set('X-Impersonate-Tenant', impersonating);
     }
-    return fetch(url, { ...options, headers });
+    return fetchOuFalhaDeRede(url, { ...options, headers });
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -138,7 +146,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
         headers['X-Impersonate-Tenant'] = impersonating;
     }
 
-    const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    const response = await fetchOuFalhaDeRede(`${API_BASE}${path}`, { ...options, headers });
 
     // O 401 do próprio POST /auth/login é senha errada, não sessão que caiu: segue como erro comum, com a
     // mensagem do backend no formulário. Antes ele recarregava a página no /login sem o ?from=, e o acerto
@@ -146,6 +154,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (response.status === 401 && !path.startsWith('/auth/login')) {
         sessionStorage.removeItem('archflow_token');
         sessionStorage.removeItem('archflow_refresh_token');
+        // O papel e a personificação também são da sessão que caiu, como no logout: sem isto o próximo login
+        // na aba (ex.: um Visualizador) herdava o menu de admin e o X-Impersonate-Tenant — 403 em tudo (QA8).
+        sessionStorage.removeItem('archflow_role');
+        sessionStorage.removeItem('archflow_impersonate_tenant');
+        sessionStorage.removeItem('archflow_impersonate_tenant_info');
         // Com a página de onde a sessão caiu: o login volta para ela (RCHFLW-188). Quem já está no /login fica
         // onde está — recarregar ali (ex.: o POST /auth/logout com o token já vencido) perderia o ?from=.
         const { pathname, search, hash } = window.location;
@@ -154,13 +167,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
 
     if (!response.ok) {
+        // Recusa por papel: avisa o auth-store para reler os papéis atuais (QA8 AU-12). Pelo nome do evento, sem
+        // importar o store (ciclo).
+        if (response.status === 403 && typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('archflow:forbidden'));
+        }
         const body = await response.text().catch(() => '');
         const fallback = response.statusText || `HTTP ${response.status}`;
         throw new ApiError(response.status, mensagemDoCorpoDeErro(body, fallback), body);
     }
 
-    if (response.status === 204) return undefined as T;
-    return response.json();
+    return jsonBody<T>(response);
 }
 
 /** O cabeçalho da pré-condição de versão (RCHFLW-125): o `updatedAt` que o editor leu, como entity tag. */

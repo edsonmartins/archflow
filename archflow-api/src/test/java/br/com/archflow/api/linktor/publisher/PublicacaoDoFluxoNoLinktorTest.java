@@ -195,7 +195,9 @@ class PublicacaoDoFluxoNoLinktorTest {
             assertThat(r.metodo()).isEqualTo("POST");
             assertThat(r.caminho()).isEqualTo("/conversations/conv-1/messages");
             assertThat(JSON.readTree(r.corpo())).isEqualTo(JSON.readTree(
-                    JSON.writeValueAsString(Map.of("content", RESPOSTA, "content_type", "text"))));
+                    JSON.writeValueAsString(Map.of("content", RESPOSTA, "content_type", "text",
+                            // RCHFLW-249: a resposta do fluxo vai marcada, para a inbox não a mostrar como "Operador".
+                            "metadata", Map.of("archflow_origem", "fluxo")))));
         });
     }
 

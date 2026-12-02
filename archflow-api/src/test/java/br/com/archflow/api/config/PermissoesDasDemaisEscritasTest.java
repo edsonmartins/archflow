@@ -20,6 +20,7 @@ import br.com.archflow.api.knowledge.KnowledgeService;
 import br.com.archflow.api.knowledge.SpringKnowledgeController;
 import br.com.archflow.api.linktor.LinktorConfigController;
 import br.com.archflow.api.linktor.LinktorHttpClient;
+import br.com.archflow.api.mcp.McpInspectionController;
 import br.com.archflow.api.mcp.server.SpringMcpServerController;
 import br.com.archflow.api.mcp.server.WorkflowMcpServer;
 import br.com.archflow.api.orchestration.DynamicWorkflowService;
@@ -35,6 +36,7 @@ import br.com.archflow.api.web.events.SpringEventController;
 import br.com.archflow.api.web.linktor.SpringLinktorConfigController;
 import br.com.archflow.api.web.linktor.SpringLinktorEscalationController;
 import br.com.archflow.api.web.linktor.SpringLinktorInboxController;
+import br.com.archflow.api.web.mcp.SpringMcpInspectionController;
 import br.com.archflow.api.web.orchestration.SpringDynamicWorkflowController;
 import br.com.archflow.api.web.skills.SpringSkillsController;
 import br.com.archflow.api.web.triggers.SpringScheduledTriggerController;
@@ -133,6 +135,7 @@ class PermissoesDasDemaisEscritasTest {
     private LinktorConfigController linktor;
     private BrainSentryConfigController brainSentry;
     private LinktorHttpClient linktorInbox;
+    private McpInspectionController mcpInspection;
     private EscalationChannel escalation;
     private LLMConfigResolver llm;
     private ConversationService conversations;
@@ -185,6 +188,7 @@ class PermissoesDasDemaisEscritasTest {
         linktor = mock(LinktorConfigController.class);
         brainSentry = mock(BrainSentryConfigController.class);
         linktorInbox = mock(LinktorHttpClient.class);
+        mcpInspection = mock(McpInspectionController.class);
         escalation = mock(EscalationChannel.class);
         llm = mock(LLMConfigResolver.class);
         conversations = mock(ConversationService.class);
@@ -224,6 +228,7 @@ class PermissoesDasDemaisEscritasTest {
                         new SpringBrainSentryConfigController(brainSentry),
                         new SpringLinktorInboxController(linktorInbox),
                         new SpringLinktorEscalationController(escalation),
+                        new SpringMcpInspectionController(mcpInspection),
                         conversa, invoke, invokeEmFluxo, sonda)
                 .setControllerAdvice(new QualquerFalha())
                 .addFilters(new JwtAuthenticationFilter(jwtService, null, apiKeys, authEnabled, ""),
@@ -395,6 +400,27 @@ class PermissoesDasDemaisEscritasTest {
                 assertSoAdmin(como(papel, get("/api/admin/brainsentry")), papel);
             }
             verifyNoInteractions(linktor, linktorInbox, escalation, brainSentry);
+        }
+
+        @Test
+        @DisplayName("RCHFLW-233: quem não é ADMIN não lista nem inspeciona servidores MCP (não sobe o processo)")
+        void inspecaoMcpNaoAdmin() throws Exception {
+            mvcAtual = mvc(true);
+            for (String papel : List.of("VIEWER", "EXECUTOR", "DESIGNER")) {
+                assertSoAdmin(como(papel, get("/api/admin/mcp/servers")), papel);
+                assertSoAdmin(como(papel, get("/api/admin/mcp/servers/linktor")), papel);
+            }
+            verifyNoInteractions(mcpInspection);
+        }
+
+        @Test
+        @DisplayName("RCHFLW-233: ADMIN lista e inspeciona servidores MCP")
+        void inspecaoMcpAdmin() throws Exception {
+            when(mcpInspection.listServerNames()).thenReturn(List.of("linktor"));
+            mvcAtual = mvc(true);
+            assertPassou(como("ADMIN", get("/api/admin/mcp/servers")));
+            assertPassou(como("SUPERADMIN", get("/api/admin/mcp/servers/linktor")));
+            verify(mcpInspection).introspect("linktor");
         }
 
         @Test

@@ -13,7 +13,7 @@ import {
     SimpleGrid,
     Stack,
     Text,
-    Tooltip,
+    Tooltip, Loader,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
@@ -39,13 +39,14 @@ import { SectionCard } from '../components/SectionCard';
 import { StatCard } from '../components/admin/StatCard';
 import EmptyState from '../components/EmptyState';
 import {
-    categoriaVisivel, nomeDaCopia, roteadoresSemConfiguracao, rotuloDaComplexidade,
+    categoriaVisivel, nomeDaCopia, roteadoresSemConfiguracao, rotuloDaComplexidade, textosDoModelo,
 } from '../components/templates/categoria';
 import { workflowApi } from '../services/api';
 import { NODE_CATEGORIES } from '../components/FlowCanvas/constants';
 import { canvasToDocumentSteps } from '../components/FlowCanvas/workflowSerde';
 import { usePermissions } from '../lib/permissions';
 import { TemplateInstallModal } from '../components/templates/TemplateInstallModal';
+import { PermissionTooltip } from '../components/PermissionTooltip';
 
 export default function TemplateDetailPage() {
     const { id } = useParams<{ id: string }>();
@@ -61,6 +62,9 @@ export default function TemplateDetailPage() {
     const [installOpen, setInstallOpen] = useState(false);
     const [installing, setInstalling] = useState(false);
     const [installError, setInstallError] = useState<string | null>(null);
+    // Enquanto o catálogo carrega, não é "não encontrado" (QA8 KN-18: a mensagem piscava a cada F5 e, com a rede
+    // lenta, ficava na tela até a resposta).
+    const [catalogLoading, setCatalogLoading] = useState(() => !(id && templateApi.get(id)));
 
     // If the user navigated directly to the detail url without hitting the
     // list first the cache may be cold — kick off a preload and update. Roda
@@ -77,11 +81,22 @@ export default function TemplateDetailPage() {
             })
             .catch(() => {
                 /* fallback already used */
-            });
+            })
+            .finally(() => { if (!cancelled) setCatalogLoading(false); });
         return () => {
             cancelled = true;
         };
     }, [id]);
+
+    if (!template && catalogLoading) {
+        return (
+            <Stack p="md" gap="lg" data-testid="template-detail-loading">
+                <PageHeader icon={IconTemplate} accent="blue" title={t('templates.title')}
+                            backTo="/templates" backLabel={t('templates.detail.back')} />
+                <Paper withBorder p="xl"><Group justify="center"><Loader size="sm" /></Group></Paper>
+            </Stack>
+        );
+    }
 
     if (!template) {
         return (
@@ -108,6 +123,7 @@ export default function TemplateDetailPage() {
     }
 
     const cat = categoriaVisivel(template.category, t);
+    const textos = textosDoModelo(template, t);
     const steps = template.steps ?? [];
     const variables = Object.entries(template.variables ?? {});
     const unsupported = template.unsupportedNodeTypes ?? [];
@@ -130,7 +146,7 @@ export default function TemplateDetailPage() {
     // nome — o mesmo conselho best-effort do aviso de nome repetido do editor.
     const copyName = async () => {
         const existentes = await workflowApi.list().then((ws) => ws.map((w) => w.name ?? ''), () => []);
-        return nomeDaCopia(template.name, existentes, t);
+        return nomeDaCopia(textos.nome, existentes, t);
     };
 
     // A mensagem diz o caminho que criou o fluxo: "clonado" no clone; no install foi o servidor, com os parâmetros
@@ -205,21 +221,25 @@ export default function TemplateDetailPage() {
             <PageHeader
                 icon={IconTemplate}
                 accent={cat.accent}
-                title={template.name}
-                subtitle={template.summary}
-                breadcrumbs={[{ label: t('templates.title'), to: '/templates' }, { label: template.name }]}
-                actions={canCreate ? (
-                    <Button
-                        leftSection={<IconRocket size={16} />}
-                        onClick={handleUse}
-                        loading={cloning || installing}
-                        // Sem passos o clone seria um fluxo vazio — não oferecer o que não entrega.
-                        disabled={steps.length === 0}
-                        data-testid="template-clone"
-                    >
-                        {t('templates.detail.use')}
-                    </Button>
-                ) : undefined}
+                title={textos.nome}
+                subtitle={textos.resumo}
+                breadcrumbs={[{ label: t('templates.title'), to: '/templates' }, { label: textos.nome }]}
+                // Sem workflow:create o botão fica cinza com a permissão que falta, como em Conhecimento — antes
+                // sumia e o cabeçalho não explicava nada (QA8 RCHFLW-254). O servidor recusa do mesmo jeito.
+                actions={
+                    <PermissionTooltip missing={canCreate ? null : 'workflow:create'}>
+                        <Button
+                            leftSection={<IconRocket size={16} />}
+                            onClick={handleUse}
+                            loading={cloning || installing}
+                            // Sem passos o clone seria um fluxo vazio — não oferecer o que não entrega.
+                            disabled={!canCreate || steps.length === 0}
+                            data-testid="template-clone"
+                        >
+                            {t('templates.detail.use')}
+                        </Button>
+                    </PermissionTooltip>
+                }
             />
 
             {installable && (
@@ -281,7 +301,7 @@ export default function TemplateDetailPage() {
                 <SectionCard icon={IconInfoCircle} accent="blue" title={t('templates.detail.about')}>
                     <Stack gap="md">
                         <Text size="sm" style={{ whiteSpace: 'pre-wrap' }} lh={1.6}>
-                            {template.description}
+                            {textos.descricao}
                         </Text>
                         {(template.tags ?? []).length > 0 && (
                             <Group gap={6}>

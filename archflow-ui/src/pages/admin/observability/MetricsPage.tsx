@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Badge, Code, Group, Select, SimpleGrid, Skeleton, Stack, Text } from '@mantine/core';
+import { Alert, Badge, Button, Code, Group, Select, SimpleGrid, Skeleton, Stack, Text } from '@mantine/core';
 import {
     IconAlertCircle,
     IconArrowDown,
@@ -12,6 +12,7 @@ import {
     IconMathAvg,
     IconNumbers,
     IconPointFilled,
+    IconRefresh,
 } from '@tabler/icons-react';
 import { AreaChart } from '@mantine/charts';
 import {
@@ -44,10 +45,14 @@ export default function MetricsPage() {
     const [bucket, setBucket] = useState('300');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    // Pedido de nova leitura (botão "Tentar de novo" do alerta).
+    const [tentativa, setTentativa] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
+        // Uma falha momentânea prendia a aba no alerta (QA8): o erro nunca era limpo na leitura seguinte.
+        setError(null);
         Promise.all([
             observabilityApi.getMetricsSnapshot(),
             observabilityApi.getMetricSeries(metric, { bucketSeconds: Number(bucket), buckets: 12 }),
@@ -67,7 +72,7 @@ export default function MetricsPage() {
             cancelled = true;
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [metric, bucket]);
+    }, [metric, bucket, tentativa]);
 
     const fmt = (v: number) => v.toLocaleString(locale, { maximumFractionDigits: 2 });
     const metricLabel = t(`admin.observability.metrics.metricValues.${metric}`, { defaultValue: metric });
@@ -102,8 +107,15 @@ export default function MetricsPage() {
 
     if (error) {
         return (
-            <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}>
-                {error}
+            <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />} data-testid="metrics-error">
+                <Stack gap="xs" align="flex-start">
+                    <Text size="sm">{error}</Text>
+                    {/* Sem seletores nem Atualizar nesta tela, só saindo da aba ou com F5 a página voltava (QA8). */}
+                    <Button size="xs" variant="light" color="red" leftSection={<IconRefresh size={14} />}
+                            onClick={() => setTentativa((n) => n + 1)} data-testid="metrics-retry">
+                        {t('admin.observability.metrics.retry')}
+                    </Button>
+                </Stack>
             </Alert>
         );
     }

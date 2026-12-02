@@ -1,10 +1,15 @@
 {
+    "errors": {
+        "serverUnreachable": "The server did not respond. Check your connection and try again in a moment."
+    },
     "acceptInvite": {
         "title": "Accept invitation",
         "subtitle": "Set the password for your access. It must have at least {{min}} characters.",
         "password": "Password",
         "confirm": "Confirm password",
         "tooShort": "At least {{min}} characters",
+        "blank": "The password cannot be only spaces.",
+        "linkUsed": "This invitation link has already been used or is not valid. If you already activated your access, sign in; otherwise ask the administrator for a new invitation.",
         "mismatch": "Passwords do not match",
         "submit": "Activate access",
         "done": "Access activated. Sign in with the username {{username}} and the password you set.",
@@ -27,6 +32,7 @@
         "INVITATION_INVALID": "This invitation link is invalid or has already been used.",
         "INVITATION_EXPIRED": "This invitation has expired; ask the administrator for a new one.",
         "PASSWORD_TOO_SHORT": "The password must have at least {{min}} characters.",
+        "PASSWORD_TOO_LONG": "The password can have at most {{max}} bytes — about {{max}} unaccented characters (accented letters count as two).",
         "INVITATION_ALREADY_SENT": "This e-mail already has an invitation in this workspace (pending or expired). Revoke it in the list to generate a new link."
     },
     "usage": {
@@ -52,7 +58,7 @@
         "suspendTenantTitle": "Suspend tenant",
         "suspendTenantMessage": "The tenant \"{{name}}\" will lose access until reactivated. Continue?",
         "removeUserTitle": "Remove user",
-        "removeUserMessage": "Remove {{name}} from this workspace? Their API keys stop at once. A session that is already open ends at the next access token renewal (within 15 minutes, by default).",
+        "removeUserMessage": "Remove {{name}} from this workspace? Their access ends at once: API keys and sessions already open stop working on the next action.",
         "revokeInviteTitle": "Revoke invite",
         "revokeInviteMessage": "Revoke the invite for {{name}}?",
         "revokeKeyTitle": "Revoke API key",
@@ -87,7 +93,8 @@
         "appName": "Archflow",
         "notFoundTitle": "Page not found",
         "notFoundHint": "This address does not exist or the page is no longer in the app. Check the link or go back to the start.",
-        "backHome": "Back to start"
+        "backHome": "Back to start",
+        "forbiddenRoute": "You do not have permission to open {{path}}. Ask an administrator for access."
     },
     "nav": {
         "workflows": "Workflows",
@@ -144,7 +151,7 @@
             "noBase": "Select a base",
             "documents_one": "{{count}} ready for search",
             "documents_other": "{{count}} ready for search",
-            "chunks": "Indexed fragments",
+            "chunks": "From ready documents (what search can reach)",
             "versions_one": "{{count}} version",
             "versions_other": "{{count}} versions"
         },
@@ -184,9 +191,19 @@
         "ingestionComplete": "Indexing completed",
         "ingestionFailed": "Indexing failed",
         "uploadFailed": "Document upload failed",
+        "fileTooLarge": "{{name}} exceeds the {{max}} per-file limit.",
         "emptyFile": "The file is empty",
         "unsupportedType": "\"{{name}}\" is not a type the knowledge base reads. Upload TXT, Markdown, PDF or DOCX.",
         "unsupportedTypeOf": "Unsupported type ({{type}}). Upload TXT, Markdown, PDF or DOCX.",
+        "docErrors": {
+            "notUtf8": "The text is not UTF-8. Save the file as UTF-8 and upload it again.",
+            "encryptedPdf": "Password-protected PDFs are not supported. Upload an unprotected copy.",
+            "pdfUnreadable": "Could not read text from the PDF (it may be a scanned image).",
+            "docxUnreadable": "Could not read text from the DOCX.",
+            "noText": "The document has no text.",
+            "tooManyCharacters": "The document exceeds the limit of {{max}} characters.",
+            "tooManyPages": "The PDF exceeds the limit of {{max}} pages."
+        },
         "viewContent": "View content",
         "contentTitle": "Indexed content — {{name}}",
         "contentHint": "{{count}} chunk(s), in document order. This is what search and RAG flows can use.",
@@ -194,6 +211,8 @@
         "searchFailed": "Search failed",
         "loadFailed": "Knowledge base could not be loaded",
         "createFailed": "Knowledge base could not be created",
+        "nameExists": "A base with this name already exists. Pick another one so the two are not confused.",
+        "nameTooLong": "The name can have at most {{max}} characters.",
         "statuses": {
             "QUEUED": "Queued",
             "PROCESSING": "Processing",
@@ -280,6 +299,7 @@
         "language": "Language"
     },
     "workflows": {
+        "runBlockedPublished": "The problem is in published version v{{number}}, which is what Run executes — fix it in the editor and publish again.",
         "stats": {
             "total": "Workflows",
             "published": "Published",
@@ -350,11 +370,14 @@
             "delete": "Delete"
         },
         "deleteModal": {
+            "alreadyDeleted": "This flow had already been deleted (in another tab or by someone else).",
             "title": "Delete Workflow",
             "message": "Delete the workflow “{{name}}”? It leaves the workflow list and cannot be recovered. Its execution history and approval decisions stay in Executions.",
             "blocked": "The workflow has an execution running or awaiting approval. A paused one only releases the deletion once the approval is decided, in Approvals (rejecting ends the execution); a running one, when it finishes or is cancelled.",
             "blockedBy": "Executions blocking the deletion:"
-        }
+        },
+        "unavailable": "Could not load the flows",
+        "unavailableHint": "The server did not respond. Your flows are still there — try again."
     },
     "editor": {
         "outline": {
@@ -418,6 +441,8 @@
         "yamlInvalid": "Invalid YAML: {{reason}}",
         "loadingYaml": "Loading YAML…",
         "emptyTitle": "No workflow loaded",
+        "emptyNew": "New flow",
+        "emptyOpen": "Open a flow",
         "emptyHint": "Create a new workflow or load an existing one to get started",
         "notFoundTitle": "Workflow not found",
         "notFoundHint": "This workflow does not exist or is not available in your workspace. It may have been deleted, or the link may belong to another workspace.",
@@ -432,6 +457,8 @@
             "saved": "Saved",
             "savedMsg": "Workflow saved successfully",
             "saveError": "Error",
+            "saveErrorNotFound": "This flow no longer exists (it was deleted in another tab or by someone else). Copy what you need from the Code tab; saving here will not work.",
+            "saveErrorForbidden": "Your role does not allow saving this flow. Ask an administrator for edit access.",
             "saveErrorMsg": "Failed to save workflow",
             "execStarted": "Execution started",
             "execStartedMsg": "Execution ID: {{id}}",
@@ -441,6 +468,10 @@
             "execFailedMsg": "The workflow ended with an error",
             "execStopped": "Execution stopped",
             "execStoppedMsg": "The run was cancelled",
+            "execStopUnconfirmed": "Cancellation not confirmed",
+            "execStopUnconfirmedMsg": "Stop came before the run started and the server did not confirm its id in time: it may have run. Check Executions.",
+            "invalidDraftTitle": "A field has an invalid value",
+            "invalidDraftMsg": "Fix it before saving or running: {{fields}}. The invalid text does not go into the flow.",
             "execStopError": "Could not cancel the run",
             "execStopErrorMsg": "The server did not confirm the cancellation; the run may still be running. Check Executions.",
             "execStopping": "Stopping the run",
@@ -475,7 +506,10 @@
             "runBlockedInvalidDecision": "Decision the engine refuses: {{fields}}.",
             "runBlockedInvalidBranch": "Edge on a branch the node does not declare — no value reaches it, and the run would end without going there: {{edges}}. Pick one of the branches on the edge or declare the case on the node.",
             "invalidBranchEdge": "\"{{source}}\" → \"{{target}}\" on branch «{{branch}}» (node branches: {{options}})",
+            "runBlockedMissingBranch": "Edge without a branch leaving a Condition or Switch — its target would always run, whatever the result: {{edges}}. Pick the branch on the edge or remove it.",
+            "missingBranchEdge": "\"{{source}}\" → \"{{target}}\" (node branches: {{options}})",
             "runBlockedDanglingConnection": "Connection to a step that does not exist: {{edges}}. Fix the target (Code tab) or remove the connection.",
+            "runBlockedLooseNodes": "Node with no connection: {{nodes}}. With edges in the flow, the server does not run a loose node (it would run apart, before everything). Connect it to the flow or remove it.",
             "runBlockedCycle": "The flow has a cycle, and the engine does not run flows with cycles: {{path}}. Remove one of the edges in the cycle.",
             "decisionProblem": {
                 "QUESTIONS_NOT_OBJECT": "questions must be an object id → { type, instructions, criteria }, not a list",
@@ -846,6 +880,7 @@
                 "exportedOutputs": "Exported output fields",
                 "fieldNamePlaceholder": "field name",
                 "jsonSchema": "JSON schema (optional)",
+                "jsonSchemaInvalid": "Not a JSON object — fix or clear it; Save stays blocked meanwhile.",
                 "jsonSchemaHint": "If provided, validates the payload at the flow boundary.",
                 "rejectIfMissing": "Reject execution if input is missing",
                 "mcpServer": "MCP server",
@@ -900,6 +935,7 @@
             "total": "Loaded in this list",
             "filtered": "For the selected workflow",
             "successRate": "{{pct}}% success",
+            "noneFinished": "None finished yet",
             "none": "No runs yet",
             "failed": "Open one to see the error",
             "failedNone": "No failures",
@@ -928,6 +964,8 @@
         }
     },
     "triggers": {
+        "operation": "Operation",
+        "operationHint": "The agent operation the trigger calls.",
         "subtitle": "Recurring agent invocations on a Quartz cron schedule.",
         "listTitle": "Triggers",
         "listHint": "Click a row to edit; use the icons to fire, edit or delete",
@@ -993,6 +1031,7 @@
         "saveFailed": "Save failed",
         "deleteFailed": "Delete failed",
         "fireFailed": "Fire failed",
+        "alreadyDeleted": "Trigger «{{name}}» had already been deleted (in another tab or by someone else).",
         "fired": "Fired",
         "firedMsg": "Submitted invocation for {{name}}",
         "run": {
@@ -1018,7 +1057,8 @@
             "TRIGGER_CRON_INVALID": "The cron expression \"{{cron}}\" is not in Quartz format: 6 or 7 fields (sec min hour day-of-month month day-of-week [year]), with ? in either day-of-month or day-of-week and day names in English. Example: 0 0 9 ? * MON-FRI (weekdays at 9am).",
             "TRIGGER_CRON_NEVER_FIRES": "The cron expression \"{{cron}}\" never fires: the date does not exist (like February 30) or is in the past. Nothing was saved.",
             "TRIGGER_BODY_INVALID": "The payload must be a valid JSON object.",
-            "TRIGGER_CONFLICT": "Someone else changed this trigger while you were editing, and nothing was saved. Close and reopen the trigger to edit the current version."
+            "TRIGGER_CONFLICT": "Someone else changed this trigger while you were editing, and nothing was saved. Close and reopen the trigger to edit the current version.",
+            "TRIGGER_FIELD_TOO_LONG": "A field is longer than allowed: name, cron and agent up to 255 characters; tenant up to 128. Nothing was saved."
         }
     },
     "admin": {
@@ -1083,7 +1123,8 @@
                 "noPersonas": "No persona activity yet.",
                 "exec_one": "{{count}} execution",
                 "exec_other": "{{count}} executions",
-                "okPct": "{{pct}}% ok"
+                "okPct": "{{pct}}% ok",
+                "noFinished": "No execution finished today"
             },
             "metrics": {
                 "chartHint": "Time series for the selected metric and bucket",
@@ -1098,6 +1139,7 @@
                     "window": "In the charted window"
                 },
                 "loadFailed": "Failed to load metrics",
+                "retry": "Try again",
                 "metric": "Metric",
                 "bucket": "Bucket",
                 "bucketValues": {
@@ -1150,13 +1192,15 @@
                     "resource": "Resource",
                     "result": "Result",
                     "context": "Context",
-                    "trace": "Trace"
+                    "trace": "Trace",
+                    "ip": "IP"
                 }
             },
             "traces": {
                 "statusError": "Error",
                 "statusPaused": "Awaiting approval",
                 "statusCancelled": "Cancelled",
+                "statusRejected": "Rejected at approval",
                 "listTitle": "Captured traces",
                 "listHint": "Click a trace to open its span timeline",
                 "emptyHint": "Traces appear as soon as flows and agents run.",
@@ -1247,6 +1291,7 @@
             },
             "live": {
                 "connection": "Connection",
+                "status": {"idle": "Disconnected", "connecting": "Connecting…", "open": "Connected", "reconnecting": "Reconnecting…", "closed": "Closed", "error": "Error"},
                 "connectionHint": "Pick an execution of your tenant (or the impersonated one) to stream its flow and step events live.",
                 "eventFeedHint": "Newest at the bottom · up to 500 events · click one to inspect",
                 "payload": "Payload",
@@ -1374,6 +1419,13 @@
                 }
             },
             "tenantNew": {
+                "sectors": {
+                    "FoodDistribution": "Food distribution",
+                    "Legal": "Legal",
+                    "Healthcare": "Healthcare",
+                    "Fintech": "Fintech",
+                    "Other": "Other"
+                },
                 "title": "Create Tenant",
                 "subtitle": "Provision an organization with its plan limits and first administrator.",
                 "identityHint": "How the tenant is named and who administers it.",
@@ -1392,6 +1444,8 @@
                     "name": "Tenant name",
                     "id": "Tenant ID",
                     "idHint": "URL-safe slug, must be unique",
+                    "idInvalid": "Use only letters without accents, digits, _ or - (max 64).",
+                    "emailInvalid": "Invalid e-mail.",
                     "email": "Admin email",
                     "emailHint": "Invitation will be sent to this email",
                     "sector": "Sector",
@@ -1474,6 +1528,7 @@
                 "updateTogglesFailed": "Failed to update toggles",
                 "updateModelFailed": "Failed to update model",
                 "modelUpdated": "Model updated",
+                "toggleUpdated": "Preference saved",
                 "models": "LLM Models",
                 "plans": "Plan Defaults",
                 "toggles": "Feature Toggles",
@@ -1586,6 +1641,7 @@
             },
             "users": {
                 "inviteExpires": "Invitation valid until {{when}}",
+                "inviteExpired": "Invitation expired on {{when}}",
                 "inviteCreated": "Invitation created for {{email}}",
                 "inviteLinkHint": "Send this link to the invited person. It is shown only now, works once and until {{when}}.",
                 "inviteNoEmail": "archflow does not send e-mail: after inviting, copy the acceptance link and send it to the person.",
@@ -1630,7 +1686,7 @@
                 "inviteSentMsg": "Invite sent to {{email}}",
                 "sendInvite": "Send Invite",
                 "editRole": "Edit role",
-                "roleChangeHint": "The new role applies at once to the user's API keys. In a session that is already open, it applies from the next access token renewal (within 15 minutes, by default).",
+                "roleChangeHint": "The new role applies at once, to the API keys and to the session already open. On that person's screen, the buttons adjust when the page is reloaded; until then, an action the new role does not allow is refused.",
                 "save": "Save",
                 "permissionsTitle": "Permission Matrix",
                 "permissions": {
@@ -1655,7 +1711,8 @@
                 "status": {
                     "disabled": "Disabled",
                     "active": "Active",
-                    "invited": "Invite pending"
+                    "invited": "Invite pending",
+                    "expired": "Invitation expired"
                 },
                 "form": {
                     "email": "Email",
@@ -1777,8 +1834,8 @@
         "responseHint": "The agent's result and the body returned by the trigger endpoint",
         "emptyTitle": "No response yet",
         "emptyHint": "Pick an agent, then invoke it or send a message — the response shows up here.",
-        "title": "Agent Playground",
-        "info": "Trigger an agent directly (on-demand) or send a conversational message. Both go through the <code>AgentInvocationQueue</code>; the agent runs in the background and its result shows up here when it finishes.",
+        "title": "Agent lab",
+        "info": "Trigger an agent directly (on-demand) or send a conversational message. Both go through the invocation queue; the agent runs in the background and its result shows up here when it finishes.",
         "tenantId": "Tenant ID",
         "tenantLockedHint": "The tenant of your access; another tenant requires the administrator role",
         "sessionId": "Session ID (optional)",
@@ -1797,6 +1854,7 @@
         "jsonPayload": "JSON payload",
         "invokeBtn": "Invoke agent",
         "message": "Message",
+        "defaultMessage": "Hello, agent!",
         "sendBtn": "Send message",
         "response": "Response",
         "selectFirst": "Select an agent first",
@@ -1805,6 +1863,7 @@
         "accepted": "Accepted",
         "requestIdMsg": "requestId: {{id}}",
         "invokeFailed": "Invoke failed",
+        "payloadNotObject": "The payload must be a JSON object, for example {\"topic\": \"weather\"}.",
         "sendFailed": "Send failed",
         "result": {
             "title": "Result",
@@ -1850,6 +1909,18 @@
         "personaHint": "The agent role used for this session",
         "reset": "Reset",
         "startFailed": "Failed to start session",
+        "fallbackPersonas": {
+            "order_tracking": "Order tracking",
+            "complaint": "Complaint handler",
+            "sales": "Sales assistant",
+            "general": "General assistant"
+        },
+        "errors": {
+            "micDenied": "Microphone permission denied. Allow the microphone for this site in the browser settings.",
+            "micNotFound": "No microphone found on this device.",
+            "connectTimeout": "The voice server did not respond in time. Try again in a moment.",
+            "connectFailed": "Could not connect to the voice server."
+        },
         "micHint": "Audio is streamed as PCM16 24kHz frames over a WebSocket scoped to your tenant. Nothing is recorded server-side beyond the transcript.",
         "transcript": "Transcript",
         "status": {
@@ -1878,7 +1949,7 @@
         "credsCard": "Need credentials? Run BrainSentry locally: <code>docker compose -f brain-sentry/docker-compose.dev.yml up</code>"
     },
     "login": {
-        "errors": {"INVALID_CREDENTIALS": "Invalid username or password."},
+        "errors": {"INVALID_CREDENTIALS": "Invalid username or password. If you were invited and have not set a password yet, open the invitation link first."},
         "tagline": "Agent orchestration platform",
         "username": "Username",
         "usernamePlaceholder": "your-username",
@@ -1943,10 +2014,16 @@
             "inputTokens": "Input tokens",
             "outputTokens": "Output tokens",
             "cost": "Cost (price table)",
-            "declaredCost": "Cost declared by the provider"
+            "declaredCost": "Cost declared by the provider",
+            "models": "Models"
         },
         "subtitle": "Run of {{workflow}}",
         "loadFailed": "Could not load this execution",
+        "notFound": "This execution does not exist or you do not have access to it.",
+        "stop": "Stop execution",
+        "stopTitle": "Stop this execution?",
+        "stopMessage": "The running step finishes and its result is discarded; the following steps do not run. This cannot be undone.",
+        "stopFailed": "Could not stop the execution",
         "openWorkflow": "Open in editor",
         "errorTitle": "The execution failed",
         "stoppedTitle": "The execution was stopped before completing",
@@ -2010,12 +2087,14 @@
             "notExecuted": "Not executed",
             "awaiting": "Awaiting approval",
             "rejected": "Rejected",
+            "cancelled": "Cancelled",
             "decidedBy": "Decided by",
             "outputLabel": "Output"
         },
         "rerun": "Run again",
         "rerunStarted": "New execution started",
         "rerunFailed": "Could not start a new execution",
+        "rerunWorkflowGone": "This execution's flow was deleted — it cannot run again. The history stays here.",
         "rawJson": "Raw JSON",
         "showRaw": "Show raw JSON",
         "hideRaw": "Hide raw JSON",
@@ -2067,7 +2146,8 @@
         "loadFailedTitle": "Could not load the home page",
         "loadFailed": "The server did not respond, so the numbers below are not up to date. Reload the page when it is back.",
         "hints": {
-            "workflows": "{{count}} published",
+            "workflows_one": "{{count}} published",
+            "workflows_other": "{{count}} published",
             "published": "With a version published to production",
             "failedRuns": "In the last {{count}} runs",
             "failedNone": "No failures — all good",
@@ -2082,9 +2162,11 @@
         },
         "shortcuts": {
             "workflows": "Manage workflows",
-            "workflowsHint": "{{count}} workflows in your workspace",
+            "workflowsHint_one": "{{count}} workflow in your workspace",
+            "workflowsHint_other": "{{count}} workflows in your workspace",
             "approvals": "Approval queue",
-            "approvalsHint": "{{count}} requests waiting for a decision"
+            "approvalsHint_one": "{{count}} request waiting for a decision",
+            "approvalsHint_other": "{{count}} requests waiting for a decision"
         }
     },
     "agui": {
@@ -2093,9 +2175,11 @@
         "requestTitle": "Run",
         "requestHint": "Workflow to fire over the AG-UI endpoint",
         "workflowId": "Workflow ID",
+        "workflowIdPlaceholder": "Paste a flow ID (see Workflows)",
         "input": "Run input",
         "run": "Run",
         "stop": "Stop",
+        "stopped": "Run stopped.",
         "stopError": "Could not cancel the run on the server; it may still be running. Check Executions.",
         "stopByDisconnect": "Your role cannot cancel through the API (requires execution:manage). The connection was closed and the server stops the run as soon as it notices the disconnect. Check Executions.",
         "events": "AG-UI events",
@@ -2117,12 +2201,22 @@
         "empty": "Run a workflow to see its AG-UI events stream in."
     },
     "copilot": {
+        "tools": {
+            "opening": "Opening «{{page}}»…",
+            "unknownPage": "Unknown page: {{page}}",
+            "running": "Running flow {{workflowId}}…",
+            "runStarted": "Workflow started",
+            "runFailed": "Run failed",
+            "runUnknown": "There is no flow \"{{workflowId}}\" in your list.",
+            "runEmpty": "The flow \"{{name}}\" has no steps: open it in the editor and build it before running."
+        },
         "errors": {
             "queuedConnectFailed": "Connection requested from the copilot not applied: node {{source}} or {{target}} is not in the flow.",
             "generateFailed": "Could not generate the flow",
             "runFailed": "The copilot could not reply",
             "apiKeyHint": "Configure the platform's LLM key.",
-            "unknown": "Unknown error while running the agent."
+            "unknown": "Unknown error while running the agent.",
+            "network": "No connection to the server. Check the network and try again."
         },
         "confirmRemoveNode": {
             "title": "Remove a node from your flow?",
@@ -2134,19 +2228,20 @@
         "exampleTitles": {
             "context": "Reads the screen",
             "navigate": "Navigates",
-            "run": "Runs workflows",
+            "run": "Runs flows",
             "status": "Shows notifications"
         },
         "securityTitle": "How it connects",
-        "whereHint": "The copilot is mounted once in the app shell, so it is available on every page — this page only explains what it can do.",
+        "whereHint": "The copilot is mounted once in the app shell and follows you from page to page — except in Admin, which has its own layout. This page only explains what it can do.",
+        "noAccess": "The copilot chat is not shown for your role: each message runs the agent, which requires the workflow:execute permission (Executor, Designer or Admin roles).",
         "title": "Copilot (AG-UI)",
-        "subtitle": "The copilot is the sidebar available on every page (bottom-right). It is connected to the archflow agent over AG-UI, is screen-aware, and can operate the app.",
+        "subtitle": "The copilot is the chat at the bottom-right of the app pages (outside Admin). It is connected to the archflow agent over AG-UI, is screen-aware, and can operate the app.",
         "tryTitle": "Try asking the copilot:",
         "examples": {
-            "context": "\"Which workflows do I have?\" — it reads the screen (useAgentContext).",
-            "navigate": "\"Open executions\" / \"Go to the marketplace\" — it navigates (navigateTo).",
-            "run": "\"Run the workflow wf-demo-001\" — it executes it and opens Executions (runWorkflow).",
-            "status": "\"Show a status saying: all good\" — it shows a notification (showStatus)."
+            "context": "\"Which flows do I have?\" — it reads what is on screen.",
+            "navigate": "\"Open executions\" / \"Go to templates\" — it navigates through the menu pages.",
+            "run": "\"Run the flow <name of one of your flows>\" — it executes it and opens Executions.",
+            "status": "\"Show a notice saying: all good\" — it shows a notification."
         },
         "hint": "Direct AG-UI connection (no Node runtime): the Java backend is the security boundary.",
         "chat": {
@@ -2170,6 +2265,24 @@
             "openThreads": "Open threads",
             "headerTitle": "Copilot",
             "welcome": "How can I help you today?"
+        },
+        "toasts": {
+            "toolFailed": "{{tool}} failed — {{error}}",
+            "created": "Created flow «{{name}}»",
+            "createFailed": "Create failed: {{error}}",
+            "addedBefore": "Added «{{nodeType}}» node ({{id}}) before {{before}}",
+            "added": "Added «{{nodeType}}» node ({{id}})",
+            "queuedNode": "Queued «{{nodeType}}» ({{id}}) — create or open a flow in the editor to apply it.",
+            "connectFailed": "Connect failed — {{error}}",
+            "queuedConnection": "Queued connection — open a flow to apply it.",
+            "connected": "Connected {{source}} → {{target}}{{branch}}",
+            "configured": "Configured «{{label}}» ({{id}})",
+            "queuedConfiguration": "Queued configuration for «{{label}}»",
+            "kept": "Kept «{{label}}» ({{id}})",
+            "removed": "Removed «{{label}}» ({{id}})",
+            "removedQueuedNode": "Removed queued node {{id}}",
+            "removedEdge": "Removed edge {{edge}}",
+            "removedQueuedEdge": "Removed queued edge {{edge}}"
         }
     },
     "templates": {
@@ -2177,6 +2290,18 @@
         "catalogHint": "{{shown}} of {{total}} templates",
         "noMatchesHint": "Try another search term, category or complexity.",
         "stepsServer": "No steps",
+        "catalogo": {
+            "sac-basic": { "name": "Customer support agent", "summary": "Conversational SAC with intent classification, persona routing and tool calls.", "description": "A starter customer support agent that classifies user intent, routes to a specialized persona (order tracking, complaints, FAQ), runs guardrails for PII and identification, and finally calls a tool to fetch the answer. Mirrors the SAC pattern documented in archflow-conversation." },
+            "rag-doc-qa": { "name": "Document Q&A (RAG)", "summary": "Retrieval-augmented assistant that answers questions from your knowledge base.", "description": "Receives a question, searches the knowledge base chosen on the Answer from knowledge base node and asks the LLM to answer from the retrieved excerpts. Choose the knowledge base on that node before running." },
+            "code-reviewer": { "name": "Code reviewer", "summary": "Reviews a pull request diff, flags issues and suggests improvements.", "description": "Pulls a diff from the input, runs static checks via tools, asks an LLM to review the code with a structured rubric, and outputs a markdown comment ready to be posted to GitHub." },
+            "content-writer": { "name": "Long-form content writer", "summary": "Outlines, drafts and polishes a long-form article from a brief.", "description": "Three sequential LLM steps: an outliner turns the brief into a section structure, a drafter writes the full article from the brief and the outline, and an editor revises the draft for clarity, consistency and fidelity to the brief. Each step receives the original brief alongside the previous step's output. Useful for blog posts, newsletters and product descriptions." },
+            "web-research": { "name": "Web research → report", "summary": "Searches the web, scrapes top results and summarizes them into a structured report.", "description": "Issues a web search, fetches the top results in parallel, runs an extractor to get clean text, and uses an LLM to compile a report with sources. Citations propagate to the chat surface for verification." },
+            "email-triage": { "name": "Email triage assistant", "summary": "Classifies incoming emails, drafts replies and routes high-priority ones to a human.", "description": "Pulls a new email, classifies it (sales, support, spam, urgent), drafts a reply via LLM, and sends low-confidence cases to the human approval queue. Demonstrates the human-in-the-loop pattern." },
+            "customer-support": { "name": "Customer Support with RAG", "summary": "Searches the knowledge base you choose, classifies the inquiry as billing, technical, sales or general and answers it with the matching LLM agent. Optionally flags frustrated customers. For frustrated customers, and for inquiries the classifier cannot classify with enough confidence, an LLM drafts the reply from the knowledge base and the draft waits in the archflow approval queue: the reviewer approves it as the answer, edits it, or rejects it to end the run without an answer. No e-mail is sent." },
+            "knowledge-base": { "name": "Knowledge Base with RAG", "summary": "RAG-powered knowledge base for intelligent document Q&A with citations" },
+            "document-processing": { "name": "Document Processing with Extraction", "summary": "Automated document processing with text extraction, entity recognition, and summarization" },
+            "agent-supervisor": { "name": "Agent Supervisor with Orchestration", "summary": "Multi-agent supervisor pattern for task decomposition and agent coordination" }
+        },
         "categories": {
             "customer_support": "Customer Support",
             "rag": "RAG / Knowledge",
@@ -2252,7 +2377,14 @@
             "submit": "Install and open in the editor",
             "createdMsg": "{{name}} created in your workspace by the server, with the parameters you chose",
             "failed": "Failed to install template",
-            "unsupportedMsg": "The created flow has nodes with no executor in the engine: {{types}}. It opens in the editor, but it does not run as is: replace them with executable nodes before running."
+            "unsupportedMsg": "The created flow has nodes with no executor in the engine: {{types}}. It opens in the editor, but it does not run as is: replace them with executable nodes before running.",
+            "knowledgeBaseHint": "No base yet? Create one in Knowledge and upload the documents before installing."
+        },
+        "params": {
+            "responseLanguage": { "label": "Answer language", "description": "ISO 639-1 code (e.g. pt, en, es)." },
+            "answerStyle": { "label": "Answer style", "description": "How the answer is written (e.g. concise or detailed)." },
+            "outputFormat": { "label": "Output format", "description": "Format of the extracted data (e.g. json)." },
+            "aggregationMethod": { "label": "How to combine agents", "description": "How the agents' results are combined (e.g. synthesis or voting)." }
         }
     },
     "mcp": {
@@ -2356,13 +2488,16 @@
             "loadFailedTitle": "Could not load the current configuration",
             "loadFailedBody": "Saving now would store the default values and erase the stored API key and token. Reload the page to try again.",
             "installTitle": "Install the MCP server",
-            "installHint": "<code>npm install -g @linktor/mcp-server</code> installs the <code>linktor-mcp</code> binary, but it is not on the default MCP command allow-list (which has launchers such as node and npx). Run <code>node /path/to/linktor-mcp-server/dist/index.js</code>, or allow the binary through the backend's <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> variable (comma-separated; it replaces the default list, e.g. <code>npx,node,linktor-mcp</code>)."
+            "installHint": "<code>npm install -g @linktor/mcp-server</code> installs the <code>linktor-mcp</code> binary, but it is not on the default MCP command allow-list (which has launchers such as node and npx). Run <code>node /path/to/linktor-mcp-server/dist/index.js</code>, or allow the binary through the backend's <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> variable (comma-separated; it replaces the default list, e.g. <code>npx,node,linktor-mcp</code>).",
+            "timeoutRange": "Use a value between {{min}} and {{max}} seconds (empty = 30)."
         },
         "inbox": {
             "subtitle": "Omnichannel conversations, contacts and channels from Linktor.",
             "disabledTitle": "Linktor is turned off",
             "disabledBody": "Enable the integration to see conversations, contacts and channels here.",
             "openConfig": "Open settings",
+            "errors": {"notConfigured": "The Linktor base URL is not configured. Fill it in under Linktor configuration.", "unreachable": "Linktor did not respond at the configured address. Check the base URL under Linktor configuration and whether the service is up.", "unauthorized": "Linktor rejected the API key (invalid or expired). Check it under Linktor configuration.", "forbidden": "The Linktor API key is not allowed to do this.", "notFound": "Linktor did not find what was requested (the conversation may have been deleted).", "httpStatus": "Linktor responded with an error (HTTP {{status}})."},
+            "channelStatus": {"connected": "Connected", "connecting": "Connecting", "disconnected": "Disconnected", "error": "Error"},
             "conversationsTitle": "Conversations",
             "conversationsHint": "Click a conversation to reply or hand it off",
             "emptyConversationsHint": "Messages arriving on any Linktor channel show up here.",
@@ -2403,6 +2538,18 @@
             }
         },
         "conversation": {
+            "stuckPending": "Not sent through the channel yet — it may be down.",
+            "resend": "Resend",
+            "channelDown": "This conversation's channel is down ({{status}}): the reply stays pending until it is back.",
+            "media": {
+                "image": "image",
+                "audio": "audio",
+                "video": "video",
+                "document": "document",
+                "sticker": "sticker",
+                "location": "location",
+                "file": "attachment"
+            },
             "delivery": {"pending": "Sending", "sent": "Sent", "delivered": "Delivered", "read": "Read", "failed": "Not delivered"},
             "subtitle": "Read the history, reply on the customer's channel or hand off to a human.",
             "transcript": "Messages",
@@ -2432,6 +2579,7 @@
                 "suspended": "suspended"
             },
             "sender": {
+                "fluxo": "Flow (automatic)",
                 "contato": "Customer",
                 "operador": "Operator",
                 "bot": "Bot",
@@ -2481,7 +2629,8 @@
         "form": {
             "cancel": "Cancel",
             "submit": "Submit",
-            "required": "{{label}} is required"
+            "required": "{{label}} is required",
+            "invalidEmail": "{{label}}: invalid e-mail"
         },
         "send": "Send",
         "messagesRegion": "Conversation messages",
@@ -2536,6 +2685,7 @@
         "stats": {
             "total": "Conversations",
             "totalHint": "In the current list",
+            "totalPartial": "Showing the {{shown}} most recent — use search to find the others",
             "active": "Active",
             "activeHint": "Agent is handling them",
             "waiting": "Waiting",
@@ -2548,6 +2698,7 @@
         "status": "Status",
         "empty": "No conversations found.",
         "loadError": "Failed to load conversations",
+        "createError": "Could not start the conversation.",
         "table": {
             "id": "ID",
             "user": "User",
@@ -2594,6 +2745,7 @@
         "subtitle": "Pending human-in-the-loop decisions. Click a row to review the proposal and decide.",
         "search": "Search by flow, request id, execution id, description...",
         "pending": "{{count}} pending",
+        "pendingFiltered": "{{shown}} of {{count}} pending",
         "empty": "No pending approvals.",
         "loadError": "Failed to load approvals",
         "notFound": "Approval not found.",
@@ -2612,6 +2764,7 @@
             "requestHint": "Where this decision comes from",
             "proposalHint": "What the flow will do if approved",
             "proposalEditHint": "Edit the JSON — when approved, it replaces the proposal and is what goes on to the next step",
+            "proposalEditTextHint": "Edit the text — when approved, it replaces the proposal and is what goes on to the next step",
             "decisionHint": "Recorded as the signed-in user, with your comment",
             "comment": "Comment",
             "heading": "Approval {{id}}",
@@ -2623,6 +2776,7 @@
             "proposal": "Proposal",
             "editBeforeApprove": "Edit before approve",
             "yourDecision": "Your decision",
+            "onlyAdminsDecide": "Only administrators decide approvals. You can follow the request, but not approve, edit or reject it.",
             "commentPlaceholder": "Optional comment (free-form)",
             "approve": "Approve",
             "saveAndApprove": "Save & approve",
@@ -2633,11 +2787,13 @@
             "decidedTitle": "Recorded decision",
             "decidedHint": "This request has already been decided — read from the engine's durable state",
             "decidedBy": "Decided by",
+            "decidedByTimeout": "Deadline (automatic rejection)",
             "decidedAt": "When",
             "decidedComment": "Comment",
             "submitFailed": "Failed to submit decision",
             "alreadyDecided": "This request was already decided ({{status}}, by {{who}}) — your decision was not recorded. The page shows the decision that stands.",
             "invalidJson": "Edited payload is not valid JSON",
+            "emptyEdit": "The edited proposal cannot be empty. To stop it, use Reject.",
             "execution": "Execution",
             "editedPayload": "Approved proposal (edited)",
             "expiredTitle": "Deadline passed",
@@ -2703,5 +2859,14 @@
         "sticky-note":      { "label": "Sticky note",      "description": "Yellow comment / annotation card" },
         "group-frame":      { "label": "Group frame",      "description": "Bounding box that visually groups nodes" },
         "section-divider":  { "label": "Section divider",  "description": "Labeled horizontal divider" }
+    },
+    "serverErrors": {
+        "authUnavailable": "Sign-in is unavailable right now. Try again in a moment.",
+        "tenantNotFound": "Tenant not found: {{id}}",
+        "defaultNotSuspendable": "The default tenant ({{id}}) cannot be suspended.",
+        "tenantIdRequired": "Enter the tenant ID.",
+        "tenantSuspended": "Tenant {{id}} is suspended.",
+        "adminOnly": "Only administrators can do this.",
+        "requiresPermission": "Your role does not have the {{permission}} permission for this action."
     }
 }

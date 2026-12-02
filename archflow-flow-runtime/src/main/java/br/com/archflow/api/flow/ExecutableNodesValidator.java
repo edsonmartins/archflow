@@ -369,13 +369,13 @@ public final class ExecutableNodesValidator implements FlowValidator {
                 // A mesma normalização da BranchCondition: é este texto que a condição derivada compara. O
                 // designer (undeclaredBranch) faz a mesma conta, para o aviso do editor e esta recusa concordarem.
                 String ramo = bruto.trim();
-                if (ramos.contains(ramo.replace("'", ""))) {
+                String comparado = br.com.archflow.model.flow.BranchCondition.comparedValue(ramo);
+                if (ramos.contains(comparado)) {
                     continue;
                 }
-                // Um caso com apóstrofo ("d'água") é declarado, mas a condição derivada da aresta compara sem ele
-                // ('dágua') e nunca vale — dizer só "não declara" mandaria o usuário procurar o caso que está lá.
-                String apostrofo = ramo.indexOf('\'') >= 0
-                        ? " (o ramo é comparado sem apóstrofos, como «" + ramo.replace("'", "") + "»)" : "";
+                // Só um ramo com apóstrofo E aspas duplas perde os apóstrofos (ver BranchCondition.comparedValue).
+                String apostrofo = !comparado.equals(ramo)
+                        ? " (o ramo é comparado sem apóstrofos, como «" + comparado + "»)" : "";
                 Object destino = aresta.get("targetId");
                 errors.add(new ValidationError("step.connections.branch",
                         "a aresta de " + nome + " para " + destino + " está no ramo «" + ramo + "»" + apostrofo

@@ -45,7 +45,10 @@ const STATUS_COLOR: Record<string, string> = {
 export default function WorkflowListPage() {
     const navigate = useNavigate();
     const { t, i18n } = useTranslation();
-    const { workflows, loading, error, fetchWorkflows, deleteWorkflow, executeWorkflow } = useWorkflowStore();
+    const { workflows, loading, error, workflowsStatus, fetchWorkflows, deleteWorkflow, executeWorkflow } = useWorkflowStore();
+    // A lista não carregou (QA8 ED-21): os contadores iam a 0 e aparecia "Nenhum fluxo ainda — crie o primeiro", como
+    // se o workspace estivesse vazio.
+    const indisponivel = workflowsStatus === 'failed';
     const [search, setSearch] = useState('');
     const [deleteId, setDeleteId] = useState<string | null>(null);
     // RCHFLW-74: só oferece o que o papel permite — o backend responde 403 ao resto.
@@ -94,6 +97,14 @@ export default function WorkflowListPage() {
             await deleteWorkflow(deleteId);
             closeDelete();
         } catch (e) {
+            // Já excluído em outra aba (QA8 ED-14): o diálogo mostrava só "HTTP 404" e o card ficava na lista.
+            // É o que o usuário queria — tira o card e avisa.
+            if (e instanceof ApiError && e.status === 404) {
+                useWorkflowStore.setState(st => ({ workflows: st.workflows.filter(w => w.id !== deleteId) }));
+                closeDelete();
+                notifications.show({ color: 'gray', message: t('workflows.deleteModal.alreadyDeleted') });
+                return;
+            }
             const details = e instanceof ApiError && e.status === 409 ? e.details : null;
             if (details?.code === 'WORKFLOW_HAS_ACTIVE_EXECUTIONS') {
                 const executions = Array.isArray(details.executions)
@@ -158,7 +169,11 @@ export default function WorkflowListPage() {
                 notifications.show({
                     id: RUN_BLOCKED_NOTIFICATION_ID,
                     title: t('editor.notif.runBlocked'),
-                    message: runBlockersMessage(t, blockers),
+                    // O que roda pela lista é a versão publicada (QA8 ED-13): sem dizer isso, o aviso citava um nó
+                    // que o editor (o rascunho) já não tinha, e nada indicava que era preciso publicar de novo.
+                    message: run.target.kind === 'published'
+                        ? `${t('workflows.runBlockedPublished', { number: run.target.number })} ${runBlockersMessage(t, blockers)}`
+                        : runBlockersMessage(t, blockers),
                     styles: LONG_NOTIFICATION_STYLES,
                     color: 'red',
                     autoClose: false,
@@ -228,13 +243,13 @@ export default function WorkflowListPage() {
             {error && <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}>{error}</Alert>}
 
             <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
-                <StatCard label={t('workflows.stats.total')} value={workflows.length} icon={IconTopologyRing}
+                <StatCard label={t('workflows.stats.total')} value={indisponivel ? '—' : workflows.length} icon={IconTopologyRing}
                           accent="blue" hint={t('workflows.hints.total', { count: totalSteps })} />
-                <StatCard label={t('workflows.stats.published')} value={counts.published} icon={IconBolt}
+                <StatCard label={t('workflows.stats.published')} value={indisponivel ? '—' : counts.published} icon={IconBolt}
                           accent="teal" hint={t('workflows.hints.published')} />
-                <StatCard label={t('workflows.stats.unpublished')} value={counts.unpublished} icon={IconFileText}
+                <StatCard label={t('workflows.stats.unpublished')} value={indisponivel ? '—' : counts.unpublished} icon={IconFileText}
                           accent="slate" hint={t('workflows.hints.unpublished')} />
-                <StatCard label={t('workflows.stats.attention')} value={counts.attention} icon={IconAlertTriangle}
+                <StatCard label={t('workflows.stats.attention')} value={indisponivel ? '—' : counts.attention} icon={IconAlertTriangle}
                           accent="rose" color={counts.attention > 0 ? 'red' : undefined}
                           hint={t('workflows.hints.attention')} />
             </SimpleGrid>
@@ -261,7 +276,13 @@ export default function WorkflowListPage() {
                 </Text>
             )}
 
-            {filtered.length === 0 && !loading ? (
+            {indisponivel && workflows.length === 0 ? (
+                <Paper withBorder>
+                    <EmptyState icon={<IconAlertCircle />} accent="rose" title={t('workflows.unavailable')}
+                                description={t('workflows.unavailableHint')}
+                                actionLabel={t('common.refresh')} onAction={() => { void fetchWorkflows({ force: true }) }} />
+                </Paper>
+            ) : filtered.length === 0 && !loading ? (
                 <Paper withBorder>
                     <EmptyState
                         icon={workflows.length === 0 ? <IconTopologyRing /> : <IconSearch />}

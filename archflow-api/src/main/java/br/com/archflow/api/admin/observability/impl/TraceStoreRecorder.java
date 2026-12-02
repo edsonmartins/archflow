@@ -48,6 +48,13 @@ public class TraceStoreRecorder implements TraceRecorder {
      * uma aprovação — continua {@link #STATUS_ERROR}.
      */
     public static final String STATUS_CANCELLED = "CANCELLED";
+    /**
+     * Recusada num portão de aprovação — por alguém ou pelo prazo (RCHFLW-238). Como o cancelamento a pedido, não é
+     * sucesso nem erro do fluxo, e fica fora das taxas: antes a recusa de uma pessoa entrava como erro na Visão geral
+     * (83,3% de sucesso / 16,7% de erros) enquanto Execuções a mostrava como "Encerrada". A retomada aprovada que
+     * falha antes da travessia continua {@link #STATUS_ERROR}.
+     */
+    public static final String STATUS_REJECTED = "REJECTED";
 
     /** Atributo com o nome do fluxo, para a busca da tela de traces achar pelo nome (RCHFLW-195 item 6). */
     public static final String ATTR_FLOW_NAME = "flow.name";
@@ -69,9 +76,9 @@ public class TraceStoreRecorder implements TraceRecorder {
      * Limitado — uma anotação cuja pausa nunca chega (trace descartado da janela, servidor reiniciado
      * com a aprovação durável) não pode crescer sem fim. Só acessado sob {@link #lock}.
      */
-    private final Map<String, String> encerradasSemTrace = new LinkedHashMap<>() {
+    private final Map<String, Encerramento> encerradasSemTrace = new LinkedHashMap<>() {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, Encerramento> eldest) {
             return size() > MAX_ENCERRADAS_SEM_TRACE;
         }
     };
@@ -175,13 +182,13 @@ public class TraceStoreRecorder implements TraceRecorder {
                 error = anterior.get().error();
             } else {
                 // Decidida (recusada) antes de a suspensão chegar aqui: a pausa já não é verdade.
-                String motivo = encerradasSemTrace.remove(chave(tenantId, flowId));
-                if (motivo != null) {
+                Encerramento encerrada = encerradasSemTrace.remove(chave(tenantId, flowId));
+                if (encerrada != null) {
                     if (STATUS_PAUSED.equals(status)) {
-                        status = STATUS_ERROR;
+                        status = encerrada.status();
                     }
-                    if (error == null && !motivo.isBlank()) {
-                        error = motivo;
+                    if (error == null && !encerrada.motivo().isBlank()) {
+                        error = encerrada.motivo();
                     }
                 }
             }
@@ -207,8 +214,8 @@ public class TraceStoreRecorder implements TraceRecorder {
      * recusada por alguém, recusada pelo prazo, cancelada, ou aprovada mas com a retomada falhando antes
      * de começar. Nesses caminhos o motor só grava o estado e não chama {@link #onFlowEnd}, e o trace
      * ficava "Aguardando aprovação" para sempre — a Visão geral contava a execução como aguardando e ela
-     * nunca entrava nas taxas. O status é {@link #STATUS_ERROR}, o mesmo que cancelamento e término sem
-     * resultado já recebem aqui; o motivo vai em {@code error}.
+     * nunca entrava nas taxas. Sem status explícito é {@link #STATUS_ERROR}; a recusa usa
+     * {@link #STATUS_REJECTED} (ver a sobrecarga). O motivo vai em {@code error}.
      *
      * <p>Só mexe numa pausa. Se o trace da execução já tem desfecho (a retomada falhou dentro da
      * travessia e ela mesma gravou o ERROR), nada muda. Se ainda não há trace — a decisão chegou
@@ -216,13 +223,23 @@ public class TraceStoreRecorder implements TraceRecorder {
      * já entra encerrada.</p>
      */
     public void encerrarPausa(String tenantId, String executionId, String motivo) {
+        encerrarPausa(tenantId, executionId, motivo, STATUS_ERROR);
+    }
+
+    /**
+     * Como {@link #encerrarPausa(String, String, String)}, com o status do desfecho: {@link #STATUS_REJECTED} para a
+     * recusa (por alguém ou pelo prazo), {@link #STATUS_ERROR} para a retomada que falhou antes da travessia.
+     */
+    public void encerrarPausa(String tenantId, String executionId, String motivo, String status) {
         if (executionId == null) {
             return;
         }
+        String desfecho = status == null || status.isBlank() ? STATUS_ERROR : status;
         synchronized (lock) {
             Optional<TraceDetailDto> anterior = store.findLatestByExecutionId(tenantId, executionId);
             if (anterior.isEmpty()) {
-                encerradasSemTrace.put(chave(tenantId, executionId), motivo == null ? "" : motivo);
+                encerradasSemTrace.put(chave(tenantId, executionId),
+                        new Encerramento(desfecho, motivo == null ? "" : motivo));
                 return;
             }
             TraceDetailDto pausa = anterior.get();
@@ -230,7 +247,7 @@ public class TraceStoreRecorder implements TraceRecorder {
                 return;
             }
             store.record(montar(pausa.traceId(), pausa.tenantId(), pausa.flowId(), pausa.executionId(),
-                    pausa.startedAt(), pausa.durationMs(), STATUS_ERROR,
+                    pausa.startedAt(), pausa.durationMs(), desfecho,
                     motivo == null || motivo.isBlank() ? null : motivo,
                     pausa.attributes() == null ? Map.of() : pausa.attributes()));
         }
@@ -261,6 +278,10 @@ public class TraceStoreRecorder implements TraceRecorder {
                 error,
                 attrs,
                 List.of(rootSpan));
+    }
+
+    /** Desfecho anotado para uma pausa que ainda não chegou: o status e o motivo. */
+    private record Encerramento(String status, String motivo) {
     }
 
     private static String chave(String tenantId, String executionId) {

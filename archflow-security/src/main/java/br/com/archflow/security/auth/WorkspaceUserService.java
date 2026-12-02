@@ -53,6 +53,8 @@ public class WorkspaceUserService {
     private static final int SECRET_BYTES = 32;
     /** Mínimo de caracteres da senha definida no aceite. */
     public static final int MIN_PASSWORD_LENGTH = 8;
+    /** O maior endereço que o SMTP admite (RFC 5321); o que passa disso é recusado como e-mail inválido. */
+    public static final int MAX_EMAIL_LENGTH = 254;
     /** Separa o id do usuário do segredo no token do convite — fora do alfabeto base64url. */
     private static final String TOKEN_SEPARATOR = ".";
 
@@ -160,6 +162,29 @@ public class WorkspaceUserService {
      * @throws WorkspaceUserException {@code INVALID} para token desconhecido/já usado ou senha fraca,
      *                                {@code EXPIRED} para convite vencido
      */
+    /** Estado de um link de convite, sem consumi-lo (RCHFLW-241). */
+    public enum InvitationStatus { VALID, INVALID, EXPIRED }
+
+    /**
+     * Diz se o link ainda serve, para a página de aceite avisar logo que ele já foi usado (ou venceu) em vez de mostrar
+     * o formulário de senha e só falhar no envio (RCHFLW-241). Não consome nem altera nada; a mesma conferência do
+     * {@link #acceptInvitation}: id + hash do segredo, convite pendente, prazo.
+     */
+    public InvitationStatus invitationStatus(String token) {
+        int separator = token == null ? -1 : token.indexOf(TOKEN_SEPARATOR);
+        if (separator <= 0 || separator == token.length() - 1) {
+            return InvitationStatus.INVALID;
+        }
+        String userId = token.substring(0, separator);
+        return users.findById(userId)
+                .filter(User::isInvitationPending)
+                .filter(candidate -> sameHash(candidate.getInvitationTokenHash(),
+                        hash(token.substring(separator + 1))))
+                .map(user -> user.getInvitationExpiresAt() != null && now().isAfter(user.getInvitationExpiresAt())
+                        ? InvitationStatus.EXPIRED : InvitationStatus.VALID)
+                .orElse(InvitationStatus.INVALID);
+    }
+
     public User acceptInvitation(String token, String password) {
         int separator = token == null ? -1 : token.indexOf(TOKEN_SEPARATOR);
         if (separator <= 0 || separator == token.length() - 1) {
@@ -178,6 +203,11 @@ public class WorkspaceUserService {
         if (password == null || password.isBlank() || password.length() < MIN_PASSWORD_LENGTH) {
             throw new WorkspaceUserException(WorkspaceUserException.Code.PASSWORD_TOO_SHORT,
                     "The password must have at least " + MIN_PASSWORD_LENGTH + " characters");
+        }
+        // O BCrypt não guarda mais que isso: antes estourava no hash com uma frase técnica em inglês (QA8).
+        if (!PasswordService.fitsMaxLength(password)) {
+            throw new WorkspaceUserException(WorkspaceUserException.Code.PASSWORD_TOO_LONG,
+                    "The password must have at most " + PasswordService.MAX_PASSWORD_BYTES + " bytes");
         }
         // Uso único de verdade: a leitura acima não basta, porque dois aceites simultâneos passariam os
         // dois por ela. O repositório compara o hash lido e o apaga na mesma escrita; quem chegar
@@ -279,8 +309,9 @@ public class WorkspaceUserService {
     private static String normalizeEmail(String email) {
         String value = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         // Só a forma mínima de um endereço: algo@algo.algo, sem espaços. Validar mais que isso é
-        // trabalho de quem entrega e-mail, e o produto não entrega.
-        if (!value.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
+        // trabalho de quem entrega e-mail, e o produto não entrega. O tamanho entra (RCHFLW-241): um e-mail
+        // de 300 caracteres passava a forma e estourava a coluna do banco — 500 em vez da recusa.
+        if (value.length() > MAX_EMAIL_LENGTH || !value.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) {
             throw new WorkspaceUserException(WorkspaceUserException.Code.EMAIL_INVALID,
                     "Invalid e-mail address: " + (email == null ? "" : email.trim()));
         }
@@ -371,7 +402,8 @@ public class WorkspaceUserService {
             INVITATION_INVALID(Reason.INVALID),
             INVITATION_ALREADY_SENT(Reason.CONFLICT),
             INVITATION_EXPIRED(Reason.EXPIRED),
-            PASSWORD_TOO_SHORT(Reason.INVALID);
+            PASSWORD_TOO_SHORT(Reason.INVALID),
+            PASSWORD_TOO_LONG(Reason.INVALID);
 
             private final Reason reason;
 

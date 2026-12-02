@@ -117,6 +117,10 @@ public class AuditTrail {
             if (errorMessage != null) {
                 builder.errorMessage(errorMessage);
             }
+            // De onde veio o pedido (QA8 OB-10): o IP só existia no DTO e no CSV, e nada o preenchia.
+            String[] origem = currentOrigin();
+            if (origem[0] != null) builder.ipAddress(origem[0]);
+            if (origem[1] != null) builder.userAgent(origem[1]);
             // success por último: errorMessage() recalcula o flag e o valor
             // explícito do chamador deve prevalecer.
             builder.success(success);
@@ -125,6 +129,27 @@ public class AuditTrail {
             log.warn("Failed to record audit event {} on {}/{}: {}",
                     action, resourceType, resourceId, e.toString());
         }
+    }
+
+    /**
+     * {ip, user-agent} do request atual; {null, null} fora de um request (varredura do prazo, jobs). Atrás do proxy
+     * (Caddy/Cloudflare) o IP do cliente vem no primeiro item do X-Forwarded-For.
+     */
+    static String[] currentOrigin() {
+        try {
+            RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
+            if (attrs instanceof ServletRequestAttributes sra) {
+                var http = sra.getRequest();
+                String encaminhado = http.getHeader("X-Forwarded-For");
+                String ip = encaminhado != null && !encaminhado.isBlank()
+                        ? encaminhado.split(",")[0].trim() : http.getRemoteAddr();
+                String agente = http.getHeader("User-Agent");
+                return new String[]{ip, agente != null && agente.length() > 500 ? agente.substring(0, 500) : agente};
+            }
+        } catch (RuntimeException ignored) {
+            // sem request: sem origem
+        }
+        return new String[]{null, null};
     }
 
     /** {userId, username} do request atual; {null, null} fora de um request. */

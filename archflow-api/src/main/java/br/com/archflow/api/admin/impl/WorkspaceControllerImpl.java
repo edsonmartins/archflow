@@ -5,6 +5,7 @@ import br.com.archflow.api.admin.dto.TenantDto;
 import br.com.archflow.api.admin.dto.UserDto;
 import br.com.archflow.api.admin.dto.UserDto.*;
 import br.com.archflow.api.admin.dto.WorkspaceSummaryDto;
+import br.com.archflow.api.audit.AuditTrail;
 import br.com.archflow.api.config.ImpersonationFilter;
 import br.com.archflow.api.config.JwtAuthenticationFilter;
 import br.com.archflow.api.usage.RegistroDeUso;
@@ -13,6 +14,7 @@ import br.com.archflow.api.web.workflow.WorkflowRuntimeStore;
 import br.com.archflow.model.security.Permission;
 import br.com.archflow.model.security.Role;
 import br.com.archflow.model.security.User;
+import br.com.archflow.observability.audit.AuditAction;
 import br.com.archflow.security.apikey.ApiKeyService;
 import br.com.archflow.security.auth.WorkspaceUserService;
 import org.slf4j.Logger;
@@ -28,7 +30,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -191,31 +195,75 @@ public class WorkspaceControllerImpl implements WorkspaceController {
                 .toList();
     }
 
+    /**
+     * Trilha de auditoria (RCHFLW-237): convidar, trocar papel, remover e revogar convite mudam quem acessa o
+     * workspace e não entravam na trilha — "quem convidou este administrador?" não tinha resposta. Injetada por
+     * setter ({@code AuditTrailConfiguration}), como nos demais controllers; sem ela, no-op.
+     */
+    private volatile AuditTrail auditTrail = AuditTrail.noop();
+
+    public void setAuditTrail(AuditTrail auditTrail) {
+        if (auditTrail != null) {
+            this.auditTrail = auditTrail;
+        }
+    }
+
+    private void auditar(AuditAction action, String resourceType, String userId, String tenantId,
+                         Map<String, String> detalhes) {
+        Map<String, String> contexto = new HashMap<>(detalhes);
+        // O tenant do workspace mexido, não o da requisição: com personificação, os dois podem diferir.
+        if (tenantId != null) contexto.put(AuditTrail.CONTEXT_TENANT, tenantId);
+        auditTrail.record(action, resourceType, userId, true, null, contexto);
+    }
+
     @Override
     public InviteUserResponse inviteUser(InviteUserRequest request) {
         if (request == null) {
             throw new WorkspaceUserService.WorkspaceUserException(
                     WorkspaceUserService.WorkspaceUserException.Code.BODY_REQUIRED, "Request body is required");
         }
-        WorkspaceUserService.Invitation invitation =
-                users.invite(resolveTenantId(), request.email(), request.role());
+        String tenantId = resolveTenantId();
+        WorkspaceUserService.Invitation invitation = users.invite(tenantId, request.email(), request.role());
+        // O token do convite nunca vai para a trilha: é a credencial do link.
+        auditar(AuditAction.CREATE, AUDIT_INVITATION, invitation.user().getId(), tenantId,
+                detalhes("email", invitation.user().getEmail(), "role", request.role()));
         return new InviteUserResponse(toDto(invitation.user()), invitation.token(), iso(invitation.expiresAt()));
     }
 
     @Override
     public UserDto updateUserRole(String userId, UpdateRoleRequest request) {
         String role = request == null ? null : request.role();
-        return toDto(users.changeRole(resolveTenantId(), actorUserId(), userId, role));
+        String tenantId = resolveTenantId();
+        User updated = users.changeRole(tenantId, actorUserId(), userId, role);
+        auditar(AuditAction.ROLE_ASSIGNED, AUDIT_USER, userId, tenantId,
+                detalhes("email", updated.getEmail(), "role", role));
+        return toDto(updated);
     }
 
     @Override
     public void removeUser(String userId) {
-        users.removeUser(resolveTenantId(), actorUserId(), userId);
+        String tenantId = resolveTenantId();
+        users.removeUser(tenantId, actorUserId(), userId);
+        auditar(AuditAction.DELETE, AUDIT_USER, userId, tenantId, Map.of());
     }
 
     @Override
     public void revokeInvite(String userId) {
-        users.revokeInvitation(resolveTenantId(), userId);
+        String tenantId = resolveTenantId();
+        users.revokeInvitation(tenantId, userId);
+        auditar(AuditAction.DELETE, AUDIT_INVITATION, userId, tenantId, Map.of());
+    }
+
+    /** Tipo de recurso dos eventos de convite e de usuário (filtros da tela de auditoria). */
+    public static final String AUDIT_INVITATION = "invitation";
+    public static final String AUDIT_USER = "user";
+
+    private static Map<String, String> detalhes(String... pares) {
+        Map<String, String> m = new HashMap<>();
+        for (int i = 0; i + 1 < pares.length; i += 2) {
+            if (pares[i + 1] != null && !pares[i + 1].isBlank()) m.put(pares[i], pares[i + 1]);
+        }
+        return m;
     }
 
     static UserDto toDto(User user) {

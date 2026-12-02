@@ -7,11 +7,13 @@ import br.com.archflow.api.auth.dto.MeResponse;
 import br.com.archflow.api.auth.dto.RefreshTokenRequest;
 import br.com.archflow.api.auth.dto.RefreshTokenResponse;
 import br.com.archflow.api.audit.AuditTrail;
+import br.com.archflow.model.tenant.DefaultTenant;
 import br.com.archflow.observability.audit.AuditAction;
 import br.com.archflow.security.auth.AuthService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -68,8 +70,13 @@ public class AuthControllerImpl implements AuthController {
 
             log.info("User {} authenticated successfully", request.username());
 
+            // A trilha do tenant de QUEM entrou, não o da requisição (RCHFLW-237): o login não leva token, e o
+            // admin de outro tenant caía em __default__; com o token de outra sessão na mesma aba, caía na
+            // trilha daquele tenant. Sem tenant no usuário, é o workspace padrão — o mesmo do token.
+            String tenantDoUsuario = result.tenantId() != null && !result.tenantId().isBlank()
+                    ? result.tenantId() : DefaultTenant.ID;
             auditTrail.record(result.userId(), result.username(), AuditAction.LOGIN_SUCCESS,
-                    "auth", result.username(), true, null, null);
+                    "auth", result.username(), true, null, Map.of(AuditTrail.CONTEXT_TENANT, tenantDoUsuario));
 
             return new LoginResponse(
                     result.accessToken(),

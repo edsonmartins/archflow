@@ -47,14 +47,28 @@ const FALLBACK_PATTERNS: AgentPatternInfo[] = [
 
 // Module-level cache so every PropertyPanel instance reuses the result.
 let providersCache: Promise<ProviderInfo[]> | null = null
+let providersAt = 0
 let patternsCache: Promise<AgentPatternInfo[]> | null = null
 let personasCache: Promise<PersonaInfo[]> | null = null
 let governanceCache: Promise<GovernanceProfileInfo[]> | null = null
 let mcpServersCache: Promise<McpServerInfo[]> | null = null
 
-export function fetchProviders(): Promise<ProviderInfo[]> {
-  if (!providersCache) {
-    providersCache = workflowConfigApi.getProviders().catch(() => FALLBACK_PROVIDERS)
+/**
+ * Quanto a lista de modelos vale. Ela muda fora do editor (o superadmin desliga um modelo em /admin/global, o admin
+ * troca os "Modelos permitidos" do tenant) e antes ficava no cache até recarregar a página (QA8 RCHFLW-254). Abrir o
+ * editor de novo depois desse prazo busca outra vez; dentro dele, os painéis do mesmo editor reaproveitam a lista.
+ */
+export const PROVIDERS_TTL_MS = 10_000
+
+export function fetchProviders(now: number = Date.now()): Promise<ProviderInfo[]> {
+  if (!providersCache || now - providersAt > PROVIDERS_TTL_MS) {
+    providersAt = now
+    const pending: Promise<ProviderInfo[]> = workflowConfigApi.getProviders().catch(() => {
+      // A lista de reserva serve a esta tela, mas não fica guardada: a próxima abertura tenta o servidor de novo.
+      if (providersCache === pending) providersCache = null
+      return FALLBACK_PROVIDERS
+    })
+    providersCache = pending
   }
   return providersCache
 }
@@ -86,6 +100,7 @@ function fetchMcpServers(): Promise<McpServerInfo[]> {
 /** Resets the module cache. Useful for tests and dev hot-reload. */
 export function resetWorkflowConfigCache() {
   providersCache = null
+  providersAt = 0
   patternsCache = null
   personasCache = null
   governanceCache = null

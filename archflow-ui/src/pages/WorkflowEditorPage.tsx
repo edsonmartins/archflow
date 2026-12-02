@@ -45,6 +45,8 @@ import { usePermissions }    from '../lib/permissions'
 import { unknownNodeTypeSteps } from '../lib/unknownNodeTypes'
 import type { WorkflowDetail } from '../services/api'
 import EmptyState            from '../components/EmptyState'
+import i18next from 'i18next'
+import { rascunhosInvalidos } from '../lib/invalidDrafts'
 
 /**
  * Floating chevron button that sits flush to the canvas edge and
@@ -129,6 +131,21 @@ function documentKey(workflow: WorkflowDetail | null | undefined): string | null
  * filtro de Execuções acumulava vários, indistinguíveis. O fluxo nasce no primeiro Salvar (ou quando o Gerar
  * com IA monta o primeiro nó).
  */
+/**
+ * Campo do painel com texto que não pôde ir para o documento (JSON inválido): Salvar/Executar gravariam o valor
+ * anterior e diriam "salvo", e a edição sumia no F5 (QA8 ED-19). Avisa qual campo e devolve true para parar.
+ */
+function avisarRascunhosInvalidos(): boolean {
+  const campos = rascunhosInvalidos()
+  if (campos.length === 0) return false
+  notifications.show({
+    color: 'red',
+    title: i18next.t('editor.notif.invalidDraftTitle'),
+    message: i18next.t('editor.notif.invalidDraftMsg', { fields: campos.map(c => `"${c}"`).join(', ') }),
+  })
+  return true
+}
+
 function newDraft(name: string): WorkflowDetail {
   return {
     id: '',
@@ -136,6 +153,17 @@ function newDraft(name: string): WorkflowDetail {
     steps: [],
     configuration: {},
   }
+}
+
+/**
+ * A frase de um Salvar que falhou (RCHFLW-235). O 404 (fluxo excluído em outra aba) e o 403 (papel sem
+ * workflow:update) dizem o que aconteceu; antes todo Salvar seguinte falhava com o mesmo "Falha ao salvar o fluxo".
+ */
+function saveFailureMessage(e: unknown, t: (key: string) => string): string {
+  const status = (e as { status?: unknown } | null)?.status
+  if (status === 404) return t('editor.notif.saveErrorNotFound')
+  if (status === 403) return t('editor.notif.saveErrorForbidden')
+  return t('editor.notif.saveErrorMsg')
 }
 
 /** O PUT foi recusado porque o fluxo mudou no servidor desde que o editor o leu (RCHFLW-125). */
@@ -580,7 +608,7 @@ export function WorkflowEditor() {
     }
     notifications.show({
       title:   t('editor.notif.saveError'),
-      message: t('editor.notif.saveErrorMsg'),
+      message: saveFailureMessage(e, t),
       color:   'red',
     })
   }, [t])
@@ -595,6 +623,7 @@ export function WorkflowEditor() {
 
   const handleSave = useCallback(async () => {
     if (!current) return
+    if (avisarRascunhosInvalidos()) return
     try {
       await saveWorkflow()
       notifications.show({
@@ -790,12 +819,16 @@ export function WorkflowEditor() {
         // isso: a desconexão cancela, só um pouco depois (ver StopOutcome no agui-client).
         notifications.show(desfecho === 'failed'
           ? { title: t('editor.notif.execStopError'), message: t('editor.notif.execStopErrorMsg'), color: 'red' }
+          : desfecho === 'unconfirmed'
+            ? { title: t('editor.notif.execStopUnconfirmed'), message: t('editor.notif.execStopUnconfirmedMsg'),
+                color: 'orange' }
           : desfecho === 'byDisconnect'
             ? { title: t('editor.notif.execStopping'), message: t('editor.notif.execStoppingMsg'), color: 'yellow' }
             : { title: t('editor.notif.execStopped'), message: t('editor.notif.execStoppedMsg'), color: 'yellow' })
       })
       return
     }
+    if (avisarRascunhosInvalidos()) return
     // Nó sem execução ou campo obrigatório vazio: o run nem começa, e o aviso diz qual nó (e qual campo)
     // corrigir (RCHFLW-11, RCHFLW-92). Com YAML não salvo na aba Código, o canvas não é o que vai rodar —
     // aí quem recusa é o servidor, no início da execução.
@@ -969,13 +1002,17 @@ export function WorkflowEditor() {
     // /editor/:id?ai=1 (from the create-workflow modal) opens the AI
     // prompt straight away; strip the flag so refreshes don't re-open it.
     if (searchParams.get('ai') === '1') {
-      hideGenerationOutcome()
-      setAiOpen(true)
+      // Sem workflow:update o modal abria com o Gerar morto e sem explicação (QA8): o botão do cabeçalho já
+      // some para esse papel, e o ?ai=1 digitado na barra de endereço passa a ser só descartado.
+      if (canUpdate) {
+        hideGenerationOutcome()
+        setAiOpen(true)
+      }
       const next = new URLSearchParams(searchParams)
       next.delete('ai')
       setSearchParams(next, { replace: true })
     }
-  }, [searchParams, setSearchParams])
+  }, [searchParams, setSearchParams, canUpdate])
 
   // Gerar com IA num rascunho (RCHFLW-131): o fluxo nasce quando o copiloto monta o primeiro nó — se a geração
   // falhar antes disso, nada é gravado. O que ele monta depois fica como alteração não salva, como no fluxo
@@ -1110,6 +1147,17 @@ export function WorkflowEditor() {
     return hasUnsavedRef.current
   }, []))
   blockedRef.current = blocker.state === 'blocked'
+  // F5, fechar a aba ou digitar outra URL não passam pelo roteador: o navegador pergunta pelo beforeunload
+  // (RCHFLW-235). O texto do diálogo é do navegador; o que importa é a pergunta existir.
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedRef.current) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [])
   // Fica no editor: a troca de rota do rascunho que nasceu com o aviso aberto (ver persistCanvas) sai agora.
   const stayInEditor = useCallback(() => {
     blocker.reset?.()
@@ -1383,8 +1431,9 @@ export function WorkflowEditor() {
           {canUpdate && (
             <button
               onClick={view === 'yaml' ? handleSaveYaml : handleSave}
-              disabled={isSaving || (view === 'yaml' && !yamlDirty)}
-              style={{ ...btnStyle, opacity: isSaving ? 0.6 : 1 }}
+              // Sem fluxo carregado não há o que salvar: o botão ficava habilitado e não fazia nada (QA8 ED-17).
+              disabled={isSaving || !current || (view === 'yaml' && !yamlDirty)}
+              style={{ ...btnStyle, opacity: isSaving || !current ? 0.6 : 1 }}
               data-testid="editor-save"
             >
               {isSaving ? t('common.saving') : view === 'yaml' ? t('editor.saveYaml') : t('editor.save')}
@@ -1444,6 +1493,8 @@ export function WorkflowEditor() {
             label={t('editor.ai.goalLabel')}
             placeholder={t('editor.ai.goalPlaceholder')}
             minRows={3}
+            // Sem teto, um objetivo longo empurrava o "Gerar" para fora da tela (QA8 CP-06): o campo rola.
+            maxRows={12}
             autosize
             autoFocus
             value={aiGoal}
@@ -1704,6 +1755,10 @@ export function WorkflowEditor() {
 // ── Empty state do canvas ────────────────────────────────────────
 function EmptyCanvas() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  // O caminho para sair daqui (QA8 ED-17): a tela dizia "crie ou carregue um fluxo" sem botão para nenhum dos dois, e
+  // a paleta e o Salvar não faziam nada.
+  const canCreate = usePermissions()('workflow:create')
   return (
     <div
       style={{
@@ -1729,6 +1784,16 @@ function EmptyCanvas() {
       </div>
       <div style={{ fontSize: 13, color: 'var(--color-text-tertiary)', maxWidth: 260, textAlign: 'center' }}>
         {t('editor.emptyHint')}
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {canCreate && (
+          <button style={btnStyle} onClick={() => navigate('/editor?new=1')} data-testid="editor-empty-new">
+            {t('editor.emptyNew')}
+          </button>
+        )}
+        <button style={btnStyle} onClick={() => navigate('/workflows')} data-testid="editor-empty-open">
+          {t('editor.emptyOpen')}
+        </button>
       </div>
     </div>
   )

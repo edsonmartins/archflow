@@ -46,7 +46,8 @@ export default function AgUiRunnerPage() {
     // POST /ag-ui/workflows/{id} executa o fluxo: o servidor exige workflow:execute (QA2 RCHFLW-158). O Parar
     // segue para todos — fechar o stream já encerra a execução (ver StopOutcome).
     const canRun = usePermissions()('workflow:execute')
-    const [workflowId, setWorkflowId] = useState('wf-demo-001')
+    // Começa vazio (QA8): o 'wf-demo-001' de antes não existe num banco novo, e Executar sem mexer falhava.
+    const [workflowId, setWorkflowId] = useState('')
     // Entrada do run, com a mesma regra do modal "Entrada da execução" do editor (lib/runInput):
     // objeto JSON → variáveis do state; outro texto → mensagem do usuário (vira ${input}); vazio →
     // sem entrada. Antes a página mandava sempre a mensagem fixa "run" e o fluxo julgava essa
@@ -59,6 +60,14 @@ export default function AgUiRunnerPage() {
     const [stopOutcome, setStopOutcome] = useState<StopOutcome | null>(null)
     const cancelRef = useRef<StopAgUiRun | null>(null)
     const viewportRef = useRef<HTMLDivElement>(null)
+
+    // Sair da página no meio (menu lateral, link) parava só a tela: a conexão seguia aberta e a execução terminava
+    // sem ninguém vendo nem podendo parar (QA8 CP-12). Ao desmontar, o mesmo Parar do botão.
+    useEffect(() => () => {
+        const parar = cancelRef.current
+        cancelRef.current = null
+        if (parar) void parar()
+    }, [])
 
     // Console behaviour: keep the newest event in view while the stream grows.
     useEffect(() => {
@@ -77,6 +86,8 @@ export default function AgUiRunnerPage() {
                 setEvents((prev) => [...prev, event])
                 if (event.type === 'RUN_FINISHED' || event.type === 'RUN_ERROR') {
                     setRunning(false)
+                    // Terminou: sair da página depois não tem o que cancelar.
+                    cancelRef.current = null
                 }
             },
         )
@@ -125,6 +136,7 @@ export default function AgUiRunnerPage() {
                     <TextInput
                         size="sm"
                         label={t('agui.workflowId')}
+                        placeholder={t('agui.workflowIdPlaceholder')}
                         value={workflowId}
                         onChange={(e) => setWorkflowId(e.currentTarget.value)}
                         styles={{ input: { fontFamily: 'var(--font-mono)' } }}
@@ -138,7 +150,10 @@ export default function AgUiRunnerPage() {
                         value={inputText}
                         onChange={(e) => setInputText(e.currentTarget.value)}
                         onKeyDown={(e) => {
-                            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !running && workflowId.trim()) {
+                            // Mesma condição do botão Executar: sem workflow:execute o atalho disparava e só
+                            // voltava o 403 do servidor no log (QA8).
+                            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !running && workflowId.trim()
+                                && canRun) {
                                 e.preventDefault()
                                 run()
                             }
@@ -153,6 +168,11 @@ export default function AgUiRunnerPage() {
                             {t('agui.stopError')}
                         </Text>
                     )}
+                    {stopOutcome === 'stopped' && (
+                        <Text size="sm" c="dimmed" role="status" data-testid="agui-stopped">
+                            {t('agui.stopped')}
+                        </Text>
+                    )}
                     {stopOutcome === 'byDisconnect' && (
                         <Text size="sm" c="orange" role="status" data-testid="agui-stop-by-disconnect">
                             {t('agui.stopByDisconnect')}
@@ -160,19 +180,23 @@ export default function AgUiRunnerPage() {
                     )}
                     <Group justify="space-between" align="center" gap="sm" wrap="wrap">
                         <Text size="xs" c="dimmed" data-testid="agui-input-hint">{inputHint}</Text>
-                        {running ? (
-                            <Button color="red" leftSection={<IconPlayerStop size={16} />} onClick={stop}
-                                    data-testid="agui-stop">
-                                {t('agui.stop')}
-                            </Button>
-                        ) : (
+                        {/* Parar ao lado do Executar, não no lugar dele (QA8): com o ternário, o segundo clique de
+                            um duplo clique em Executar caía no Parar e cancelava. Rodando, o Executar fica em
+                            carregamento e o clique nele não faz nada. */}
+                        <Group gap="xs" wrap="nowrap">
+                            {running && (
+                                <Button variant="light" color="red" leftSection={<IconPlayerStop size={16} />}
+                                        onClick={stop} data-testid="agui-stop">
+                                    {t('agui.stop')}
+                                </Button>
+                            )}
                             <PermissionTooltip missing={canRun ? null : 'workflow:execute'}>
-                                <Button leftSection={<IconPlayerPlay size={16} />} onClick={run}
+                                <Button leftSection={<IconPlayerPlay size={16} />} onClick={run} loading={running}
                                         disabled={!workflowId.trim() || !canRun} data-testid="agui-run">
                                     {t('agui.run')}
                                 </Button>
                             </PermissionTooltip>
-                        )}
+                        </Group>
                     </Group>
                 </Stack>
             </SectionCard>

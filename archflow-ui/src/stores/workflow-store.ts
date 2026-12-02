@@ -28,6 +28,11 @@ interface WorkflowState {
      * afirmar um total: lista vazia por carregamento ou falha não é "0 fluxos".
      */
     workflowsStatus: 'idle' | 'loading' | 'loaded' | 'failed';
+    /**
+     * O estado da lista `executions`, escrito só pelo fetchExecutions (RCHFLW-266/199): o Início julgava as duas listas
+     * pelo `error` do store inteiro, e uma falha só em /executions apagava também os números de fluxos.
+     */
+    executionsStatus: 'idle' | 'loading' | 'loaded' | 'failed';
 
     /**
      * `force`: pede de novo mesmo com uma leitura em voo — quem acabou de criar um fluxo no servidor precisa da
@@ -82,6 +87,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     loading: false,
     error: null,
     workflowsStatus: 'idle',
+    executionsStatus: 'idle',
 
     fetchWorkflows: async (opts) => {
         if (workflowsFetchInFlight && opts?.force !== true) return workflowsFetchInFlight;
@@ -201,14 +207,15 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     },
 
     fetchExecutions: async (workflowId, limit) => {
-        set({ loading: true, error: null });
+        set({ loading: true, error: null, executionsStatus: 'loading' });
         const generation = tenantGeneration;
         try {
             const executions = await executionApi.list({ workflowId, limit });
-            if (generation === tenantGeneration) set({ executions, loading: false });
+            if (generation === tenantGeneration) set({ executions, loading: false, executionsStatus: 'loaded' });
         } catch (e) {
             if (generation === tenantGeneration) {
-                set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load executions' });
+                set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load executions',
+                    executionsStatus: 'failed' });
             }
         }
     },
@@ -257,7 +264,7 @@ export function onSessionEnded(): void {
     tenantGeneration += 1;
     workflowsFetchInFlight = null;
     useWorkflowStore.setState({
-        workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle',
+        workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle', executionsStatus: 'idle',
     });
 }
 
@@ -265,7 +272,7 @@ export function onTenantChanged(): void {
     tenantGeneration += 1;
     workflowsFetchInFlight = null;
     useWorkflowStore.setState({
-        workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle',
+        workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle', executionsStatus: 'idle',
     });
     useWorkflowStore.getState().fetchWorkflows().catch(() => { /* a página que precisar mostra o erro */ });
 }

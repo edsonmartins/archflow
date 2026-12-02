@@ -85,14 +85,26 @@ export default function ObservabilityOverview() {
                         ? t('admin.observability.overview.pausedToday', { count: data.pausedExecutionsToday })
                         : t('admin.observability.overview.execTodayHint')}
                 />
+                {/* Nenhuma execução terminou hoje (só pausadas/canceladas, ou banco novo): a taxa não diz nada, e o
+                    "0.0%" em vermelho parecia que tudo tinha falhado (QA8). O cartão de baixo fica como estava. */}
+                {data.finishedExecutionsToday === 0 ? (
+                    <StatCard
+                        label={t('admin.observability.overview.successRate')}
+                        value="—"
+                        icon={IconCheck}
+                        accent="green"
+                        hint={t('admin.observability.overview.noFinished')}
+                    />
+                ) : (
                 <StatCard
                     label={t('admin.observability.overview.successRate')}
-                    value={`${(data.successRate * 100).toFixed(1)}%`}
+                    value={`${pct1(data.successRate * 100, locale)}%`}
                     icon={IconCheck}
                     accent={data.successRate < 0.7 ? 'rose' : data.successRate < 0.9 ? 'amber' : 'green'}
                     color={data.successRate < 0.9 ? rateColor(data.successRate) : undefined}
-                    hint={t('admin.observability.overview.errorsPct', { pct: errorPct.toFixed(1) })}
+                    hint={t('admin.observability.overview.errorsPct', { pct: pct1(errorPct, locale) })}
                 />
+                )}
                 <StatCard
                     label={t('admin.observability.overview.avgLatency')}
                     value={`${Math.round(data.avgLatencyMs)} ms`}
@@ -170,7 +182,7 @@ export default function ObservabilityOverview() {
                                             </Text>
                                             <Text size="xs" fw={600} c={rateColor(p.successRate)}>
                                                 {t('admin.observability.overview.okPct', {
-                                                    pct: (p.successRate * 100).toFixed(1),
+                                                    pct: pct1(p.successRate * 100, locale),
                                                 })}
                                             </Text>
                                         </Group>
@@ -194,4 +206,9 @@ export default function ObservabilityOverview() {
 
 function formatNumber(locale: string, n: number): string {
     return new Intl.NumberFormat(locale).format(n);
+}
+
+/** Percentual com uma casa, no separador do idioma da tela (QA8 OB-01: "100.0%" numa tela pt-BR). */
+function pct1(valor: number, locale: string): string {
+    return new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(valor);
 }

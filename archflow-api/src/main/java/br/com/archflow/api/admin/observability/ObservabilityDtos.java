@@ -52,7 +52,10 @@ public final class ObservabilityDtos {
             List<Double> latencySparkline,
             // Execuções de hoje paradas à espera de aprovação: contam no total, mas fora das taxas
             // (RCHFLW-177).
-            long pausedExecutionsToday
+            long pausedExecutionsToday,
+            // Execuções de hoje que terminaram (OK + ERROR), a base das taxas. Zero: as taxas não dizem nada
+            // e a tela mostra "—" em vez de "0.0%" em vermelho (QA8).
+            long finishedExecutionsToday
     ) {}
 
     public record PersonaStatDto(String personaId, long executionCount, double successRate) {}

@@ -358,6 +358,35 @@ describe('runReadiness — regras das arestas', () => {
     expect(hasRunBlockers(blockers)).toBe(false)
   })
 
+  it('RCHFLW-235: 3ª aresta de uma Condição, sem ramo, impede o run (rodaria sempre)', () => {
+    const cond = { id: 'c', label: 'Urgente?', componentId: 'condition', type: 'condition',
+      config: { conditionExpression: "${a.x} == 'y'" } }
+    const blockers = runBlockers([cond, out('s', 'Sim'), out('n', 'Não'), out('x', 'Terceiro')], [
+      { sourceId: 'c', targetId: 's', branch: 'true' },
+      { sourceId: 'c', targetId: 'n', branch: 'false' },
+      { sourceId: 'c', targetId: 'x' },
+    ])
+
+    expect(hasRunBlockers(blockers)).toBe(true)
+    expect(blockers.missingBranches).toEqual([{ id: 'c', label: 'Urgente?', target: 'Terceiro',
+      options: ['true', 'false'] }])
+    expect(runBlockersMessage(t, blockers)).toContain('editor.notif.runBlockedMissingBranch['
+      + 'editor.notif.missingBranchEdge[Urgente?|Terceiro|true, false]]')
+  })
+
+  it('aresta sem ramo de switch impede; da decisão, com condição à mão ou de erro, não', () => {
+    const dec = { id: 'd', label: 'Triagem', componentId: 'decision', type: 'decision', config: {} }
+    const semRamoSwitch = runBlockers([sw('defeito'), out('r', 'R')], [{ sourceId: 'sw', targetId: 'r' }])
+    expect(semRamoSwitch.missingBranches).toHaveLength(1)
+
+    const ok = runBlockers([sw('defeito'), dec, out('r', 'R')], [
+      { sourceId: 'sw', targetId: 'r', condition: "${a.x} == 'y'" },
+      { sourceId: 'sw', targetId: 'r', isErrorPath: true },
+      { sourceId: 'd', targetId: 'r' },
+    ])
+    expect(ok.missingBranches).toEqual([])
+  })
+
   it('RCHFLW-188 (13): conexão para um passo que não existe impede o run', () => {
     const blockers = runBlockers([out('a', 'Saída')], [{ sourceId: 'a', targetId: 'node-6' }])
     expect(blockers.danglingConnections).toEqual([{ id: 'a', label: 'Saída', target: 'node-6' }])

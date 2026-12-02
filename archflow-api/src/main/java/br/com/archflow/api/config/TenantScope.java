@@ -23,8 +23,11 @@ import java.util.Collection;
  *
  * <ul>
  *   <li>ausente ou igual ao tenant da requisição: vale o da requisição;</li>
- *   <li>{@code "all"} ou outro tenant: só para quem tem o papel ADMIN/SUPERADMIN no token (a mesma
- *       regra do {@link AdminRoleInterceptor}); sem ele, {@link TenantAccessDeniedException} (403).
+ *   <li>{@code "all"} ou outro tenant: só para o admin da <em>plataforma</em> — SUPERADMIN, ou ADMIN cujo token é
+ *       do tenant padrão (RCHFLW-232, QA8 EX-13). O ADMIN de um tenant cliente administra o próprio tenant: antes,
+ *       qualquer ADMIN via e abria as aprovações, traces e métricas de todos. Para ele, {@code "all"} vira o próprio
+ *       tenant (é o "tudo" que ele pode ver) e outro tenant é recusado; sem papel de admin,
+ *       {@link TenantAccessDeniedException} (403).
  *       Recusar em vez de ignorar segue o {@code TENANT_MISMATCH} do filtro: quem pediu outro tenant
  *       e recebesse o próprio em silêncio leria (ou decidiria) a coisa errada achando que é a
  *       certa.</li>
@@ -69,12 +72,15 @@ public class TenantScope {
             return proprio;
         }
         boolean todos = ALL.equalsIgnoreCase(pedido);
-        if (!callerIsAdmin()) {
+        if (todos && callerIsAdmin() && !callerIsPlatformAdmin()) {
+            return proprio;
+        }
+        if (!callerIsPlatformAdmin()) {
             log.warn("Recusado tenantId '{}' de quem não é admin (tenant da requisição: {})", pedido, proprio);
             throw new TenantAccessDeniedException(todos
                     ? "Viewing all tenants requires the ADMIN role"
                     : "tenantId '" + pedido + "' is not the tenant of the access token; "
-                            + "another tenant requires the ADMIN role");
+                            + "another tenant requires the platform ADMIN role");
         }
         return todos ? ALL : pedido;
     }
@@ -112,7 +118,7 @@ public class TenantScope {
      * @throws TenantAccessDeniedException sem o papel, com a auth ligada
      */
     public void requirePlatformWide(String what) {
-        if (authEnabled && !callerIsAdmin()) {
+        if (authEnabled && !callerIsPlatformAdmin()) {
             log.warn("Recusado '{}' (agregado da plataforma) a quem não é admin (tenant da requisição: {})",
                     what, TenantContext.currentTenantId());
             throw new TenantAccessDeniedException(what + " aggregates all tenants and requires the ADMIN role");
@@ -148,7 +154,7 @@ public class TenantScope {
         if (!authEnabled) {
             return true;
         }
-        return TenantContext.currentTenantId().equals(itemTenant) || callerIsAdmin();
+        return TenantContext.currentTenantId().equals(itemTenant) || callerIsPlatformAdmin();
     }
 
     /**
@@ -163,6 +169,36 @@ public class TenantScope {
     /** {@code true} com a autenticação ligada — quando há identidade a conferir. */
     public boolean authEnabled() {
         return authEnabled;
+    }
+
+    /**
+     * Admin da plataforma inteira: SUPERADMIN, ou ADMIN autenticado no tenant padrão (o tenant da operação). Lê o
+     * tenant do <em>token</em> (ou da chave de API), não o da requisição — a personificação troca o segundo.
+     */
+    static boolean callerIsPlatformAdmin() {
+        RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
+        if (!(attrs instanceof ServletRequestAttributes sra)) {
+            return false;
+        }
+        HttpServletRequest http = sra.getRequest();
+        if (!(http.getAttribute(JwtAuthenticationFilter.ATTR_ROLES) instanceof Collection<?> roles)) {
+            return false;
+        }
+        boolean admin = false;
+        for (Object role : roles) {
+            String r = String.valueOf(role).trim().toUpperCase(java.util.Locale.ROOT);
+            if (r.startsWith("ROLE_")) r = r.substring(5);
+            if (r.equals("SUPERADMIN") || r.equals("SUPER_ADMIN")) {
+                return true;
+            }
+            admin |= AdminRoleInterceptor.isAdminRole(String.valueOf(role));
+        }
+        if (!admin) {
+            return false;
+        }
+        Object claim = http.getAttribute(JwtAuthenticationFilter.ATTR_TENANT);
+        String tokenTenant = claim instanceof String s && !s.isBlank() ? s.trim() : TenantContext.DEFAULT_TENANT;
+        return TenantContext.DEFAULT_TENANT.equals(tokenTenant);
     }
 
     private static boolean callerIsAdmin() {

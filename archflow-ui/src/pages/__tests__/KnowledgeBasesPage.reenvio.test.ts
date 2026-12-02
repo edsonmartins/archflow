@@ -11,6 +11,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { MantineProvider } from '@mantine/core'
 import { fireEvent, waitFor } from '@testing-library/dom'
+import { entrarComo } from '../../lib/__tests__/papeisDeTeste'
 
 const knowledgeApiMock = vi.hoisted(() => ({
   listBases: vi.fn(), createBase: vi.fn(), listDocuments: vi.fn(), getFile: vi.fn(),
@@ -96,6 +97,51 @@ async function escolherArquivo() {
     fireEvent.change(input, { target: { files: [new File(['Trocas'], 'troca.txt', { type: 'text/plain' })] } })
   })
 }
+
+describe('KnowledgeBasesPage — trocar de base (RCHFLW-239)', () => {
+  it('a busca da base anterior não aparece na nova, e a nova busca não manda a versão da anterior', async () => {
+    knowledgeApiMock.listBases.mockResolvedValue([
+      { id: 'kb-1', tenantId: 't', workspaceId: null, name: 'Políticas', createdAt: '2026-11-25T09:00:00Z' },
+      { id: 'kb-2', tenantId: 't', workspaceId: null, name: 'Vazia', createdAt: '2026-11-25T08:00:00Z' },
+    ])
+    knowledgeApiMock.versions.mockResolvedValue([
+      { id: 'v-old', knowledgeBaseId: 'kb-1', status: 'INACTIVE', createdAt: '', chunkCount: 1 },
+    ])
+    knowledgeApiMock.search.mockResolvedValue([
+      { chunkId: 'c-1', documentId: 'doc-1', content: 'Trocas em até 7 dias', score: 0.9, position: 0 },
+    ])
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(h(MantineProvider, null, h(MemoryRouter, null, h(KnowledgeBasesPage))))
+    })
+    await waitFor(() => expect(knowledgeApiMock.listDocuments).toHaveBeenCalledWith('kb-1'))
+    const aba = [...document.querySelectorAll('[role="tab"]')].find(e => /search/i.test(e.textContent ?? ''))
+    if (aba) await act(async () => { fireEvent.click(aba) })
+    const campo = await waitFor(() => {
+      const found = document.querySelector('input[placeholder], input[type="search"]') as HTMLInputElement | null
+      expect(found).not.toBeNull()
+      return found!
+    })
+    await act(async () => { fireEvent.change(campo, { target: { value: 'troca' } }) })
+    await act(async () => { fireEvent.keyDown(campo, { key: 'Enter' }) })
+    await waitFor(() => expect(document.body.textContent).toContain('Trocas em até 7 dias'))
+
+    const baseB = [...document.querySelectorAll('*')].find(e => e.children.length === 0 && e.textContent === 'Vazia')
+    await act(async () => { fireEvent.click(baseB!) })
+    await waitFor(() => expect(knowledgeApiMock.listDocuments).toHaveBeenCalledWith('kb-2'))
+    // Deixa o carregamento da base nova terminar: durante ele a aba mostra o indicador, não os resultados.
+    await act(async () => { await new Promise(r => setTimeout(r, 100)) })
+    // Abre a aba Buscar da base nova, como no QA8.
+    const abaDaNova = [...document.querySelectorAll('[role="tab"]')].find(e => /search/i.test(e.textContent ?? ''))
+    if (abaDaNova) await act(async () => { fireEvent.click(abaDaNova) })
+
+    expect(document.body.textContent).not.toContain('Trocas em até 7 dias')
+    const campoDaNova = document.querySelector('input[placeholder], input[type="search"]') as HTMLInputElement | null
+    expect(campoDaNova?.value ?? '').toBe('')
+  })
+})
 
 describe('KnowledgeBasesPage — reenvio do mesmo conteúdo', () => {
   it('avisa que o conteúdo já estava na base e recarrega a lista', async () => {
@@ -196,5 +242,32 @@ describe('KnowledgeBasesPage — arquivo vazio (RCHFLW-194)', () => {
       color: 'red', title: 'knowledge.uploadFailed', message: 'knowledge.emptyFile',
     })))
     expect(knowledgeApiMock.upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('KnowledgeBasesPage — nome + Enter, Enter (RCHFLW-236)', () => {
+  it('cria uma base só', async () => {
+    knowledgeApiMock.createBase.mockReturnValue(new Promise(() => {}))
+    entrarComo('DESIGNER')
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(h(MantineProvider, null, h(MemoryRouter, null, h(KnowledgeBasesPage))))
+    })
+    await act(async () => { fireEvent.click(document.querySelector('[data-testid="knowledge-new-base"]')!) })
+    const nome = await waitFor(() => {
+      const found = document.querySelector('[data-testid="knowledge-new-base-name"]')
+      expect(found).not.toBeNull()
+      return found as HTMLInputElement
+    })
+    await act(async () => { fireEvent.change(nome, { target: { value: 'Políticas 2' } }) })
+
+    await act(async () => {
+      fireEvent.keyDown(nome, { key: 'Enter' })
+      fireEvent.keyDown(nome, { key: 'Enter' })
+    })
+
+    expect(knowledgeApiMock.createBase).toHaveBeenCalledTimes(1)
   })
 })

@@ -177,8 +177,10 @@ export default function LiveEventsPage() {
                     ? t('admin.observability.live.channelHint')
                     : t('admin.observability.live.connectionHint')}
                 actions={
-                    <Badge size="lg" variant="dot" color={statusColor(status)} data-testid="live-status">
-                        {status}
+                    <Badge size="lg" variant="dot" color={statusColor(status)} data-testid="live-status"
+                           data-status={status}>
+                        {/* O valor interno (idle/open/closed) aparecia cru na tela (QA8). */}
+                        {t(`admin.observability.live.status.${status}`, { defaultValue: status })}
                     </Badge>
                 }
             >
