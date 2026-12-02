@@ -1133,7 +1133,8 @@
                     "resource": "Resource",
                     "result": "Result",
                     "context": "Context",
-                    "trace": "Trace"
+                    "trace": "Trace",
+                    "ip": "IP"
                 }
             },
             "traces": {
@@ -1198,7 +1199,8 @@
                     "span": "Span",
                     "attribute": "Attribute",
                     "value": "Value"
-                }
+                },
+                "notFound": "Trace not found. It may have left the stored trace window or the link is from another tenant."
             },
             "running": {
                 "hint": "Live list, refreshed every 2 seconds",
@@ -2339,7 +2341,8 @@
             "loadFailedTitle": "Could not load the current configuration",
             "loadFailedBody": "Saving now would store the default values and erase the stored API key and token. Reload the page to try again.",
             "installTitle": "Install the MCP server",
-            "installHint": "<code>npm install -g @linktor/mcp-server</code> installs the <code>linktor-mcp</code> binary, but it is not on the default MCP command allow-list (which has launchers such as node and npx). Run <code>node /path/to/linktor-mcp-server/dist/index.js</code>, or allow the binary through the backend's <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> variable (comma-separated; it replaces the default list, e.g. <code>npx,node,linktor-mcp</code>)."
+            "installHint": "<code>npm install -g @linktor/mcp-server</code> installs the <code>linktor-mcp</code> binary, but it is not on the default MCP command allow-list (which has launchers such as node and npx). Run <code>node /path/to/linktor-mcp-server/dist/index.js</code>, or allow the binary through the backend's <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> variable (comma-separated; it replaces the default list, e.g. <code>npx,node,linktor-mcp</code>).",
+            "timeoutRange": "Use a value between {{min}} and {{max}} seconds (empty = 30)."
         },
         "inbox": {
             "subtitle": "Omnichannel conversations, contacts and channels from Linktor.",

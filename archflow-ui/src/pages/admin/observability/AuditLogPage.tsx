@@ -103,6 +103,9 @@ export default function AuditLogPage() {
         ),
         colunaApagada({ field: 'context', title: t('admin.observability.audit.cols.context'), width: 260,
           fieldFormat: (r: Registro) => contextoEmTexto(r.context as Record<string, string> | null) || '—' }),
+        // De onde veio o pedido (QA8 OB-10: o IP não era gravado nem mostrado).
+        colunaApagada({ field: 'ipAddress', title: t('admin.observability.audit.cols.ip'), width: 140,
+            fieldFormat: (r: Registro) => (r.ipAddress ? String(r.ipAddress) : '—') }),
         colunaApagada({ field: 'traceId', title: t('admin.observability.audit.cols.trace'), width: 150,
           fieldFormat: (r: Registro) => (r.traceId ? (r.traceId as string).slice(0, 12) : '—') }),
     ], [t, locale]);

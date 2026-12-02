@@ -161,11 +161,16 @@ public class ObservabilityService {
         double successRate = finished == 0 ? 0d : (double) successes / finished;
         double errorRate = finished == 0 ? 0d : (double) errors / finished;
 
-        double avgLatency = todayTraces.stream()
+        // A latência é das execuções que terminaram (OK ou ERROR), como as taxas (QA8 OB-01): a cancelada no meio
+        // de um passo de LLM virava o p95 da Visão geral (8261 ms com as outras em 34 ms).
+        List<TraceSummaryDto> terminadas = todayTraces.stream()
+                .filter(t -> isStatus(t, TraceStoreRecorder.STATUS_OK) || isStatus(t, TraceStoreRecorder.STATUS_ERROR))
+                .toList();
+        double avgLatency = terminadas.stream()
                 .mapToLong(TraceSummaryDto::durationMs)
                 .average()
                 .orElse(0d);
-        double p95 = percentile(todayTraces.stream()
+        double p95 = percentile(terminadas.stream()
                 .map(TraceSummaryDto::durationMs)
                 .sorted()
                 .toList(), 0.95);
@@ -440,6 +445,13 @@ public class ObservabilityService {
         if (flowEngine == null) {
             throw new IllegalStateException("Cancelamento indisponível: a observabilidade não tem um FlowEngine");
         }
+        // Um cancelamento por execução (QA8 OB-03): enquanto o passo em curso termina, a execução continua em
+        // /running, e o 2º "Cancelar" (outra aba) era aceito e gravava outra linha WORKFLOW_CANCELLED.
+        synchronized (cancelamentosPedidos) {
+            if (cancelamentosPedidos.put(flowId, Boolean.TRUE) != null) {
+                throw new IllegalArgumentException("Flow not running: " + flowId + " (cancellation already requested)");
+            }
+        }
         // Antes do cancel: o fim que o motor grava (CANCELLED) entra no trace como cancelado, não como erro.
         marcarCancelamentoPedido(flowId);
         try {
@@ -454,6 +466,14 @@ public class ObservabilityService {
             throw e;
         }
     }
+
+    /** Execuções cujo cancelamento já foi pedido por aqui (ver cancelRunning). Limitado, como no TraceStoreRecorder. */
+    private final Map<String, Boolean> cancelamentosPedidos = new java.util.LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
+            return size() > 1024;
+        }
+    };
 
     private static boolean causedByNotFound(Throwable error) {
         for (Throwable t = error; t != null; t = t.getCause() == t ? null : t.getCause()) {
