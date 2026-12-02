@@ -1168,7 +1168,8 @@
                     "resource": "Recurso",
                     "result": "Resultado",
                     "context": "Contexto",
-                    "trace": "Trace"
+                    "trace": "Trace",
+                    "ip": "IP"
                 }
             },
             "traces": {
@@ -2420,7 +2421,8 @@
             "loadFailedTitle": "Não foi possível carregar a configuração atual",
             "loadFailedBody": "Salvar agora gravaria os valores padrão e apagaria a chave de API e o token guardados. Recarregue a página para tentar de novo.",
             "installTitle": "Instale o servidor MCP",
-            "installHint": "<code>npm install -g @linktor/mcp-server</code> instala o binário <code>linktor-mcp</code>, mas ele não está na allow-list padrão de comandos MCP (que traz launchers como node e npx). Rode <code>node /caminho/para/linktor-mcp-server/dist/index.js</code> ou libere o binário na variável <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> do backend (separada por vírgula; ela substitui a lista padrão, ex.: <code>npx,node,linktor-mcp</code>)."
+            "installHint": "<code>npm install -g @linktor/mcp-server</code> instala o binário <code>linktor-mcp</code>, mas ele não está na allow-list padrão de comandos MCP (que traz launchers como node e npx). Rode <code>node /caminho/para/linktor-mcp-server/dist/index.js</code> ou libere o binário na variável <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> do backend (separada por vírgula; ela substitui a lista padrão, ex.: <code>npx,node,linktor-mcp</code>).",
+            "timeoutRange": "Use um valor entre {{min}} e {{max}} segundos (vazio = 30)."
         },
         "inbox": {
             "subtitle": "Conversas, contatos e canais omnichannel do Linktor.",

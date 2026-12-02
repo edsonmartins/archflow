@@ -118,7 +118,8 @@ public class InMemoryTraceStore {
             all = new ArrayList<>(byId.values());
         }
 
-        String lowered = search == null ? null : search.toLowerCase();
+        // Sem espaços nas pontas e sem diferenciar acentos (QA8 OB-06): "qa8-OB-lento " e "aprovacao" não achavam nada.
+        String lowered = search == null || search.isBlank() ? null : semAcento(search.trim().toLowerCase());
         List<TraceSummaryDto> filtered = new ArrayList<>();
         for (TraceDetailDto t : all) {
             if (personaId != null && !personaId.equals(t.personaId())) continue;
@@ -132,6 +133,7 @@ public class InMemoryTraceStore {
                         + (t.flowId() == null ? "" : t.flowId()) + " "
                         + (t.executionId() == null ? "" : t.executionId()) + " "
                         + (nome == null ? "" : nome)).toLowerCase();
+                haystack = semAcento(haystack);
                 if (!haystack.contains(lowered)) continue;
             }
             filtered.add(toSummary(t));
@@ -177,6 +179,10 @@ public class InMemoryTraceStore {
                 if (ids != null) ids.remove(oldest);
             }
         }
+    }
+
+    private static String semAcento(String texto) {
+        return java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 
     private static String nullSafe(String s) {

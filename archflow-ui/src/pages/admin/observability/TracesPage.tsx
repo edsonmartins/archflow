@@ -90,7 +90,7 @@ export default function TracesPage() {
           fieldFormat: (r: Registro) => `${r.durationMs as number} ms` }),
         colunaApagada({ field: 'spanCount', title: t('admin.observability.traces.cols.spans'), width: 90 }),
         colunaStatus(
-            { field: 'status', title: t('admin.observability.traces.cols.status'), width: 150,
+            { field: 'status', title: t('admin.observability.traces.cols.status'), width: 200, // "Aguardando aprovação" inteiro (QA8 OB-06)
               fieldFormat: (r: Registro) => statusLabel(r.status as string, t) },
             (r) => statusColor(r.status as string),
         ),

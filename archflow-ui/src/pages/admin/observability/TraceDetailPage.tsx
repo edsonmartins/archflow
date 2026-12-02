@@ -85,7 +85,10 @@ export default function TraceDetailPage() {
                 if (!cancelled) setTrace(res);
             })
             .catch((e) => {
-                if (!cancelled) setError(e instanceof Error ? e.message : t('admin.observability.traceDetail.loadFailed'));
+                // Link inexistente ou de antes de um restart (QA8 OB-07): o alerta dizia só "HTTP 404".
+                const status = (e as { status?: number } | null)?.status;
+                if (!cancelled) setError(status === 404 ? t('admin.observability.traceDetail.notFound')
+                    : e instanceof Error ? e.message : t('admin.observability.traceDetail.loadFailed'));
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);
