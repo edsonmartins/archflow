@@ -171,7 +171,7 @@ class GatilhosDoTenantDaIdentidadeTest {
         @Test
         @DisplayName("admin com outro tenant: criado nele")
         void outroTenantComAdmin() throws Exception {
-            var resposta = como(token("tenant-a", "ADMIN"), criar("tenant-b")).andExpect(status().isCreated());
+            var resposta = como(token("tenant-a", "SUPERADMIN"), criar("tenant-b")).andExpect(status().isCreated());
 
             assertThat(json(resposta).get("tenantId").asText()).isEqualTo("tenant-b");
         }
@@ -179,7 +179,7 @@ class GatilhosDoTenantDaIdentidadeTest {
         @Test
         @DisplayName("'all' não é um tenant: 400, mesmo para o admin")
         void todosNaoETenant() throws Exception {
-            como(token("tenant-a", "ADMIN"), criar("all")).andExpect(status().isBadRequest());
+            como(token("tenant-a", "SUPERADMIN"), criar("all")).andExpect(status().isBadRequest());
 
             assertThat(gatilhos.list()).hasSize(2);
         }
@@ -220,7 +220,7 @@ class GatilhosDoTenantDaIdentidadeTest {
         @Test
         @DisplayName("admin edita o gatilho de outro tenant com tenantId em branco: ele fica no tenant dele")
         void edicaoSemTenantMantemOTenant() throws Exception {
-            como(token("tenant-a", "ADMIN"), put("/api/admin/triggers/trg-b").contentType(MediaType.APPLICATION_JSON)
+            como(token("tenant-a", "SUPERADMIN"), put("/api/admin/triggers/trg-b").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"name\":\"Resumo trg-b\",\"cronExpression\":\"0 0 3 * * ?\","
                             + "\"tenantId\":\"\",\"agentId\":\"agente-x\",\"enabled\":false}"))
                     .andExpect(status().isOk());
@@ -254,7 +254,7 @@ class GatilhosDoTenantDaIdentidadeTest {
         @Test
         @DisplayName("admin com 'all' vê os de todos os tenants")
         void listaTodosComAdmin() throws Exception {
-            var resposta = como(token("tenant-a", "ADMIN"), get("/api/admin/triggers").param("tenantId", "all"))
+            var resposta = como(token("tenant-a", "SUPERADMIN"), get("/api/admin/triggers").param("tenantId", "all"))
                     .andExpect(status().isOk());
 
             assertThat(json(resposta)).hasSize(2);
@@ -277,7 +277,7 @@ class GatilhosDoTenantDaIdentidadeTest {
         @Test
         @DisplayName("admin dispara o gatilho de outro tenant")
         void adminDispara() throws Exception {
-            como(token("tenant-a", "ADMIN"), post("/api/admin/triggers/trg-b/fire")).andExpect(status().isOk());
+            como(token("tenant-a", "SUPERADMIN"), post("/api/admin/triggers/trg-b/fire")).andExpect(status().isOk());
 
             assertThat(gatilhos.disparados).containsExactly("trg-b");
         }
@@ -322,7 +322,7 @@ class GatilhosDoTenantDaIdentidadeTest {
         @Test
         @DisplayName("admin invoca em outro tenant")
         void outroTenantComAdmin() throws Exception {
-            como(token("tenant-a", "ADMIN"), invocar("tenant-b")).andExpect(status().isOk());
+            como(token("tenant-a", "SUPERADMIN"), invocar("tenant-b")).andExpect(status().isOk());
 
             assertThat(invocado.get().tenantId()).isEqualTo("tenant-b");
         }
