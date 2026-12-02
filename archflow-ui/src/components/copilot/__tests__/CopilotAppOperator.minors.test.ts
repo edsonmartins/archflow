@@ -116,3 +116,27 @@ describe('RCHFLW-189 (4): o showStatus aparece no chat', () => {
     expect(chat.querySelector('[data-testid="copilot-status-message"]')).toBeNull()
   })
 })
+
+describe('RCHFLW-242: abrir uma página ou rodar um fluxo não encerra o turno sem resposta', () => {
+  it('navigateTo e runWorkflow deixam o modelo continuar (sem followUp:false) e aparecem no chat', async () => {
+    await mount(h(MemoryRouter, { initialEntries: ['/editor/wf-1'] }, h(CopilotAppOperator)))
+
+    for (const nome of ['navigateTo', 'runWorkflow']) {
+      const tool = tools.get(nome)!
+      expect(tool.followUp, nome).not.toBe(false)
+      expect(tool.render, nome).toBeTypeOf('function')
+    }
+    const nav = await mount(h(tools.get('navigateTo')!.render!, { args: { page: 'executions' } }))
+    expect(nav.querySelector('[data-testid="copilot-navigation-message"]')?.textContent)
+      .toBe('copilot.tools.opening')
+    const run = await mount(h(tools.get('runWorkflow')!.render!, { args: { workflowId: 'wf-1' } }))
+    expect(run.querySelector('[data-testid="copilot-run-message"]')).not.toBeNull()
+  })
+
+  it('o resultado volta ao modelo, para ele responder o resto do pedido', async () => {
+    await mount(h(MemoryRouter, { initialEntries: ['/editor/wf-1'] }, h(CopilotAppOperator)))
+    const handler = (tools.get('navigateTo') as unknown as { handler: (a: unknown) => Promise<unknown> }).handler
+    await expect(handler({ page: 'executions' })).resolves.toEqual({ ok: true, opened: 'executions' })
+    await expect(handler({ page: 'nao-existe' })).resolves.toMatchObject({ ok: false })
+  })
+})

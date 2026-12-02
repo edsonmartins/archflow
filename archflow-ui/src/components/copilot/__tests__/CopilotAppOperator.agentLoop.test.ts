@@ -279,12 +279,12 @@ describe('CopilotAppOperator — contrato das ferramentas de edição', () => {
   it('as ferramentas de que o agente depende pedem a rodada seguinte; as terminais não', async () => {
     await mountEditor()
     // reportGap também: com followUp:false, um lote só com ele encerraria o laço sem o resumo (RCHFLW-153).
-    for (const name of ['createFlow', 'addNode', 'connectNodes', 'reportGap']) {
+    // navigateTo e runWorkflow também (RCHFLW-242): terminais, "abra as execuções e me diga quantas falharam"
+    // navegava e o turno acabava sem resposta. Só o showStatus — que já é a resposta — encerra o laço.
+    for (const name of ['createFlow', 'addNode', 'connectNodes', 'reportGap', 'navigateTo', 'runWorkflow']) {
       expect(tools.get(name)!.followUp, name).not.toBe(false)
     }
-    for (const name of ['navigateTo', 'runWorkflow', 'showStatus']) {
-      expect(tools.get(name)!.followUp, name).toBe(false)
-    }
+    expect(tools.get('showStatus')!.followUp).toBe(false)
   })
 
   it('connectNodes recusa anotações do canvas (não têm handles) e diz por quê', async () => {

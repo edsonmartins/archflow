@@ -61,6 +61,25 @@ export function StatusInChat({ args }: { args: Partial<ShowStatusParams> }) {
     if (!message) return null
     return <div data-testid="copilot-status-message" style={{ whiteSpace: 'pre-wrap' }}>{message}</div>
 }
+/**
+ * O navigateTo e o runWorkflow no chat (RCHFLW-242). Com followUp:false eles encerravam o laço: "abra as execuções e
+ * me diga quantas falharam" navegava e o turno terminava sem texto nenhum. Agora o modelo continua depois deles
+ * (followUp padrão) e a ação aparece na conversa, como a do showStatus.
+ */
+export function NavigationInChat({ args }: { args: Partial<NavigateToParams> }) {
+    const { t } = useTranslation()
+    const page = typeof args?.page === 'string' ? args.page.trim() : ''
+    if (!page) return null
+    return <div data-testid="copilot-navigation-message">{t('copilot.tools.opening', { page })}</div>
+}
+
+export function RunInChat({ args }: { args: Partial<RunWorkflowParams> }) {
+    const { t } = useTranslation()
+    const id = typeof args?.workflowId === 'string' ? args.workflowId.trim() : ''
+    if (!id) return null
+    return <div data-testid="copilot-run-message">{t('copilot.tools.running', { workflowId: id })}</div>
+}
+
 type CreateFlowParams = { name?: string }
 type AddNodeParams = { nodeType: string; label?: string; config?: unknown; insertBefore?: string }
 type ConnectNodesParams = { sourceId: string; targetId: string; branch?: string }
@@ -631,16 +650,17 @@ export default function CopilotAppOperator() {
             + 'not perform in this same turn, and if you cannot see what the user asks about, say so in your '
             + 'reply (RCHFLW-221).',
         parameters: z.object({ page: z.string().describe('the page key to open') }),
-        followUp: false,
         handler: async ({ page }: NavigateToParams) => {
             const path = ROUTES[page] ?? (page.startsWith('/') ? page : undefined)
             if (!path) {
-                notifications.show({ color: 'red', message: `Unknown page: ${page}` })
-                return
+                notifications.show({ color: 'red', message: t('copilot.tools.unknownPage', { page }) })
+                return { ok: false, error: `unknown page: ${page}` }
             }
-            notifications.show({ message: `Opening "${page}"…` })
+            notifications.show({ message: t('copilot.tools.opening', { page }) })
             navigate(path)
+            return { ok: true, opened: page }
         },
+        render: NavigationInChat,
     })
 
     useFrontendTool({
@@ -648,21 +668,24 @@ export default function CopilotAppOperator() {
         description: 'Execute a workflow by its id, then open the executions page. '
             + 'Use the workflow ids from the context.',
         parameters: z.object({ workflowId: z.string().describe('the id of the workflow to run') }),
-        followUp: false,
         handler: async ({ workflowId }: RunWorkflowParams) => {
             try {
                 const res = await api.post<{ executionId: string; status: string }>(
                     `/workflows/${workflowId}/execute`, {})
                 notifications.show({
                     color: 'teal',
-                    title: 'Workflow started',
+                    title: t('copilot.tools.runStarted'),
                     message: `${workflowId} → ${res.executionId}`,
                 })
                 navigate('/executions')
+                return { ok: true, executionId: res.executionId, status: res.status }
             } catch (e) {
-                notifications.show({ color: 'red', title: 'Run failed', message: String(e) })
+                const message = e instanceof Error ? e.message : String(e)
+                notifications.show({ color: 'red', title: t('copilot.tools.runFailed'), message })
+                return { ok: false, error: message }
             }
         },
+        render: RunInChat,
     })
 
     useFrontendTool({
