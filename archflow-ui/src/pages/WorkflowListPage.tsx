@@ -42,7 +42,10 @@ const STATUS_COLOR: Record<string, string> = {
 export default function WorkflowListPage() {
     const navigate = useNavigate();
     const { t, i18n } = useTranslation();
-    const { workflows, loading, error, fetchWorkflows, deleteWorkflow, executeWorkflow } = useWorkflowStore();
+    const { workflows, loading, error, workflowsStatus, fetchWorkflows, deleteWorkflow, executeWorkflow } = useWorkflowStore();
+    // A lista não carregou (QA8 ED-21): os contadores iam a 0 e aparecia "Nenhum fluxo ainda — crie o primeiro", como
+    // se o workspace estivesse vazio.
+    const indisponivel = workflowsStatus === 'failed';
     const [search, setSearch] = useState('');
     const [deleteId, setDeleteId] = useState<string | null>(null);
     // RCHFLW-74: só oferece o que o papel permite — o backend responde 403 ao resto.
@@ -188,13 +191,13 @@ export default function WorkflowListPage() {
             {error && <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}>{error}</Alert>}
 
             <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
-                <StatCard label={t('workflows.stats.total')} value={workflows.length} icon={IconTopologyRing}
+                <StatCard label={t('workflows.stats.total')} value={indisponivel ? '—' : workflows.length} icon={IconTopologyRing}
                           accent="blue" hint={t('workflows.hints.total', { count: totalSteps })} />
-                <StatCard label={t('workflows.stats.published')} value={counts.published} icon={IconBolt}
+                <StatCard label={t('workflows.stats.published')} value={indisponivel ? '—' : counts.published} icon={IconBolt}
                           accent="teal" hint={t('workflows.hints.published')} />
-                <StatCard label={t('workflows.stats.unpublished')} value={counts.unpublished} icon={IconFileText}
+                <StatCard label={t('workflows.stats.unpublished')} value={indisponivel ? '—' : counts.unpublished} icon={IconFileText}
                           accent="slate" hint={t('workflows.hints.unpublished')} />
-                <StatCard label={t('workflows.stats.attention')} value={counts.attention} icon={IconAlertTriangle}
+                <StatCard label={t('workflows.stats.attention')} value={indisponivel ? '—' : counts.attention} icon={IconAlertTriangle}
                           accent="rose" color={counts.attention > 0 ? 'red' : undefined}
                           hint={t('workflows.hints.attention')} />
             </SimpleGrid>
@@ -221,7 +224,13 @@ export default function WorkflowListPage() {
                 </Text>
             )}
 
-            {filtered.length === 0 && !loading ? (
+            {indisponivel && workflows.length === 0 ? (
+                <Paper withBorder>
+                    <EmptyState icon={<IconAlertCircle />} accent="rose" title={t('workflows.unavailable')}
+                                description={t('workflows.unavailableHint')}
+                                actionLabel={t('common.refresh')} onAction={() => { void fetchWorkflows({ force: true }) }} />
+                </Paper>
+            ) : filtered.length === 0 && !loading ? (
                 <Paper withBorder>
                     <EmptyState
                         icon={workflows.length === 0 ? <IconTopologyRing /> : <IconSearch />}
