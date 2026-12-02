@@ -28,7 +28,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -550,22 +549,26 @@ public class ObservabilityService {
         return out.size() > limit ? out.subList(0, limit) : out;
     }
 
-    private static List<Double> latencySparkline(List<TraceSummaryDto> traces, int buckets) {
+    /**
+     * A tendência de latência em até {@code buckets} pontos, na ordem de início. Só pontos com execuções: antes a
+     * janela era completada com zeros (sem nenhum trace, 12 zeros; com 3 traces, 3 pontos e 9 zeros) e o gráfico
+     * parecia mostrar a latência caindo a 0 (RCHFLW-238). Sem traces, lista vazia — a tela mostra o estado vazio.
+     */
+    static List<Double> latencySparkline(List<TraceSummaryDto> traces, int buckets) {
         if (traces.isEmpty()) {
-            return Collections.nCopies(buckets, 0d);
+            return List.of();
         }
         List<Long> recent = traces.stream()
                 .sorted(Comparator.comparing(TraceSummaryDto::startedAt))
                 .map(TraceSummaryDto::durationMs)
                 .toList();
-        int bucketSize = Math.max(1, recent.size() / buckets);
+        int bucketSize = Math.max(1, (int) Math.ceil((double) recent.size() / buckets));
         List<Double> out = new ArrayList<>(buckets);
         for (int i = 0; i < buckets; i++) {
             int fromIdx = i * bucketSize;
             int toIdx = Math.min(fromIdx + bucketSize, recent.size());
             if (fromIdx >= recent.size()) {
-                out.add(0d);
-                continue;
+                break;
             }
             double avg = recent.subList(fromIdx, toIdx).stream()
                     .mapToLong(Long::longValue)

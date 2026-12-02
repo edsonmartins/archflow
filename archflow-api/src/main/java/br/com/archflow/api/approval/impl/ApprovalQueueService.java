@@ -154,13 +154,17 @@ public class ApprovalQueueService {
      * decisão — ela já está gravada no estado do motor —, então uma falha aqui só vai para o log.
      */
     private void encerrarTrace(String flowId, java.util.function.Supplier<String> motivo) {
+        encerrarTrace(flowId, motivo, TraceStoreRecorder.STATUS_ERROR);
+    }
+
+    private void encerrarTrace(String flowId, java.util.function.Supplier<String> motivo, String status) {
         TraceStoreRecorder recorder = traces;
         if (recorder == null) {
             return;
         }
         try {
             FlowState state = stateManager.loadState(flowId);
-            recorder.encerrarPausa(state != null ? state.getTenantId() : null, flowId, motivo.get());
+            recorder.encerrarPausa(state != null ? state.getTenantId() : null, flowId, motivo.get(), status);
         } catch (RuntimeException e) {
             log.warn("Não foi possível encerrar o trace pausado de {}: {}", flowId, e.getMessage());
         }
@@ -693,7 +697,9 @@ public class ApprovalQueueService {
                 store.recordDuration(flowId, 0L);
                 store.completeExecution(flowId, "STOPPED", motivoDoEncerramento(flowId));
             });
-            encerrarTrace(flowId, () -> motivoDoEncerramento(flowId));
+            // Recusa (por alguém ou pelo prazo) não é erro do fluxo: fica fora das taxas, como o cancelamento a
+            // pedido (RCHFLW-238, mesma regra do RCHFLW-210).
+            encerrarTrace(flowId, () -> motivoDoEncerramento(flowId), TraceStoreRecorder.STATUS_REJECTED);
             avisarEncerramento(flowId);
             return;
         }

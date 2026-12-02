@@ -559,7 +559,7 @@ class ApprovalQueueServiceTest {
         }
 
         @Test
-        @DisplayName("recusar fecha o trace PAUSED como ERROR, com o motivo")
+        @DisplayName("recusar fecha o trace PAUSED como REJECTED (fora das taxas), com o motivo — RCHFLW-238")
         void recusa() {
             awaitingApproval("flow-a", "acme", "req-1", "step-1", Instant.now());
             suspensa("flow-a", "acme");
@@ -568,13 +568,13 @@ class ApprovalQueueServiceTest {
             service.submitDecision("req-1", new ApprovalSubmitRequest("acme", "REJECTED", null, "bob"));
 
             assertThat(unico("acme")).satisfies(t -> {
-                assertThat(t.status()).isEqualTo("ERROR");
+                assertThat(t.status()).isEqualTo("REJECTED");
                 assertThat(t.error()).startsWith("Recusado na aprovação");
             });
         }
 
         @Test
-        @DisplayName("a recusa do prazo também fecha o trace")
+        @DisplayName("a recusa do prazo também fecha o trace, como REJECTED")
         void prazo() {
             Instant now = Instant.parse("2026-07-25T12:00:00Z");
             awaitingApproval("flow-a", "acme", "req-1", "step-1", now.minus(Duration.ofHours(25)));
@@ -585,7 +585,7 @@ class ApprovalQueueServiceTest {
 
             assertThat(comPrazo.expireStale()).isEqualTo(1);
 
-            assertThat(unico("acme").status()).isEqualTo("ERROR");
+            assertThat(unico("acme").status()).isEqualTo("REJECTED");
         }
 
         @Test

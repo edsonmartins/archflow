@@ -26,6 +26,8 @@ export default function TracesPage() {
         { value: 'PAUSED', label: t('admin.observability.traces.statusPaused') },
         // Cancelada a pedido de alguém (Parar): também não é erro (RCHFLW-210).
         { value: 'CANCELLED', label: t('admin.observability.traces.statusCancelled') },
+        // Recusada no portão de aprovação (por alguém ou pelo prazo): também fora das taxas (RCHFLW-238).
+        { value: 'REJECTED', label: t('admin.observability.traces.statusRejected') },
     ];
     const [traces, setTraces] = useState<TraceSummaryDto[]>([]);
     const [total, setTotal] = useState(0);
@@ -196,6 +198,7 @@ function statusColor(status: string): string {
     if (status === 'ERROR') return 'red';
     if (status === 'PAUSED') return 'yellow';
     if (status === 'CANCELLED') return 'gray';
+    if (status === 'REJECTED') return 'orange';
     return 'gray';
 }
 
@@ -205,6 +208,7 @@ function statusLabel(status: string, t: TFn): string {
     if (status === 'ERROR') return t('admin.observability.traces.statusError');
     if (status === 'PAUSED') return t('admin.observability.traces.statusPaused');
     if (status === 'CANCELLED') return t('admin.observability.traces.statusCancelled');
+    if (status === 'REJECTED') return t('admin.observability.traces.statusRejected');
     return status;
 }
 

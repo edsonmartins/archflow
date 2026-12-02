@@ -363,8 +363,10 @@ public class ArchflowBeanConfiguration {
         return new RunningFlowsRegistry();
     }
 
+    /** Com JDBC ligado, o durável de {@code JdbcPersistenceConfiguration} toma o lugar (RCHFLW-238). */
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnProperty(name = JDBC_ENABLED, havingValue = "false", matchIfMissing = true)
     public InMemoryTraceStore inMemoryTraceStore() {
         return new InMemoryTraceStore();
     }

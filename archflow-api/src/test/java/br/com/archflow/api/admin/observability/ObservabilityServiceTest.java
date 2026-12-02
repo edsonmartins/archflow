@@ -84,7 +84,35 @@ class ObservabilityServiceTest {
         // carregam tenant no contexto, então não são da acme — o total da plataforma vem sem tenant.
         assertThat(overview.totalAuditEventsToday()).isZero();
         assertThat(service.getOverview(null).totalAuditEventsToday()).isGreaterThanOrEqualTo(4);
-        assertThat(overview.latencySparkline()).hasSize(12);
+        // Um ponto por execução (4 < 12): sem completar a janela com zeros (RCHFLW-238).
+        assertThat(overview.latencySparkline()).containsExactly(450d, 820d, 1200d, 300d);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-238: recusada na aprovação entra no total e fica fora das taxas, como a cancelada")
+    void recusadaForaDasTaxas() {
+        store.record(trace("trace-r1", "acme", "order_tracking", "flow-sac", "exec-r1",
+                Instant.now().minusSeconds(3), 100, TraceStoreRecorder.STATUS_REJECTED, "Recusado por bob"));
+
+        OverviewDto overview = service.getOverview("acme");
+
+        assertThat(overview.totalExecutionsToday()).isEqualTo(5);
+        assertThat(overview.successRate()).isEqualTo(0.75);
+        assertThat(overview.errorRate()).isEqualTo(0.25);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-238: a tendência de latência não inventa zeros — sem traces, vazia; com muitos, até 12 pontos")
+    void tendenciaSemZeros() {
+        assertThat(service.getOverview("ninguem").latencySparkline()).isEmpty();
+        Instant now = Instant.now();
+        for (int i = 0; i < 30; i++) {
+            store.record(trace("trace-m" + i, "gama", "general", "flow", "exec-m" + i,
+                    now.minusSeconds(100 - i), 500, "OK", null));
+        }
+        assertThat(service.getOverview("gama").latencySparkline())
+                .hasSizeLessThanOrEqualTo(12)
+                .allSatisfy(v -> assertThat(v).isEqualTo(500d));
     }
 
     @Test
