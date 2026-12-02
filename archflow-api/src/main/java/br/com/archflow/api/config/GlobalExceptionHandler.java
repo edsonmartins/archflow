@@ -23,6 +23,17 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", e.getMessage(), "status", 400));
     }
 
+    /**
+     * Arquivo acima do limite de upload (QA8 KN-14): o Tomcat recusava e a tela mostrava a exceção Java crua
+     * ("org.apache.tomcat...SizeLimitExceededException ... 27262976"). 413 com a frase e o código para a UI traduzir.
+     */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleTooLarge(
+            org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(Map.of("error", "File exceeds the upload size limit", "code", "FILE_TOO_LARGE", "status", 413));
+    }
+
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, Object>> handleConflict(IllegalStateException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)

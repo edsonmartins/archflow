@@ -184,6 +184,7 @@
         "ingestionComplete": "Indexing completed",
         "ingestionFailed": "Indexing failed",
         "uploadFailed": "Document upload failed",
+        "fileTooLarge": "{{name}} exceeds the {{max}} per-file limit.",
         "emptyFile": "The file is empty",
         "unsupportedType": "\"{{name}}\" is not a type the knowledge base reads. Upload TXT, Markdown, PDF or DOCX.",
         "unsupportedTypeOf": "Unsupported type ({{type}}). Upload TXT, Markdown, PDF or DOCX.",
@@ -194,6 +195,8 @@
         "searchFailed": "Search failed",
         "loadFailed": "Knowledge base could not be loaded",
         "createFailed": "Knowledge base could not be created",
+        "nameExists": "A base with this name already exists. Pick another one so the two are not confused.",
+        "nameTooLong": "The name can have at most {{max}} characters.",
         "statuses": {
             "QUEUED": "Queued",
             "PROCESSING": "Processing",
@@ -2235,7 +2238,14 @@
             "submit": "Install and open in the editor",
             "createdMsg": "{{name}} created in your workspace by the server, with the parameters you chose",
             "failed": "Failed to install template",
-            "unsupportedMsg": "The created flow has nodes with no executor in the engine: {{types}}. It opens in the editor, but it does not run as is: replace them with executable nodes before running."
+            "unsupportedMsg": "The created flow has nodes with no executor in the engine: {{types}}. It opens in the editor, but it does not run as is: replace them with executable nodes before running.",
+            "knowledgeBaseHint": "No base yet? Create one in Knowledge and upload the documents before installing."
+        },
+        "params": {
+            "responseLanguage": { "label": "Answer language", "description": "ISO 639-1 code (e.g. pt, en, es)." },
+            "answerStyle": { "label": "Answer style", "description": "How the answer is written (e.g. concise or detailed)." },
+            "outputFormat": { "label": "Output format", "description": "Format of the extracted data (e.g. json)." },
+            "aggregationMethod": { "label": "How to combine agents", "description": "How the agents' results are combined (e.g. synthesis or voting)." }
         }
     },
     "mcp": {

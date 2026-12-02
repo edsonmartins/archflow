@@ -184,6 +184,7 @@
         "ingestionComplete": "Indexação concluída",
         "ingestionFailed": "Falha na indexação",
         "uploadFailed": "Falha ao enviar documento",
+        "fileTooLarge": "{{name}} passa do limite de {{max}} por arquivo.",
         "emptyFile": "O arquivo está vazio",
         "unsupportedType": "\"{{name}}\" não é um tipo que a base lê. Envie TXT, Markdown, PDF ou DOCX.",
         "unsupportedTypeOf": "Tipo não suportado ({{type}}). Envie TXT, Markdown, PDF ou DOCX.",
@@ -194,6 +195,8 @@
         "searchFailed": "Falha na busca",
         "loadFailed": "Falha ao carregar a base",
         "createFailed": "Falha ao criar a base",
+        "nameExists": "Já existe uma base com esse nome. Escolha outro, para não confundir as duas.",
+        "nameTooLong": "O nome pode ter no máximo {{max}} caracteres.",
         "statuses": {
             "QUEUED": "Na fila",
             "PROCESSING": "Processando",
@@ -2235,7 +2238,14 @@
             "submit": "Instalar e abrir no editor",
             "createdMsg": "{{name}} criado no seu workspace pelo servidor, com os parâmetros escolhidos",
             "failed": "Falha ao instalar o modelo",
-            "unsupportedMsg": "O fluxo criado tem nós sem executor no motor: {{types}}. Ele abre no editor, mas não roda como está: troque-os por nós executáveis antes de rodar."
+            "unsupportedMsg": "O fluxo criado tem nós sem executor no motor: {{types}}. Ele abre no editor, mas não roda como está: troque-os por nós executáveis antes de rodar.",
+            "knowledgeBaseHint": "Não tem base ainda? Crie uma em Conhecimento e envie os documentos antes de instalar."
+        },
+        "params": {
+            "responseLanguage": { "label": "Idioma da resposta", "description": "Código ISO 639-1 (ex.: pt, en, es)." },
+            "answerStyle": { "label": "Estilo da resposta", "description": "Como a resposta é redigida (ex.: concisa ou detalhada)." },
+            "outputFormat": { "label": "Formato da saída", "description": "Formato dos dados extraídos (ex.: json)." },
+            "aggregationMethod": { "label": "Como juntar os agentes", "description": "Como os resultados dos agentes são combinados (ex.: síntese ou votação)." }
         }
     },
     "mcp": {

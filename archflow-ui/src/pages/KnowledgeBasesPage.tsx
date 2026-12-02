@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
     ActionIcon, Alert, Badge, Button, Divider, FileButton, Grid, Group, Modal,
     Paper, SimpleGrid, Skeleton, Stack, Tabs, Text,
@@ -59,7 +60,17 @@ export default function KnowledgeBasesPage() {
     const canUpdate = usePermissions()('workflow:update')
     const missing = canUpdate ? null : 'workflow:update' as const
     const [bases, setBases] = useState<KnowledgeBase[]>([])
-    const [selectedId, setSelectedId] = useState<string | null>(null)
+    // A base aberta fica na URL (QA8 KN-13): F5 ou Voltar no meio de uma indexação reabriam a primeira base da lista.
+    const [searchParams, setSearchParams] = useSearchParams()
+    const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('base'))
+    const selectedRef = useRef<string | null>(selectedId)
+    selectedRef.current = selectedId
+    useEffect(() => {
+        if (!selectedId || searchParams.get('base') === selectedId) return
+        const next = new URLSearchParams(searchParams)
+        next.set('base', selectedId)
+        setSearchParams(next, { replace: true })
+    }, [selectedId, searchParams, setSearchParams])
     const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
     const [files, setFiles] = useState<Record<string, StoredFile>>({})
     const [versions, setVersions] = useState<IndexVersion[]>([])
@@ -167,8 +178,12 @@ export default function KnowledgeBasesPage() {
             setNewName('')
             setCreateOpen(false)
         } catch (failure) {
+            // Nome repetido (409) ou longo demais (400) — QA8 KN-12: vinham como "Internal Server Error".
+            const status = (failure as { status?: number })?.status
             notifications.show({ color: 'red', title: t('knowledge.createFailed'),
-                message: failure instanceof Error ? failure.message : String(failure) })
+                message: status === 409 ? t('knowledge.nameExists')
+                    : status === 400 && newName.trim().length > 255 ? t('knowledge.nameTooLong', { max: 255 })
+                    : failure instanceof Error ? failure.message : String(failure) })
         } finally {
             setCreating(false)
         }
@@ -190,12 +205,21 @@ export default function KnowledgeBasesPage() {
                 message: t('knowledge.unsupportedType', { name: file.name }) })
             return
         }
+        // O limite do servidor (QA8 KN-14): acima dele o Tomcat recusava e a tela mostrava a exceção Java crua.
+        if (file.size > MAX_UPLOAD_BYTES) {
+            notifications.show({ color: 'red', title: t('knowledge.uploadFailed'),
+                message: t('knowledge.fileTooLarge', { name: file.name, max: '25 MB' }) })
+            return
+        }
+        // A base do envio, não a que estiver aberta quando ele terminar (QA8 KN-13): trocando de base com o botão
+        // ainda girando, o documento aparecia na lista da outra base.
+        const baseDoEnvio = selectedId
         setUploading(true)
         try {
             const stored = await knowledgeApi.upload(file)
-            const submission = await knowledgeApi.ingest(selectedId, stored.id)
+            const submission = await knowledgeApi.ingest(baseDoEnvio, stored.id)
             setFiles(current => ({ ...current, [stored.id]: stored }))
-            setDocuments(current => [submission.document,
+            if (selectedRef.current === baseDoEnvio) setDocuments(current => [submission.document,
                 ...current.filter(document => document.id !== submission.document.id)])
             setJobs(current => ({ ...current, [submission.job.id]: submission.job }))
             setDocumentJobs(current => ({
@@ -380,7 +404,10 @@ export default function KnowledgeBasesPage() {
                         ) : bases.length === 0 ? (
                             <EmptyState compact icon={<IconBook2 />} accent="teal"
                                         title={t('knowledge.emptyTitle')} description={t('knowledge.empty')}
-                                        actionLabel={t('knowledge.newBase')} onAction={() => setCreateOpen(true)} />
+                                        // Sem workflow:update, o atalho não aparece (QA8 KN-10: abria o modal e o
+                                        // servidor recusava com a frase em inglês).
+                                        actionLabel={canUpdate ? t('knowledge.newBase') : undefined}
+                                        onAction={canUpdate ? () => setCreateOpen(true) : undefined} />
                         ) : (
                             <Stack gap={4} p="xs">
                                 {bases.map(base => {
@@ -559,7 +586,7 @@ export default function KnowledgeBasesPage() {
                 </Grid.Col>
             </Grid>
 
-            <Modal opened={createOpen} onClose={() => setCreateOpen(false)}
+            <Modal opened={createOpen} onClose={() => { setCreateOpen(false); setNewName('') }}
                 title={t('knowledge.createBase')}>
                 <Stack>
                     <TextInput label={t('knowledge.name')} value={newName}
@@ -569,7 +596,7 @@ export default function KnowledgeBasesPage() {
                         }} data-autofocus />
                     <Divider />
                     <Group justify="flex-end">
-                        <Button variant="default" onClick={() => setCreateOpen(false)}>
+                        <Button variant="default" onClick={() => { setCreateOpen(false); setNewName('') }}>
                             {t('common.cancel')}
                         </Button>
                         <Button loading={creating} disabled={!newName.trim()}
@@ -612,6 +639,9 @@ export default function KnowledgeBasesPage() {
 /** Os tipos que os extratores do servidor leem (PlainText/Pdf/Docx DocumentExtractor), pela mesma regra. */
 const EXTENSOES_SUPORTADAS = ['.txt', '.md', '.markdown', '.pdf', '.docx']
 const TIPOS_SUPORTADOS = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+
+/** O limite de upload do servidor (archflow.storage.max-file-size, 25 MB). */
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 export function tipoSuportado(file: { name: string; type: string }): boolean {
     const nome = file.name.trim().toLowerCase()
