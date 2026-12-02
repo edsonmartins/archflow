@@ -122,7 +122,10 @@ export function describeCopilotRunError(
     t: Translate,
 ): { title: string; message: string } {
     const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
-    const detail = raw.trim() || t('copilot.errors.unknown')
+    // Sem rede, o fetch falha com a frase do navegador em inglês ("Failed to fetch") — QA8 CP-06.
+    const detail = /^(Failed to fetch|NetworkError|Load failed|network error)/i.test(raw.trim())
+        ? t('copilot.errors.network')
+        : raw.trim() || t('copilot.errors.unknown')
     const message = API_KEY_HINT.test(detail) ? `${detail} — ${t('copilot.errors.apiKeyHint')}` : detail
     return {
         title: t(generating ? 'copilot.errors.generateFailed' : 'copilot.errors.runFailed'),

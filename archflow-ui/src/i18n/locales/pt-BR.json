@@ -2166,7 +2166,8 @@
             "generateFailed": "Não foi possível gerar o fluxo",
             "runFailed": "O copilot não conseguiu responder",
             "apiKeyHint": "Configure a chave de LLM da plataforma.",
-            "unknown": "Erro desconhecido na execução do agente."
+            "unknown": "Erro desconhecido na execução do agente.",
+            "network": "Sem conexão com o servidor. Confira a rede e tente de novo."
         },
         "confirmRemoveNode": {
             "title": "Remover um nó do seu fluxo?",
