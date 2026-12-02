@@ -1,5 +1,6 @@
 package br.com.archflow.api.web.conversation;
 
+import br.com.archflow.api.audit.AuditTrail;
 import br.com.archflow.api.config.TenantContext;
 import br.com.archflow.api.config.WorkflowPermissionInterceptor;
 import br.com.archflow.api.conversation.ConversationController;
@@ -16,6 +17,7 @@ import br.com.archflow.conversation.service.ConversationService;
 import br.com.archflow.conversation.state.SuspendedConversation;
 import br.com.archflow.model.security.ApiKeyScope;
 import br.com.archflow.model.tenant.DefaultTenant;
+import br.com.archflow.observability.audit.AuditAction;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -92,6 +94,16 @@ public class SpringConversationController {
         this.forms = forms;
     }
 
+    private AuditTrail auditTrail = AuditTrail.noop();
+
+    /** Trilha de auditoria (RCHFLW-237); opcional, no-op sem ela. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuditTrail(AuditTrail auditTrail) {
+        if (auditTrail != null) {
+            this.auditTrail = auditTrail;
+        }
+    }
+
     /**
      * Cria uma conversa vazia (registrada por uma mensagem de sistema) e
      * devolve o id — dá à UI um caminho para iniciar conversas.
@@ -100,6 +112,7 @@ public class SpringConversationController {
     public ResponseEntity<Map<String, String>> create() {
         String id = java.util.UUID.randomUUID().toString();
         conversationService.addMessage(openingMessage(id, ConversationMessage.Role.SYSTEM, "Conversa iniciada"));
+        auditTrail.record(AuditAction.CREATE, "conversation", id, true, null, null);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
     }
 
