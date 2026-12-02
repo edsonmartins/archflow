@@ -35,7 +35,22 @@ describe('erroDoDocumento', () => {
     expect((ptBR as any).knowledge.unsupportedTypeOf).toContain('{{type}}')
   })
 
+  it('RCHFLW-239: os erros dos extratores viram frases traduzidas', () => {
+    expect(erroDoDocumento('Text document is not valid UTF-8', t)).toBe('knowledge.docErrors.notUtf8:{}')
+    expect(erroDoDocumento('Encrypted PDF documents are not supported', t)).toBe('knowledge.docErrors.encryptedPdf:{}')
+    expect(erroDoDocumento('Could not extract text from PDF', t)).toBe('knowledge.docErrors.pdfUnreadable:{}')
+    expect(erroDoDocumento('Could not extract text from DOCX', t)).toBe('knowledge.docErrors.docxUnreadable:{}')
+    expect(erroDoDocumento('Document contains no text', t)).toBe('knowledge.docErrors.noText:{}')
+    expect(erroDoDocumento('PDF exceeds the limit of 200 pages', t)).toBe('knowledge.docErrors.tooManyPages:{"max":"200"}')
+    expect(erroDoDocumento('Extracted document exceeds 500000 characters', t))
+      .toMatch(/^knowledge\.docErrors\.tooManyCharacters:/)
+    for (const chave of ['notUtf8', 'encryptedPdf', 'pdfUnreadable', 'docxUnreadable', 'noText', 'tooManyCharacters',
+      'tooManyPages']) {
+      expect((ptBR as any).knowledge.docErrors[chave]).toBeTruthy()
+    }
+  })
+
   it('outros erros aparecem como vieram', () => {
-    expect(erroDoDocumento('Document contains no text', t)).toBe('Document contains no text')
+    expect(erroDoDocumento('disk full', t)).toBe('disk full')
   })
 })
