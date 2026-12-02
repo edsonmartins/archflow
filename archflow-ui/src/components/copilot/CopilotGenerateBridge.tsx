@@ -446,9 +446,24 @@ function resumoDaGeracao(messages: ReadonlyArray<{ role?: string; content?: unkn
     for (let i = messages.length - 1; i >= 0; i--) {
         const m = messages[i]
         if (m.role === 'assistant' && typeof m.content === 'string' && m.content.trim()) {
-            const texto = m.content.trim()
+            // O aviso é texto puro: o Markdown do modelo aparecia cru, com os asteriscos (QA8 ED-10).
+            const texto = semMarkdown(m.content)
             return texto.length > 400 ? `${texto.slice(0, 400)}…` : texto
         }
     }
     return ''
+}
+
+/** Tira a marcação Markdown mais comum (negrito, itálico, código, títulos, marcadores) e junta as linhas. */
+export function semMarkdown(texto: string): string {
+    return texto
+        .replace(/```[\s\S]*?```/g, ' ')
+        .replace(/`([^`]*)`/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/__([^_]+)__/g, '$1')
+        .replace(/(^|\s)[*_]([^*_\n]+)[*_](?=\s|[.,;:!?]|$)/g, '$1$2')
+        .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+        .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
+        .replace(/\s*\n+\s*/g, ' ')
+        .trim()
 }

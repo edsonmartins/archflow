@@ -369,7 +369,9 @@
             "message": "Delete the workflow “{{name}}”? It leaves the workflow list and cannot be recovered. Its execution history and approval decisions stay in Executions.",
             "blocked": "The workflow has an execution running or awaiting approval. A paused one only releases the deletion once the approval is decided, in Approvals (rejecting ends the execution); a running one, when it finishes or is cancelled.",
             "blockedBy": "Executions blocking the deletion:"
-        }
+        },
+        "unavailable": "Could not load the flows",
+        "unavailableHint": "The server did not respond. Your flows are still there — try again."
     },
     "editor": {
         "outline": {
