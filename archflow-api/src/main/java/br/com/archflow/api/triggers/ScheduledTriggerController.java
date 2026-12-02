@@ -47,6 +47,8 @@ public interface ScheduledTriggerController {
         public static final String AGENT_UNKNOWN = "TRIGGER_AGENT_UNKNOWN";
         public static final String CRON_INVALID = "TRIGGER_CRON_INVALID";
         public static final String CRON_NEVER_FIRES = "TRIGGER_CRON_NEVER_FIRES";
+        /** Campo maior que a coluna do banco (QA8, RCHFLW-253): antes o JDBC recusava com o erro dele, em inglês. */
+        public static final String FIELD_TOO_LONG = "TRIGGER_FIELD_TOO_LONG";
 
         private final String code;
 

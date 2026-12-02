@@ -21,6 +21,7 @@ import { PageHeader, type Accent } from '../components/PageHeader'
 import { SectionCard } from '../components/SectionCard'
 import { StatCard } from '../components/admin/StatCard'
 import EmptyState from '../components/EmptyState'
+import { confirmAction } from '../lib/confirm'
 import { formatDuration, formatInstant } from '../lib/format'
 import { formatReais, formatUsd } from '../lib/usageFormat'
 import { EXECUTION_STATUS_COLOR, executionPollIntervalMs, isTerminalExecutionStatus } from '../lib/executionStatus'
@@ -275,8 +276,12 @@ function StepBlock({ step, locale }: { step: StepRow; locale: string }) {
                           title={step.stepId} data-testid="execution-step-name">
                         {step.label ? `${step.label} (${step.stepId})` : step.stepId}
                     </Text>
-                    {step.type && (
-                        <Badge size="xs" variant="outline" color="gray">{step.type}</Badge>
+                    {/* O tipo do nó como o canvas o chama ("LLM Chat"); o `type` do registro é o StepType do
+                        motor (CUSTOM/TOOL), que não diz nada a quem lê (QA8, RCHFLW-253). */}
+                    {step.nodeType && (
+                        <Badge size="xs" variant="outline" color="gray" data-testid="execution-step-type">
+                            {t(`nodes.${step.nodeType}.label`, { defaultValue: step.nodeType })}
+                        </Badge>
                     )}
                     <Badge size="xs" variant="light" color={statusColor}>
                         <Group gap={4} wrap="nowrap">
@@ -344,7 +349,11 @@ export default function ExecutionDetailPage() {
     const [rawOpen, setRawOpen] = useState(false)
     const [rerunning, setRerunning] = useState(false)
     // RCHFLW-74: reexecutar é executar o fluxo (workflow:execute); quem só lê não vê o botão.
-    const canExecute = usePermissions()('workflow:execute')
+    const can = usePermissions()
+    const canExecute = can('workflow:execute')
+    // Parar exige execution:manage no servidor — o mesmo cancelar da Observabilidade > Em execução.
+    const canManage = can('execution:manage')
+    const [stopping, setStopping] = useState(false)
 
     const load = useCallback(async () => {
         try {
@@ -352,8 +361,11 @@ export default function ExecutionDetailPage() {
             setData(res as unknown as Record<string, unknown>)
             setErr(null)
         } catch (e) {
-            setErr(e instanceof ApiError ? e.message : String(e))
+            // 404 (inexistente ou de outro tenant) vem sem corpo: a tela dizia "Not Found"/"HTTP 404" (QA8, RCHFLW-253).
+            setErr(e instanceof ApiError && e.status === 404 ? t('executionDetail.notFound')
+                : e instanceof ApiError ? e.message : String(e))
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id])
 
     useEffect(() => { load() }, [load])
@@ -388,6 +400,30 @@ export default function ExecutionDetailPage() {
         })()
         return () => { cancelled = true }
     }, [rerunWorkflowId])
+
+    // Parar daqui (QA8, RCHFLW-253): antes só pela Observabilidade > Em execução. O servidor só cancela RUNNING;
+    // terminada entre a leitura e o clique, ele devolve o registro como está e a releitura mostra o desfecho.
+    const handleStop = () => confirmAction({
+        title: t('executionDetail.stopTitle'),
+        message: t('executionDetail.stopMessage'),
+        confirmLabel: t('executionDetail.stop'),
+        onConfirm: async () => {
+            setStopping(true)
+            try {
+                await executionApi.cancel(id)
+            } catch (e) {
+                notifications.show({
+                    title: t('executionDetail.stopFailed'),
+                    message: e instanceof ApiError && e.status === 404 ? t('executionDetail.notFound')
+                        : e instanceof ApiError ? e.message : String(e),
+                    color: 'red',
+                })
+            } finally {
+                setStopping(false)
+                void load()
+            }
+        },
+    })
 
     const handleRerun = async (inputText: string) => {
         const workflowId = rerunWorkflowId
@@ -430,6 +466,18 @@ export default function ExecutionDetailPage() {
                         <Button component={Link} to={`/admin/observability/traces/${traceId}`} variant="default"
                                 leftSection={<IconTimeline size={15} />}>
                             {t('executionDetail.viewTrace')}
+                        </Button>
+                    )}
+                    {canManage && data.status === 'RUNNING' && (
+                        <Button
+                            color="red"
+                            variant="light"
+                            leftSection={<IconPlayerStop size={14} />}
+                            loading={stopping}
+                            onClick={handleStop}
+                            data-testid="execution-stop"
+                        >
+                            {t('executionDetail.stop')}
                         </Button>
                     )}
                     {canExecute && (

@@ -1040,7 +1040,8 @@
             "TRIGGER_CRON_INVALID": "The cron expression \"{{cron}}\" is not in Quartz format: 6 or 7 fields (sec min hour day-of-month month day-of-week [year]), with ? in either day-of-month or day-of-week and day names in English. Example: 0 0 9 ? * MON-FRI (weekdays at 9am).",
             "TRIGGER_CRON_NEVER_FIRES": "The cron expression \"{{cron}}\" never fires: the date does not exist (like February 30) or is in the past. Nothing was saved.",
             "TRIGGER_BODY_INVALID": "The payload must be a valid JSON object.",
-            "TRIGGER_CONFLICT": "Someone else changed this trigger while you were editing, and nothing was saved. Close and reopen the trigger to edit the current version."
+            "TRIGGER_CONFLICT": "Someone else changed this trigger while you were editing, and nothing was saved. Close and reopen the trigger to edit the current version.",
+            "TRIGGER_FIELD_TOO_LONG": "A field is longer than allowed: name, cron and agent up to 255 characters; tenant up to 128. Nothing was saved."
         }
     },
     "admin": {
@@ -2001,6 +2002,11 @@
         },
         "subtitle": "Run of {{workflow}}",
         "loadFailed": "Could not load this execution",
+        "notFound": "This execution does not exist or you do not have access to it.",
+        "stop": "Stop execution",
+        "stopTitle": "Stop this execution?",
+        "stopMessage": "The running step finishes and its result is discarded; the following steps do not run. This cannot be undone.",
+        "stopFailed": "Could not stop the execution",
         "openWorkflow": "Open in editor",
         "errorTitle": "The execution failed",
         "stoppedTitle": "The execution was stopped before completing",
@@ -2662,6 +2668,7 @@
         "stats": {
             "total": "Conversations",
             "totalHint": "In the current list",
+            "totalPartial": "Showing the {{shown}} most recent — use search to find the others",
             "active": "Active",
             "activeHint": "Agent is handling them",
             "waiting": "Waiting",
@@ -2721,6 +2728,7 @@
         "subtitle": "Pending human-in-the-loop decisions. Click a row to review the proposal and decide.",
         "search": "Search by flow, request id, execution id, description...",
         "pending": "{{count}} pending",
+        "pendingFiltered": "{{shown}} of {{count}} pending",
         "empty": "No pending approvals.",
         "loadError": "Failed to load approvals",
         "notFound": "Approval not found.",
@@ -2739,6 +2747,7 @@
             "requestHint": "Where this decision comes from",
             "proposalHint": "What the flow will do if approved",
             "proposalEditHint": "Edit the JSON — when approved, it replaces the proposal and is what goes on to the next step",
+            "proposalEditTextHint": "Edit the text — when approved, it replaces the proposal and is what goes on to the next step",
             "decisionHint": "Recorded as the signed-in user, with your comment",
             "comment": "Comment",
             "heading": "Approval {{id}}",
@@ -2767,6 +2776,7 @@
             "submitFailed": "Failed to submit decision",
             "alreadyDecided": "This request was already decided ({{status}}, by {{who}}) — your decision was not recorded. The page shows the decision that stands.",
             "invalidJson": "Edited payload is not valid JSON",
+            "emptyEdit": "The edited proposal cannot be empty. To stop it, use Reject.",
             "execution": "Execution",
             "editedPayload": "Approved proposal (edited)",
             "expiredTitle": "Deadline passed",

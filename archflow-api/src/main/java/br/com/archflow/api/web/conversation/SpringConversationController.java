@@ -61,6 +61,15 @@ public class SpringConversationController {
     public static final String TENANT_METADATA = "tenantId";
 
     /**
+     * Quem abriu a conversa (o usuário autenticado), nos metadados da mensagem de abertura. As conversas do chat
+     * não têm {@code userId} no contexto, e a lista mostrava "—" como usuário (QA8, RCHFLW-253).
+     */
+    public static final String OPENED_BY_METADATA = "openedBy";
+
+    /** Tamanho do título derivado da primeira fala, quando a conversa não tem título próprio. */
+    static final int DERIVED_TITLE_MAX_LENGTH = 80;
+
+    /**
      * Tamanho máximo do id escolhido pelo cliente: o das colunas {@code conversations.id},
      * {@code conversation_messages.conversation_id} e {@code suspended_conversations.conversation_id}
      * (VARCHAR(64), migrations V2_1/V2_2). Conferido aqui, em memória também: com JDBC um id maior falhava
@@ -374,8 +383,61 @@ public class SpringConversationController {
             throw new IllegalArgumentException("O id da conversa tem " + conversationId.length()
                     + " caracteres; o máximo é " + MAX_CONVERSATION_ID_LENGTH);
         }
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put(TENANT_METADATA, TenantContext.currentTenantId());
+        String openedBy = authenticatedUser();
+        if (openedBy != null) {
+            metadata.put(OPENED_BY_METADATA, openedBy);
+        }
         return new ConversationMessage(java.util.UUID.randomUUID().toString(), conversationId, role,
-                content, Instant.now(), Map.of(TENANT_METADATA, TenantContext.currentTenantId()));
+                content, Instant.now(), Map.copyOf(metadata));
+    }
+
+    /** O usuário autenticado da requisição; {@code null} sem requisição ou sem autenticação. */
+    private static String authenticatedUser() {
+        jakarta.servlet.http.HttpServletRequest request = currentRequest();
+        if (request == null) {
+            return null;
+        }
+        // Os mesmos atributos que o decisor de uma aprovação usa (SpringApprovalController.authenticatedDecider).
+        for (String attribute : List.of(br.com.archflow.api.config.JwtAuthenticationFilter.ATTR_USERNAME,
+                br.com.archflow.api.config.JwtAuthenticationFilter.ATTR_USER_ID)) {
+            if (request.getAttribute(attribute) instanceof String s && !s.isBlank()) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /** Quem abriu a conversa: o primeiro {@link #OPENED_BY_METADATA} gravado nas mensagens. */
+    static String openedBy(List<ConversationMessage> messages) {
+        for (ConversationMessage message : messages) {
+            if (message.metadata() != null && message.metadata().get(OPENED_BY_METADATA) instanceof String s
+                    && !s.isBlank()) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Título de uma conversa sem título próprio: a primeira fala do usuário, numa linha e cortada. A lista
+     * mostrava o UUID no lugar do título (QA8, RCHFLW-253).
+     */
+    static String derivedTitle(List<ConversationMessage> messages) {
+        for (ConversationMessage message : messages) {
+            if (message.role() != ConversationMessage.Role.USER || message.content() == null) {
+                continue;
+            }
+            String text = message.content().replaceAll("\\s+", " ").strip();
+            if (text.isEmpty()) {
+                continue;
+            }
+            return text.length() > DERIVED_TITLE_MAX_LENGTH
+                    ? text.substring(0, DERIVED_TITLE_MAX_LENGTH - 1).stripTrailing() + "…"
+                    : text;
+        }
+        return null;
     }
 
     private static ConversationController.NotFoundException notFound(String conversationId) {
@@ -452,11 +514,11 @@ public class SpringConversationController {
                 conversationId,
                 state.map(SuspendedConversation::getWorkflowId).orElse(stringValue(context.get("workflowId"))),
                 ownerOf(record, state, messages),
-                stringValue(context.get("userId")),
+                firstNonBlank(stringValue(context.get("userId")), openedBy(messages)),
                 stringValue(context.getOrDefault("channel", "API")),
                 statusOf(record, state),
                 stringValue(context.get("persona")),
-                stringValue(context.get("title")),
+                firstNonBlank(stringValue(context.get("title")), derivedTitle(messages)),
                 state.map(SuspendedConversation::getResumeToken).orElse(null),
                 state.map(SuspendedConversation::getForm).map(this::toFormData).orElse(null),
                 createdAt,
@@ -562,6 +624,10 @@ public class SpringConversationController {
 
     private String stringValue(Object value) {
         return value == null ? null : String.valueOf(value);
+    }
+
+    private static String firstNonBlank(String first, String second) {
+        return first != null && !first.isBlank() ? first : second;
     }
 
     public record PagedConversationResponse(
