@@ -294,6 +294,7 @@
         "language": "Language"
     },
     "workflows": {
+        "runBlockedPublished": "The problem is in published version v{{number}}, which is what Run executes — fix it in the editor and publish again.",
         "stats": {
             "total": "Workflows",
             "published": "Published",
@@ -360,6 +361,7 @@
             "delete": "Delete"
         },
         "deleteModal": {
+            "alreadyDeleted": "This flow had already been deleted (in another tab or by someone else).",
             "title": "Delete Workflow",
             "message": "Delete the workflow “{{name}}”? It leaves the workflow list and cannot be recovered. Its execution history and approval decisions stay in Executions.",
             "blocked": "The workflow has an execution running or awaiting approval. A paused one only releases the deletion once the approval is decided, in Approvals (rejecting ends the execution); a running one, when it finishes or is cancelled.",
@@ -425,6 +427,8 @@
         "yamlInvalid": "Invalid YAML: {{reason}}",
         "loadingYaml": "Loading YAML…",
         "emptyTitle": "No workflow loaded",
+        "emptyNew": "New flow",
+        "emptyOpen": "Open a flow",
         "emptyHint": "Create a new workflow or load an existing one to get started",
         "notFoundTitle": "Workflow not found",
         "notFoundHint": "This workflow does not exist or is not available in your workspace. It may have been deleted, or the link may belong to another workspace.",
@@ -450,6 +454,10 @@
             "execFailedMsg": "The workflow ended with an error",
             "execStopped": "Execution stopped",
             "execStoppedMsg": "The run was cancelled",
+            "execStopUnconfirmed": "Cancellation not confirmed",
+            "execStopUnconfirmedMsg": "Stop came before the run started and the server did not confirm its id in time: it may have run. Check Executions.",
+            "invalidDraftTitle": "A field has an invalid value",
+            "invalidDraftMsg": "Fix it before saving or running: {{fields}}. The invalid text does not go into the flow.",
             "execStopError": "Could not cancel the run",
             "execStopErrorMsg": "The server did not confirm the cancellation; the run may still be running. Check Executions.",
             "execStopping": "Stopping the run",
@@ -481,6 +489,7 @@
             "runBlockedMissingBranch": "Edge without a branch leaving a Condition or Switch — its target would always run, whatever the result: {{edges}}. Pick the branch on the edge or remove it.",
             "missingBranchEdge": "\"{{source}}\" → \"{{target}}\" (node branches: {{options}})",
             "runBlockedDanglingConnection": "Connection to a step that does not exist: {{edges}}. Fix the target (Code tab) or remove the connection.",
+            "runBlockedLooseNodes": "Node with no connection: {{nodes}}. With edges in the flow, the server does not run a loose node (it would run apart, before everything). Connect it to the flow or remove it.",
             "runBlockedCycle": "The flow has a cycle, and the engine does not run flows with cycles: {{path}}. Remove one of the edges in the cycle.",
             "decisionProblem": {
                 "QUESTIONS_NOT_OBJECT": "questions must be an object id → { type, instructions, criteria }, not a list",
@@ -847,6 +856,7 @@
                 "exportedOutputs": "Exported output fields",
                 "fieldNamePlaceholder": "field name",
                 "jsonSchema": "JSON schema (optional)",
+                "jsonSchemaInvalid": "Not a JSON object — fix or clear it; Save stays blocked meanwhile.",
                 "jsonSchemaHint": "If provided, validates the payload at the flow boundary.",
                 "rejectIfMissing": "Reject execution if input is missing",
                 "mcpServer": "MCP server",

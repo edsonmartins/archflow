@@ -90,9 +90,9 @@ export function renamedCase(
  * que vale: com uma condição escrita à mão, é ela que o backend segue (BranchCondition), e a aresta de erro não tem
  * ramo. Um nó que não ramifica ignora o ramo, como o backend.
  *
- * <p>O ramo é comparado como a BranchCondition o lê, sem apóstrofos: a aresta "d'água" vira a condição
- * `== 'dágua'`, que o caso "d'água" nunca satisfaz. O ExecutableNodesValidator faz a mesma conta, e o aviso do
- * editor e a recusa do servidor dão a mesma resposta. Devolve o ramo como está gravado na aresta.</p>
+ * <p>O ramo é comparado como a BranchCondition o lê (ver comparedBranchValue): com apóstrofo, entre aspas duplas e
+ * como está (QA8 ED-18 — antes o apóstrofo saía e o caso "d'água" nunca casava). O ExecutableNodesValidator faz a
+ * mesma conta, e o aviso do editor e a recusa do servidor dão a mesma resposta.</p>
  */
 export function undeclaredBranch(
   nodeType: string,
@@ -103,7 +103,17 @@ export function undeclaredBranch(
   if (!branch || edge.isErrorPath || (typeof edge.condition === 'string' && edge.condition.trim() !== '')) return null
   const options = branchOptions(nodeType, config)
   if (options.length === 0) return null
-  return options.includes(branch.replace(/'/g, '')) ? null : branch
+  return options.includes(comparedBranchValue(branch)) ? null : branch
+}
+
+/**
+ * O valor que a condição derivada compara — a mesma regra de `BranchCondition.comparedValue` no servidor (QA8 ED-18):
+ * o ramo com apóstrofo vai entre aspas duplas e é comparado como está; só com apóstrofo e aspas duplas juntos os
+ * apóstrofos saem.
+ */
+export function comparedBranchValue(branch: string): string {
+  const ramo = branch.trim()
+  return ramo.includes("'") && ramo.includes('"') ? ramo.replace(/'/g, '') : ramo
 }
 
 /**

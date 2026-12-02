@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-import { runAgUiWorkflow, type AgUiEvent } from '../agui-client'
+import { STOP_WAIT_FOR_ID_MS, runAgUiWorkflow, type AgUiEvent } from '../agui-client'
 
 /**
  * O Run do editor precisa chegar ao servidor com a mesma identidade de tenant que o resto da UI:
@@ -151,11 +151,28 @@ describe('runAgUiWorkflow — Parar cancela no servidor', () => {
         expect(cancelamentos(fetchMock)).toHaveLength(0)
     })
 
-    it('antes do RUN_STARTED não há id: só fecha o stream (o servidor cancela pela desconexão)', async () => {
-        const fetchMock = rede([])
-        const parar = runAgUiWorkflow('wf-1', {}, () => {})
+    it('QA8 ED-06: Parar antes do RUN_STARTED espera o id e cancela por ele, sem repassar o evento à tela', async () => {
+        const fetchMock = rede([{ type: 'RUN_STARTED', runId: 'exec-1' }])
+        const eventos: AgUiEvent[] = []
+        const parar = runAgUiWorkflow('wf-1', {}, (e) => eventos.push(e))
 
         await expect(parar()).resolves.toBe('stopped')
-        expect(cancelamentos(fetchMock)).toHaveLength(0)
+        expect(cancelamentos(fetchMock)).toHaveLength(1)
+        expect(eventos).toEqual([])
+    })
+
+    it('QA8 ED-06: Parar antes do RUN_STARTED, sem o id chegar a tempo: "não confirmado", e não "cancelado"', async () => {
+        vi.useFakeTimers()
+        try {
+            const fetchMock = rede([])
+            const parar = runAgUiWorkflow('wf-1', {}, () => {})
+
+            const desfecho = parar()
+            await vi.advanceTimersByTimeAsync(STOP_WAIT_FOR_ID_MS)
+            await expect(desfecho).resolves.toBe('unconfirmed')
+            expect(cancelamentos(fetchMock)).toHaveLength(0)
+        } finally {
+            vi.useRealTimers()
+        }
     })
 })

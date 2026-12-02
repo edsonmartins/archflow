@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -58,14 +58,21 @@ export function PublishModal({
     const [rollingBack, setRollingBack] = useState<string | null>(null)
     const [leftVersionId, setLeftVersionId] = useState<string | null>(null)
     const [rightVersionId, setRightVersionId] = useState<string | null>(null)
+    const escolhaDoUsuario = useRef(false)
 
     const loadHistory = async () => {
         setLoadingHistory(true)
         try {
             const loadedVersions = await workflowApi.versions(workflowId)
             setVersions(loadedVersions)
-            setRightVersionId((current) => current ?? loadedVersions[0]?.id ?? null)
-            setLeftVersionId((current) => current ?? loadedVersions[1]?.id ?? null)
+            // Até o usuário escolher, a comparação acompanha as duas versões mais novas (QA8 ED-12): publicar de novo
+            // com o modal aberto deixava base e alvo na mesma v1, sem diferença nenhuma. A escolha dele fica, desde
+            // que a versão ainda exista.
+            const existe = (id: string | null) => !!id && loadedVersions.some((v) => v.id === id)
+            setRightVersionId((current) => escolhaDoUsuario.current && existe(current) ? current
+                : loadedVersions[0]?.id ?? null)
+            setLeftVersionId((current) => escolhaDoUsuario.current && existe(current) ? current
+                : loadedVersions[1]?.id ?? null)
             try {
                 setDeployment(await workflowApi.deployment(workflowId))
             } catch (error) {
@@ -83,6 +90,8 @@ export function PublishModal({
     }
 
     useEffect(() => {
+        // Cada abertura começa nas duas mais novas.
+        if (opened) escolhaDoUsuario.current = false
         if (opened) void loadHistory()
     // Loading is deliberately keyed by modal/workflow, not by callback identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -339,11 +348,13 @@ execution_id = res.json()['executionId']`,
                                         {t('editor.publish.compare')}
                                     </Text>
                                     <Group grow>
-                                        <Select data={versionOptions} value={leftVersionId}
-                                            onChange={setLeftVersionId}
+                                        {/* allowDeselect={false}: clicar na opção já escolhida esvaziava o campo
+                                            e a comparação sumia (QA8 ED-12). */}
+                                        <Select data={versionOptions} value={leftVersionId} allowDeselect={false}
+                                            onChange={(v) => { escolhaDoUsuario.current = true; setLeftVersionId(v) }}
                                             label={t('editor.publish.baseVersion')} />
-                                        <Select data={versionOptions} value={rightVersionId}
-                                            onChange={setRightVersionId}
+                                        <Select data={versionOptions} value={rightVersionId} allowDeselect={false}
+                                            onChange={(v) => { escolhaDoUsuario.current = true; setRightVersionId(v) }}
                                             label={t('editor.publish.targetVersion')} />
                                     </Group>
                                     <ScrollArea h={260}>

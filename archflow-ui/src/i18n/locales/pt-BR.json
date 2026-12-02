@@ -294,6 +294,7 @@
         "language": "Idioma"
     },
     "workflows": {
+        "runBlockedPublished": "O problema está na versão publicada v{{number}}, que é a que o Rodar executa — corrija no editor e publique de novo.",
         "stats": {
             "total": "Workflows",
             "published": "Publicados",
@@ -360,6 +361,7 @@
             "delete": "Excluir"
         },
         "deleteModal": {
+            "alreadyDeleted": "Este fluxo já tinha sido excluído (em outra aba ou por outra pessoa).",
             "title": "Excluir fluxo",
             "message": "Excluir o fluxo «{{name}}»? Ele sai da lista de fluxos e não pode ser recuperado. O histórico de execuções e as decisões de aprovação continuam em Execuções.",
             "blocked": "O fluxo tem execução em andamento ou aguardando aprovação. A pausada só libera a exclusão quando a aprovação é decidida, em Aprovações (rejeitar encerra a execução); a em andamento, quando termina ou é cancelada.",
@@ -425,6 +427,8 @@
         "yamlInvalid": "YAML inválido: {{reason}}",
         "loadingYaml": "Carregando YAML…",
         "emptyTitle": "Nenhum fluxo carregado",
+        "emptyNew": "Novo fluxo",
+        "emptyOpen": "Abrir um fluxo",
         "emptyHint": "Crie um novo fluxo ou carregue um existente para começar",
         "notFoundTitle": "Fluxo não encontrado",
         "notFoundHint": "Este fluxo não existe ou não está disponível no seu workspace. Ele pode ter sido excluído ou o link ser de outro workspace.",
@@ -450,6 +454,10 @@
             "execFailedMsg": "O workflow terminou com erro",
             "execStopped": "Execução interrompida",
             "execStoppedMsg": "A execução foi cancelada",
+            "execStopUnconfirmed": "Cancelamento não confirmado",
+            "execStopUnconfirmedMsg": "O Parar veio antes de a execução começar e o servidor não confirmou o id a tempo: ela pode ter rodado. Confira em Execuções.",
+            "invalidDraftTitle": "Há campo com valor inválido",
+            "invalidDraftMsg": "Corrija antes de salvar ou executar: {{fields}}. O texto inválido não vai para o fluxo.",
             "execStopError": "Não foi possível cancelar a execução",
             "execStopErrorMsg": "O servidor não confirmou o cancelamento; a execução pode continuar rodando. Confira em Execuções.",
             "execStopping": "Interrompendo a execução",
@@ -481,6 +489,7 @@
             "runBlockedMissingBranch": "Aresta sem ramo saindo de uma Condição ou Switch — o destino rodaria sempre, seja qual for o resultado: {{edges}}. Escolha o ramo na aresta ou remova-a.",
             "missingBranchEdge": "\"{{source}}\" → \"{{target}}\" (ramos do nó: {{options}})",
             "runBlockedDanglingConnection": "Conexão para um passo que não existe: {{edges}}. Corrija o destino (aba Código) ou remova a conexão.",
+            "runBlockedLooseNodes": "Nó sem nenhuma ligação: {{nodes}}. Com arestas no fluxo, o servidor não executa nó solto (ele rodaria à parte, antes de tudo). Ligue-o ao fluxo ou remova-o.",
             "runBlockedCycle": "O fluxo tem um ciclo, e o motor não executa fluxo com ciclo: {{path}}. Remova uma das arestas do ciclo.",
             "decisionProblem": {
                 "QUESTIONS_NOT_OBJECT": "as perguntas devem ser um objeto id → { type, instructions, criteria }, não uma lista",
@@ -847,6 +856,7 @@
                 "exportedOutputs": "Campos de saída exportados",
                 "fieldNamePlaceholder": "nome do campo",
                 "jsonSchema": "JSON schema (opcional)",
+                "jsonSchemaInvalid": "Não é um objeto JSON — corrija ou apague; o Salvar fica bloqueado enquanto isso.",
                 "jsonSchemaHint": "Se fornecido, valida o payload no limite do fluxo.",
                 "rejectIfMissing": "Rejeitar execução se a entrada estiver ausente",
                 "mcpServer": "Servidor MCP",
