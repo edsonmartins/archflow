@@ -2425,6 +2425,18 @@
             }
         },
         "conversation": {
+            "stuckPending": "Not sent through the channel yet — it may be down.",
+            "resend": "Resend",
+            "channelDown": "This conversation's channel is down ({{status}}): the reply stays pending until it is back.",
+            "media": {
+                "image": "image",
+                "audio": "audio",
+                "video": "video",
+                "document": "document",
+                "sticker": "sticker",
+                "location": "location",
+                "file": "attachment"
+            },
             "delivery": {"pending": "Sending", "sent": "Sent", "delivered": "Delivered", "read": "Read", "failed": "Not delivered"},
             "subtitle": "Read the history, reply on the customer's channel or hand off to a human.",
             "transcript": "Messages",
@@ -2454,6 +2466,7 @@
                 "suspended": "suspended"
             },
             "sender": {
+                "fluxo": "Flow (automatic)",
                 "contato": "Customer",
                 "operador": "Operator",
                 "bot": "Bot",
