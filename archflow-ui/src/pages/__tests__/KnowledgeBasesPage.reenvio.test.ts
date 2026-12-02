@@ -11,6 +11,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { MantineProvider } from '@mantine/core'
 import { fireEvent, waitFor } from '@testing-library/dom'
+import { entrarComo } from '../../lib/__tests__/papeisDeTeste'
 
 const knowledgeApiMock = vi.hoisted(() => ({
   listBases: vi.fn(), createBase: vi.fn(), listDocuments: vi.fn(), getFile: vi.fn(),
@@ -196,5 +197,32 @@ describe('KnowledgeBasesPage — arquivo vazio (RCHFLW-194)', () => {
       color: 'red', title: 'knowledge.uploadFailed', message: 'knowledge.emptyFile',
     })))
     expect(knowledgeApiMock.upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('KnowledgeBasesPage — nome + Enter, Enter (RCHFLW-236)', () => {
+  it('cria uma base só', async () => {
+    knowledgeApiMock.createBase.mockReturnValue(new Promise(() => {}))
+    entrarComo('DESIGNER')
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(h(MantineProvider, null, h(MemoryRouter, null, h(KnowledgeBasesPage))))
+    })
+    await act(async () => { fireEvent.click(document.querySelector('[data-testid="knowledge-new-base"]')!) })
+    const nome = await waitFor(() => {
+      const found = document.querySelector('[data-testid="knowledge-new-base-name"]')
+      expect(found).not.toBeNull()
+      return found as HTMLInputElement
+    })
+    await act(async () => { fireEvent.change(nome, { target: { value: 'Políticas 2' } }) })
+
+    await act(async () => {
+      fireEvent.keyDown(nome, { key: 'Enter' })
+      fireEvent.keyDown(nome, { key: 'Enter' })
+    })
+
+    expect(knowledgeApiMock.createBase).toHaveBeenCalledTimes(1)
   })
 })

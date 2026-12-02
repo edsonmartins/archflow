@@ -2531,6 +2531,7 @@
         "status": "Status",
         "empty": "Nenhuma conversa encontrada.",
         "loadError": "Falha ao carregar conversas",
+        "createError": "Não foi possível iniciar a conversa.",
         "table": {
             "id": "ID",
             "user": "Usuário",

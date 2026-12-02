@@ -157,8 +157,12 @@ export default function KnowledgeBasesPage() {
         return () => window.clearInterval(timer)
     }, [jobs, selectedId, loadDetail, t])
 
+    // Trava síncrona (RCHFLW-236): nome + Enter, Enter criava duas bases com o mesmo nome — o estado `creating`
+    // só desabilita o botão no próximo render, e o Enter do campo não passa pelo botão.
+    const creatingRef = useRef(false)
     const createBase = async () => {
-        if (!newName.trim()) return
+        if (!newName.trim() || creatingRef.current) return
+        creatingRef.current = true
         setCreating(true)
         try {
             const base = await knowledgeApi.createBase(newName.trim())
@@ -170,6 +174,7 @@ export default function KnowledgeBasesPage() {
             notifications.show({ color: 'red', title: t('knowledge.createFailed'),
                 message: failure instanceof Error ? failure.message : String(failure) })
         } finally {
+            creatingRef.current = false
             setCreating(false)
         }
     }
@@ -566,7 +571,7 @@ export default function KnowledgeBasesPage() {
                         onChange={event => setNewName(event.currentTarget.value)}
                         onKeyDown={event => {
                             if (event.key === 'Enter') void createBase()
-                        }} data-autofocus />
+                        }} data-autofocus data-testid="knowledge-new-base-name" />
                     <Divider />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setCreateOpen(false)}>
