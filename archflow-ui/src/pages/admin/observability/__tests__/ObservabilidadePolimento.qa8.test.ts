@@ -78,7 +78,8 @@ describe('Visão geral — taxa de sucesso sem execuções terminadas', () => {
         apiMock.getOverview.mockResolvedValue({ ...VISAO, successRate: 0.5, errorRate: 0.5, finishedExecutionsToday: 2 })
         const ui = await montar(h(ObservabilityOverview))
 
-        await waitFor(() => ui.getByText('50.0%'))
+        // O #181 formata no separador do idioma (50,0% em pt-BR).
+        await waitFor(() => ui.getByText(/^50[.,]0%$/))
         expect(ui.queryByText('admin.observability.overview.noFinished')).toBeNull()
     })
 })
