@@ -67,15 +67,29 @@ export function rolesFromToken(token: string | null | undefined): string[] {
     }
 }
 
+/**
+ * Os papéis que valem agora: os do `/auth/me`, quando já carregou, e senão os do token. O servidor autoriza pelos
+ * papéis atuais do usuário (RCHFLW-186), e o token guarda os do login — rebaixado, o usuário seguia vendo os botões
+ * habilitados mesmo depois do F5, até o token renovar (QA8 AU-12). O `/auth/me` é relido a cada carga e a cada 403
+ * de permissão (ver auth-store).
+ */
+export function papeisAtuais(token: string | null | undefined, userRoles: readonly string[] | undefined): string[] {
+    return userRoles && userRoles.length > 0 ? [...userRoles] : rolesFromToken(token);
+}
+
+function useCurrentRoles(): string[] {
+    const token = useAuthStore((s) => s.token);
+    const userRoles = useAuthStore((s) => s.user?.roles);
+    return papeisAtuais(token, userRoles);
+}
+
 /** Hook: `can('workflow:update')` diz se o usuário logado pode fazer a ação. */
 export function usePermissions(): (permission: Permission) => boolean {
-    const token = useAuthStore((s) => s.token);
-    const roles = rolesFromToken(token);
+    const roles = useCurrentRoles();
     return (permission) => rolesGrant(roles, permission);
 }
 
 /** Hook: se o usuário logado tem o papel ADMIN (ver {@link rolesAreAdmin}). */
 export function useIsAdmin(): boolean {
-    const token = useAuthStore((s) => s.token);
-    return rolesAreAdmin(rolesFromToken(token));
+    return rolesAreAdmin(useCurrentRoles());
 }

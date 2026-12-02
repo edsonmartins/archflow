@@ -63,6 +63,9 @@ public class ApiKeyControllerImpl implements ApiKeyController {
                 .toList();
     }
 
+    /** O tamanho da coluna {@code api_keys.name}. */
+    public static final int MAX_NAME_LENGTH = 128;
+
     @Override
     public CreateApiKeyResponse createApiKey(String tenantId, String userId, CreateApiKeyRequest request) {
         // As anotações do DTO não são validadas por ninguém (não há @Valid no adaptador): sem estas
@@ -70,6 +73,10 @@ public class ApiKeyControllerImpl implements ApiKeyController {
         // criados calados. A mensagem volta legível pelo GlobalExceptionHandler (400).
         if (request == null || request.name() == null || request.name().isBlank()) {
             throw new IllegalArgumentException("API key name is required");
+        }
+        // A coluna é VARCHAR(128): um nome maior passava daqui e estourava no banco como 500 (QA8 AU-16).
+        if (request.name().trim().length() > MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException("API key name must have at most " + MAX_NAME_LENGTH + " characters");
         }
         if (request.scopes() == null || request.scopes().isEmpty()) {
             throw new IllegalArgumentException("At least one scope is required");

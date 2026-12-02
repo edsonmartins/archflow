@@ -246,6 +246,7 @@ export default function ScopedApiKeysPage() {
             <Modal opened={open} onClose={() => setOpen(false)} title={t('admin.tenant.scopedKeys.newTitle')}>
                 <Stack data-testid="scoped-key-dialog">
                     <TextInput label={t('admin.tenant.scopedKeys.form.name')} value={name} onChange={e => setName(e.currentTarget.value)}
+                               maxLength={128} /* a coluna do servidor (QA8 AU-16) */
                                data-testid="scoped-key-name" />
                     {nomeRepetido && (
                         <Alert color="yellow" variant="light" data-testid="scoped-key-name-repeated">
