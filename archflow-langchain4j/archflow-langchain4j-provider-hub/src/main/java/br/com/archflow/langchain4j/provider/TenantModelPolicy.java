@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Supplier;
 
 /**
  * Quais modelos um tenant pode usar — a restrição {@code allowedModels} do cadastro de tenants,
@@ -26,6 +27,10 @@ import java.util.TreeSet;
  *       ninguém escolheu e ninguém conferiu contra a lista.</li>
  *   <li>A comparação é pelo id exato (aparado): {@code openai/gpt-4o} e {@code gpt-4o} são modelos de
  *       providers diferentes.</li>
+ *   <li><b>Desligado na Configuração global vale para todos</b> (RCHFLW-248): um modelo que o
+ *       administrador da plataforma desligou ({@link #disabledModels()}) é recusado antes da regra do
+ *       tenant — inclusive para "nenhum tenant". Antes, desligar só tirava o modelo do seletor e o
+ *       fluxo que já o usava seguia rodando. Modelos fora do catálogo não são afetados.</li>
  * </ul>
  *
  * @since 1.0.0
@@ -45,6 +50,36 @@ public interface TenantModelPolicy {
     Optional<? extends Collection<String>> allowedModels(String tenantId);
 
     /**
+     * Os modelos desligados pelo administrador da plataforma (Configuração global) — recusados para
+     * qualquer tenant. Só os explicitamente desligados: um id fora do catálogo não entra aqui.
+     *
+     * @return ids desligados; vazio por padrão (testes, hosts sem catálogo global)
+     */
+    default Collection<String> disabledModels() {
+        return Set.of();
+    }
+
+    /**
+     * Esta política mais a lista de desligados da plataforma, lida a cada conferência (desligar vale na
+     * próxima execução, sem reiniciar e sem escapar pelo adapter em cache).
+     */
+    default TenantModelPolicy withDisabledModels(Supplier<? extends Collection<String>> disabled) {
+        TenantModelPolicy tenantRule = this;
+        return new TenantModelPolicy() {
+            @Override
+            public Optional<? extends Collection<String>> allowedModels(String tenantId) {
+                return tenantRule.allowedModels(tenantId);
+            }
+
+            @Override
+            public Collection<String> disabledModels() {
+                Collection<String> ids = disabled == null ? null : disabled.get();
+                return ids == null ? Set.of() : ids;
+            }
+        };
+    }
+
+    /**
      * Falha quando o tenant tem restrição e algum dos modelos não está nela.
      *
      * @param tenantId tenant da execução (pode ser {@code null} ou sentinela: aí não há restrição)
@@ -54,6 +89,22 @@ public interface TenantModelPolicy {
      * @throws IllegalStateException com prefixo {@code [LLM-MODELO]}, antes de qualquer requisição
      */
     default void check(String tenantId, String provider, List<String> models) {
+        // Primeiro a plataforma (RCHFLW-248): desligado na Configuração global não roda para ninguém.
+        Set<String> disabled = new TreeSet<>();
+        disabledModels().stream()
+                .filter(m -> m != null && !m.isBlank())
+                .map(String::trim)
+                .forEach(disabled::add);
+        if (!disabled.isEmpty()) {
+            for (String model : models) {
+                String id = model == null ? null : model.trim();
+                if (id != null && disabled.contains(id)) {
+                    throw new IllegalStateException("[LLM-MODELO] Model '" + id + "' (provider '" + provider
+                            + "') was disabled by the platform administrator (global configuration) and cannot "
+                            + "run for any tenant. Choose another model in the node or in the flow default.");
+                }
+            }
+        }
         if (TenantKeyResolver.isNoTenant(tenantId)) {
             return;
         }

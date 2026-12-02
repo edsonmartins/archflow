@@ -1382,15 +1382,47 @@ public class ArchflowBeanConfiguration {
      * conferidos na execução pelos dois caminhos de LLM: agentes ({@code llmConfigResolver}) e nós de
      * chat ({@code DefaultFlowStepFactory}). Sem cadastro (tenant desconhecido ou lista vazia) não há
      * restrição. Um produto com cadastro próprio sobrepõe o bean.
+     *
+     * <p>Antes da regra do tenant vale a da plataforma (RCHFLW-248): modelo desligado em
+     * /admin/global não executa para nenhum tenant — desligar só tirava o modelo do seletor, e o fluxo
+     * que já o usava seguia rodando.
      */
     @Bean
     @ConditionalOnMissingBean
     public br.com.archflow.langchain4j.provider.TenantModelPolicy tenantModelPolicy(
-            org.springframework.beans.factory.ObjectProvider<TenantControllerImpl> tenants) {
-        return tenantId -> {
+            org.springframework.beans.factory.ObjectProvider<TenantControllerImpl> tenants,
+            org.springframework.beans.factory.ObjectProvider<GlobalConfigControllerImpl> globalConfig,
+            @Value("${archflow.llm.model:gpt-4o-mini}") String platformModel) {
+        br.com.archflow.langchain4j.provider.TenantModelPolicy porTenant = tenantId -> {
             TenantControllerImpl controller = tenants.getIfAvailable();
             return controller == null ? java.util.Optional.empty() : controller.allowedModels(tenantId);
         };
+        return porTenant.withDisabledModels(() -> modelosDesligados(globalConfig.getIfAvailable(), platformModel));
+    }
+
+    /**
+     * Os ids desligados no catálogo da Configuração global (o que está no catálogo e não está entre os
+     * ativos). Modelo fora do catálogo não entra: o catálogo é a semente {@code archflow.llm.models}.
+     *
+     * <p>O padrão da plataforma ({@code archflow.llm.model}) nunca é recusado aqui: ele não pode mais ser
+     * desligado (RCHFLW-254), e um "desligado" gravado antes disso derrubaria todo nó que não diz o modelo.
+     */
+    static java.util.Set<String> modelosDesligados(GlobalConfigControllerImpl catalog, String platformModel) {
+        if (catalog == null) {
+            return java.util.Set.of();
+        }
+        java.util.Set<String> ativos = new java.util.HashSet<>();
+        catalog.activeModels().forEach(m -> ativos.add(m.id()));
+        java.util.Set<String> desligados = new java.util.HashSet<>();
+        catalog.getModels().forEach(m -> {
+            if (m.id() != null && !ativos.contains(m.id())) {
+                desligados.add(m.id());
+            }
+        });
+        if (platformModel != null) {
+            desligados.remove(platformModel.trim());
+        }
+        return desligados;
     }
 
     /**

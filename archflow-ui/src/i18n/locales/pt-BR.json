@@ -2850,6 +2850,7 @@
         "tenantIdRequired": "Informe o ID do tenant.",
         "tenantSuspended": "O tenant {{id}} está suspenso.",
         "adminOnly": "Só administradores podem fazer isso.",
-        "requiresPermission": "Seu papel não tem a permissão {{permission}} para esta ação."
+        "requiresPermission": "Seu papel não tem a permissão {{permission}} para esta ação.",
+        "modelDisabled": "O modelo {{model}} foi desligado pelo administrador da plataforma (Configuração global). Escolha outro modelo no nó ou no padrão do fluxo."
     }
 }
