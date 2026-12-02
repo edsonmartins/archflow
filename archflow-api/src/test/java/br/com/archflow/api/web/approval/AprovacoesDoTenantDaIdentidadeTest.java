@@ -156,6 +156,23 @@ class AprovacoesDoTenantDaIdentidadeTest {
         }
 
         @Test
+        @DisplayName("RCHFLW-232 (QA8 EX-13): ADMIN de tenant cliente — 'all' é o próprio tenant, outro tenant 403")
+        void adminDeTenantClienteNaoCruzaTenants() throws Exception {
+            String adminA = token("tenant-a", "ADMIN");
+            assertThat(ids(como(adminA, get("/api/approvals/pending").param("tenantId", "all"))
+                    .andExpect(status().isOk()))).containsExactly("req-a");
+            como(adminA, get("/api/approvals/pending").param("tenantId", "tenant-b")).andExpect(status().isForbidden());
+            como(adminA, get("/api/approvals/req-b")).andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("ADMIN do tenant padrão continua admin da plataforma")
+        void adminDoTenantPadraoVeTodos() throws Exception {
+            assertThat(ids(como(token(null, "ADMIN"), get("/api/approvals/pending").param("tenantId", "all"))
+                    .andExpect(status().isOk()))).containsExactlyInAnyOrder("req-a", "req-b");
+        }
+
+        @Test
         @DisplayName("'all' sem papel admin → 403; com ADMIN → as de todos")
         void todosSoParaAdmin() throws Exception {
             assertThat(json(como(token("tenant-a", "VIEWER"),
@@ -164,7 +181,7 @@ class AprovacoesDoTenantDaIdentidadeTest {
             como(token("tenant-a", "EDITOR"), get("/api/approvals/pending/count").param("tenantId", "all"))
                     .andExpect(status().isForbidden());
 
-            assertThat(ids(como(token("tenant-a", "ADMIN"),
+            assertThat(ids(como(token("tenant-a", "SUPERADMIN"),
                     get("/api/approvals/pending").param("tenantId", "all")).andExpect(status().isOk())))
                     .containsExactlyInAnyOrder("req-a", "req-b");
             assertThat(json(como(token("tenant-a", "ROLE_SUPERADMIN"),
@@ -209,11 +226,11 @@ class AprovacoesDoTenantDaIdentidadeTest {
             como(token("tenant-a", "VIEWER"), get("/api/approvals/req-b").param("tenantId", "all"))
                     .andExpect(status().isForbidden());
 
-            assertThat(json(como(token("tenant-a", "ADMIN"),
+            assertThat(json(como(token("tenant-a", "SUPERADMIN"),
                     get("/api/approvals/req-b").param("tenantId", "all")).andExpect(status().isOk()))
                     .get("tenantId").asText()).isEqualTo("tenant-b");
             // Sem pedir "all", nem o admin vê fora do próprio tenant: a ausência é o tenant dele.
-            como(token("tenant-a", "ADMIN"), get("/api/approvals/req-b")).andExpect(status().isNotFound());
+            como(token("tenant-a", "SUPERADMIN"), get("/api/approvals/req-b")).andExpect(status().isNotFound());
         }
     }
 
@@ -264,7 +281,7 @@ class AprovacoesDoTenantDaIdentidadeTest {
         @Test
         @DisplayName("admin decide o pedido de outro tenant que abriu na visão de todos")
         void adminDecideOutroTenant() throws Exception {
-            como(token("tenant-a", "ADMIN"), decidir("req-b",
+            como(token("tenant-a", "SUPERADMIN"), decidir("req-b",
                     "{\"decision\":\"REJECTED\",\"tenantId\":\"tenant-b\"}"))
                     .andExpect(status().isOk());
 

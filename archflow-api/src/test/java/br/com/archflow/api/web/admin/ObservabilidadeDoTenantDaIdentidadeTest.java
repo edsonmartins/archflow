@@ -164,7 +164,7 @@ class ObservabilidadeDoTenantDaIdentidadeTest {
                     get("/api/admin/observability/traces").param("tenantId", "tenant-b"))
                     .andExpect(status().isForbidden());
 
-            assertThat(valores(como(token("tenant-a", "ADMIN"),
+            assertThat(valores(como(token("tenant-a", "SUPERADMIN"),
                     get("/api/admin/observability/traces").param("tenantId", "all"))
                     .andExpect(status().isOk()), "traceId")).containsExactlyInAnyOrder("trace-a", "trace-b");
         }
@@ -208,7 +208,7 @@ class ObservabilidadeDoTenantDaIdentidadeTest {
             como(token("tenant-a", "VIEWER"), get("/api/admin/observability/audit").param("tenantId", "all"))
                     .andExpect(status().isForbidden());
 
-            assertThat(valores(como(token("tenant-a", "ADMIN"),
+            assertThat(valores(como(token("tenant-a", "SUPERADMIN"),
                     get("/api/admin/observability/audit").param("tenantId", "all"))
                     .andExpect(status().isOk()), "userId")).containsExactlyInAnyOrder("evt-a", "evt-b");
         }
@@ -224,7 +224,7 @@ class ObservabilidadeDoTenantDaIdentidadeTest {
                     get("/api/admin/observability/audit/export").param("tenantId", "all"))
                     .andExpect(status().isForbidden());
 
-            String todos = csv(como(token("tenant-a", "ADMIN"),
+            String todos = csv(como(token("tenant-a", "SUPERADMIN"),
                     get("/api/admin/observability/audit/export").param("tenantId", "all"))
                     .andExpect(status().isOk()));
             assertThat(todos).contains("evt-a").contains("evt-b");
@@ -244,7 +244,7 @@ class ObservabilidadeDoTenantDaIdentidadeTest {
             como(token("tenant-a", "VIEWER"), get("/api/admin/observability/running").param("tenantId", "all"))
                     .andExpect(status().isForbidden());
 
-            assertThat(valores(como(token("tenant-a", "ADMIN"),
+            assertThat(valores(como(token("tenant-a", "SUPERADMIN"),
                     get("/api/admin/observability/running").param("tenantId", "all"))
                     .andExpect(status().isOk()), "flowId")).containsExactlyInAnyOrder("run-a", "run-b");
         }
@@ -278,7 +278,7 @@ class ObservabilidadeDoTenantDaIdentidadeTest {
         void cancelPermitido() throws Exception {
             como(token("tenant-a", "EDITOR"), post("/api/admin/observability/running/run-a/cancel"))
                     .andExpect(status().isNoContent());
-            como(token("tenant-a", "ADMIN"),
+            como(token("tenant-a", "SUPERADMIN"),
                     post("/api/admin/observability/running/run-b/cancel").param("tenantId", "all"))
                     .andExpect(status().isNoContent());
 
@@ -326,7 +326,7 @@ class ObservabilidadeDoTenantDaIdentidadeTest {
         @Test
         @DisplayName("ADMIN/SUPERADMIN → 200 com o agregado, com ou sem 'all'")
         void adminVe() throws Exception {
-            JsonNode snap = corpo(como(token("tenant-a", "ADMIN"),
+            JsonNode snap = corpo(como(token("tenant-a", "SUPERADMIN"),
                     get("/api/admin/observability/metrics").param("tenantId", "all"))
                     .andExpect(status().isOk()));
             assertThat(snap.get("counters").get("tool_calls_reiniciar_servico").asLong()).isEqualTo(1);
