@@ -24,7 +24,7 @@ vi.mock('../../../../services/admin-api', () => ({
   userApi: userApiMock,
   invitationLink: (token: string) => `http://localhost/accept-invite?token=${encodeURIComponent(token)}`,
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../../../lib/confirm', () => ({ confirmAction: vi.fn() }))
 
 import UserManagement from '../UserManagement'
@@ -181,5 +181,30 @@ describe('UserManagement — usuários reais do workspace', () => {
 
     expect(byTestId('users-error')!.textContent).toContain('require the ADMIN role')
     expect(byTestId('user-list')!.querySelectorAll('tbody tr')).toHaveLength(0)
+  })
+})
+
+describe('UserManagement — duplo clique no convite (RCHFLW-236)', () => {
+  it('dois cliques em Enviar convite geram um convite só, e o lugar do botão passa a ser Copiar link', async () => {
+    let resolver: (v: unknown) => void = () => {}
+    userApiMock.invite.mockReturnValue(new Promise((r) => { resolver = r }))
+    await render()
+    await fillInvite('viewer.teste@example.com', 'admin.tenant.users.roles.VIEWER')
+
+    await click(byTestId('invite-send'))
+    await click(byTestId('invite-send'))
+    expect(userApiMock.invite).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      resolver({
+        user: { id: 'user-2', name: 'v', email: 'viewer.teste@example.com', role: 'VIEWER', status: 'invited',
+          lastAccessAt: null, invitationExpiresAt: '2026-11-28T12:00:00Z' },
+        invitationToken: 'user-2.SEGREDO', expiresAt: '2026-11-28T12:00:00Z',
+      })
+    })
+    await waitFor('invite-link')
+    // O último botão do grupo (à direita, onde estava o Enviar convite) é o Copiar link, não o Concluir.
+    const botoes = byTestId('invite-link')!.querySelectorAll('button')
+    expect(botoes[botoes.length - 1].getAttribute('data-testid')).toBe('invite-copy')
   })
 })

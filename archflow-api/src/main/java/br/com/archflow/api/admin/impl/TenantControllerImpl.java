@@ -1,6 +1,7 @@
 package br.com.archflow.api.admin.impl;
 
 import br.com.archflow.api.admin.TenantController;
+import br.com.archflow.api.admin.dto.GlobalConfigDto.PlanDefaultsDto;
 import br.com.archflow.api.admin.dto.TenantDto;
 import br.com.archflow.api.admin.dto.TenantDto.*;
 import br.com.archflow.api.audit.AuditTrail;
@@ -28,6 +29,8 @@ public class TenantControllerImpl implements TenantController {
      * cadastro, que nasce zerado: nunca um número de demonstração.
      */
     private volatile Function<String, TenantUsageDto> usoMedido;
+    /** {@code archflow.admin.impersonation.enabled}, só repassado nos totais (RCHFLW-198). */
+    private volatile boolean impersonationEnabled;
 
     /** No-arg constructor seeds demo tenants — used by tests / dev profile. */
     public TenantControllerImpl() {
@@ -52,6 +55,20 @@ public class TenantControllerImpl implements TenantController {
         }
     }
 
+    /**
+     * Os padrões de plano do {@code /admin/global} ({@code plano → padrões}). A página promete
+     * "Limites iniciais dos novos tenants de cada plano", mas a criação sem limites usava um conjunto
+     * fixo (100 / 1.000.000 / 5 / 3) para qualquer plano (RCHFLW-178). Sem fonte, ou para um plano sem
+     * padrão gravado, o conjunto fixo continua valendo.
+     */
+    private volatile Function<String, Optional<PlanDefaultsDto>> planDefaults = plan -> Optional.empty();
+
+    public void setPlanDefaults(Function<String, Optional<PlanDefaultsDto>> planDefaults) {
+        if (planDefaults != null) {
+            this.planDefaults = planDefaults;
+        }
+    }
+
     /** Audit event producer (tenant lifecycle) — optional, no-op default. */
     public void setAuditTrail(AuditTrail auditTrail) {
         if (auditTrail != null) {
@@ -65,6 +82,15 @@ public class TenantControllerImpl implements TenantController {
      */
     public void setUsoMedido(Function<String, TenantUsageDto> usoMedido) {
         this.usoMedido = usoMedido;
+    }
+
+    /**
+     * Se este servidor aceita a personificação ({@code archflow.admin.impersonation.enabled}). Quem
+     * decide é o {@code ImpersonationFilter}; aqui o valor só segue nos totais, para a lista de tenants
+     * não oferecer um "Entrar" que o servidor vai recusar (RCHFLW-198).
+     */
+    public void setImpersonationEnabled(boolean impersonationEnabled) {
+        this.impersonationEnabled = impersonationEnabled;
     }
 
     /** O cadastro com o uso medido no lugar do guardado. */
@@ -110,7 +136,7 @@ public class TenantControllerImpl implements TenantController {
         }
         int execToday = usos.stream().mapToInt(u -> u != null ? u.executionsToday() : 0).sum();
         long tokensMonth = usos.stream().mapToLong(u -> u != null ? u.tokensThisMonth() : 0).sum();
-        return new TenantStatsDto((int) active, (int) trial, execToday, tokensMonth);
+        return new TenantStatsDto((int) active, (int) trial, execToday, tokensMonth, impersonationEnabled);
     }
 
     @Override
@@ -121,8 +147,10 @@ public class TenantControllerImpl implements TenantController {
             throw new IllegalArgumentException("tenantId is required");
         }
         log.info("Creating tenant: {} ({})", request.name(), request.tenantId());
-        var limits = request.limits() != null ? request.limits() :
-                new TenantLimitsDto(100, 1_000_000, 5, 3, List.of(), List.of());
+        var limits = request.limits() != null ? request.limits() : planDefaults.apply(request.plan())
+                .map(p -> new TenantLimitsDto(p.executionsPerDay(), p.tokensPerMonth(), p.maxWorkflows(),
+                        p.maxUsers(), List.of(), List.of()))
+                .orElseGet(() -> new TenantLimitsDto(100, 1_000_000, 5, 3, List.of(), List.of()));
         var usage = new TenantUsageDto(0, 0, 0, 0);
         // A lista que vale é a de cima (allowedModels); a de limits é aceita só quando a de cima não veio,
         // para um cliente da API que só preencheu os limites não perder a restrição.

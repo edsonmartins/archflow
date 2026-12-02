@@ -17,8 +17,18 @@ interface WorkflowState {
     executions: ExecutionSummary[];
     loading: boolean;
     error: string | null;
+    /**
+     * O estado da lista `workflows`, escrito só pelo fetchWorkflows (RCHFLW-208). `loading`/`error` são do store
+     * inteiro — qualquer ação os mexe —, e o copiloto precisa saber se a lista que ele vê é a de verdade antes de
+     * afirmar um total: lista vazia por carregamento ou falha não é "0 fluxos".
+     */
+    workflowsStatus: 'idle' | 'loading' | 'loaded' | 'failed';
 
-    fetchWorkflows: () => Promise<void>;
+    /**
+     * `force`: pede de novo mesmo com uma leitura em voo — quem acabou de criar um fluxo no servidor precisa da
+     * lista de depois do POST, e a leitura em voo pode ser de antes. Só a resposta do pedido mais recente vale.
+     */
+    fetchWorkflows: (opts?: { force?: boolean }) => Promise<void>;
     /**
      * Devolve o desfecho deste fetch. Quem precisa saber se o fluxo carregou (o editor) julga por ele, não por
      * `error`: esse campo é do store inteiro, e um fetchWorkflows que falha em paralelo (a busca global e o
@@ -51,34 +61,42 @@ interface WorkflowState {
 // context) ask for the workflow list on mount — collapse concurrent
 // requests into a single GET instead of firing one per consumer.
 let workflowsFetchInFlight: Promise<void> | null = null;
+/** O pedido de lista mais recente: a resposta de um anterior (ex.: de antes de um POST) não sobrescreve a dele. */
+let workflowsRequestSeq = 0;
 
 // Fluxos e execuções são do tenant da requisição (RCHFLW-73). Cada troca de personificação inicia uma
 // "geração"; uma resposta pedida na geração anterior é do tenant anterior e é descartada, em vez de
 // repovoar a lista do tenant novo com fluxos que ali respondem 404.
 let tenantGeneration = 0;
 
-export const useWorkflowStore = create<WorkflowState>((set) => ({
+export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     workflows: [],
     currentWorkflow: null,
     executions: [],
     loading: false,
     error: null,
+    workflowsStatus: 'idle',
 
-    fetchWorkflows: async () => {
-        if (workflowsFetchInFlight) return workflowsFetchInFlight;
-        set({ loading: true, error: null });
+    fetchWorkflows: async (opts) => {
+        if (workflowsFetchInFlight && opts?.force !== true) return workflowsFetchInFlight;
+        const seq = ++workflowsRequestSeq;
+        // Uma lista já carregada continua valendo enquanto se relê: é a que a tela mostra (RCHFLW-208).
+        const keepLoaded = () => get().workflowsStatus === 'loaded';
+        set({ loading: true, error: null, workflowsStatus: keepLoaded() ? 'loaded' : 'loading' });
         const generation = tenantGeneration;
+        const current = () => generation === tenantGeneration && seq === workflowsRequestSeq;
         workflowsFetchInFlight = (async () => {
             try {
                 const workflows = await workflowApi.list();
-                if (generation === tenantGeneration) set({ workflows, loading: false });
+                if (current()) set({ workflows, loading: false, workflowsStatus: 'loaded' });
             } catch (e) {
-                if (generation === tenantGeneration) {
-                    set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load workflows' });
+                if (current()) {
+                    set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load workflows',
+                        workflowsStatus: keepLoaded() ? 'loaded' : 'failed' });
                 }
             } finally {
-                // Só limpa o pedido da própria geração: o de um tenant anterior já foi substituído.
-                if (generation === tenantGeneration) workflowsFetchInFlight = null;
+                // Só limpa o pedido mais recente da própria geração: o de um tenant anterior já foi substituído.
+                if (current()) workflowsFetchInFlight = null;
             }
         })();
         return workflowsFetchInFlight;
@@ -116,6 +134,8 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
                 }],
                 loading: false,
             }));
+            // Uma leitura em voo pode ser de antes do POST e sobrescreveria a lista sem este fluxo (RCHFLW-208).
+            if (get().workflowsStatus === 'loaded') get().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a que já tem o fluxo */ });
             return created;
         } catch (e) {
             set({ loading: false, error: e instanceof Error ? e.message : 'Failed to create workflow' });
@@ -220,10 +240,25 @@ export const useWorkflowStore = create<WorkflowState>((set) => ({
  * lista, o fluxo aberto e as execuções. Limpa tudo e recarrega a lista — a busca do layout e o
  * copiloto a leem sem remontar, e mostrariam os fluxos do outro tenant até um F5.
  */
+/**
+ * Ao sair (logout), a lista, o fluxo aberto e as execuções são de quem saiu. O logout não recarrega a página: sem
+ * isto, quem entrasse na mesma aba via a lista do usuário anterior — e o copiloto a tratava como carregada
+ * (RCHFLW-208). Como na troca de tenant, mas sem recarregar: não há sessão para pedir a lista.
+ */
+export function onSessionEnded(): void {
+    tenantGeneration += 1;
+    workflowsFetchInFlight = null;
+    useWorkflowStore.setState({
+        workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle',
+    });
+}
+
 export function onTenantChanged(): void {
     tenantGeneration += 1;
     workflowsFetchInFlight = null;
-    useWorkflowStore.setState({ workflows: [], currentWorkflow: null, executions: [], loading: false, error: null });
+    useWorkflowStore.setState({
+        workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle',
+    });
     useWorkflowStore.getState().fetchWorkflows().catch(() => { /* a página que precisar mostra o erro */ });
 }
 

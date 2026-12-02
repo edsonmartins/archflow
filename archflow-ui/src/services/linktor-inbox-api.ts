@@ -1,4 +1,5 @@
 import { api, ApiError } from './api'
+import { mensagemDoErro } from '../lib/errorMessage'
 
 /**
  * Formas cruas do Linktor, como o backend as repassa (sem o envelope `{success, data}`). O Linktor
@@ -39,7 +40,15 @@ export type MensagemDoInbox = {
     remetente: RemetenteDoLinktor
     conteudo: string
     criadaEm: string | null
+    /**
+     * O `status` da mensagem no Linktor (`MessageStatus`): pending → sent → delivered → read, ou failed. O canal
+     * (ex.: o WhatsApp pelo bridge) é quem confirma entregue/lida. Valor fora dessa lista fica `null`.
+     */
+    entrega: EntregaDaMensagem | null
 }
+
+export type EntregaDaMensagem = 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
+const ENTREGAS: ReadonlySet<string> = new Set<EntregaDaMensagem>(['pending', 'sent', 'delivered', 'read', 'failed'])
 
 /** Um usuário do Linktor que pode receber a conversa (`GET /users`, `UserResponse`). */
 export type OperadorDoLinktor = {
@@ -102,6 +111,7 @@ export function mensagemDoLinktor(raw: LinktorMessage): MensagemDoInbox {
         remetente: REMETENTES[String(raw.sender_type ?? '')] ?? 'desconhecido',
         conteudo: typeof raw.content === 'string' ? raw.content : '',
         criadaEm: texto(raw.created_at),
+        entrega: ENTREGAS.has(String(raw.status)) ? raw.status as EntregaDaMensagem : null,
     }
 }
 
@@ -163,6 +173,15 @@ export function linktorRecusouListarUsuarios(e: unknown): boolean {
  */
 export function linktorRecusouCredenciais(e: unknown): boolean {
     return statusDoLinktor(e) === 401
+}
+
+/**
+ * A integração está desligada neste tenant: o backend responde 503 com a frase dele, em inglês ("Linktor
+ * integration is disabled; ..."). Não é falha — as telas mostram o aviso traduzido com o atalho para a
+ * configuração. Compartilhado pelo Inbox e pela conversa (RCHFLW-188: a conversa mostrava a frase crua).
+ */
+export function linktorDesligado(erro: unknown): boolean {
+    return /disabled/i.test(mensagemDoErro(erro))
 }
 
 export const linktorInboxApi = {

@@ -11,7 +11,7 @@ import type { FieldProps } from './FieldProps'
  * pessoa estava escrevendo.
  */
 function JsonField({
-  label, hint, value, onValid, minRows = 4, required = false,
+  label, hint, value, onValid, minRows = 4, required = false, textTemplate = false,
 }: {
   label: string
   hint?: string
@@ -20,9 +20,17 @@ function JsonField({
   minRows?: number
   /** O motor recusa o nó sem o campo; o Executar do editor confere antes (runReadiness). */
   required?: boolean
+  /**
+   * Aceita também um modelo de texto (RCHFLW-218). O estado da decisão é um modelo: o motor resolve uma String
+   * (`${x}` inteiro vira o valor; texto misto é interpolado), um objeto ou uma lista (StateTemplate.resolve). O
+   * campo só aceitava JSON, e quem seguia a dica e escrevia `${id}` levava "JSON inválido". Texto que não começa
+   * com `{` nem `[` é guardado como está; o que começa com eles continua exigindo JSON válido.
+   */
+  textTemplate?: boolean
 }) {
   const { t } = useTranslation()
-  const external = value === undefined ? '' : JSON.stringify(value, null, 2)
+  const external = value === undefined ? ''
+    : textTemplate && typeof value === 'string' ? value : JSON.stringify(value, null, 2)
   const [draft, setDraft] = useState(external)
   const [error, setError] = useState<string | null>(null)
 
@@ -39,6 +47,7 @@ function JsonField({
         const text = e.currentTarget.value
         setDraft(text)
         if (text.trim() === '') { setError(null); onValid(undefined); return }
+        if (textTemplate && !/^[[{]/.test(text.trim())) { setError(null); onValid(text); return }
         try {
           onValid(JSON.parse(text))
           setError(null)
@@ -144,6 +153,7 @@ export function DecisionFields({ nodeData, update }: FieldProps) {
         value={getConfig(nodeData, 'state', undefined as unknown)}
         onValid={v => update('state', v)}
         minRows={3}
+        textTemplate
       />
       <TextInput
         label={f('decisionPrimary')}

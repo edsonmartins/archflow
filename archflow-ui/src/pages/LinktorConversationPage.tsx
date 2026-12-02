@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
     Alert, Badge, Box, Button, Group, NativeSelect, Paper, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput,
     ThemeIcon,
 } from '@mantine/core'
 import {
-    IconArrowLeft, IconCircleCheck, IconHeadset, IconInfoCircle, IconMessages, IconSend, IconUser, IconUserShare,
+    IconAlertTriangle, IconArrowLeft, IconCheck, IconChecks, IconCircleCheck, IconClock, IconHeadset, IconInfoCircle,
+    IconMessages, IconPlugConnectedX, IconSend, IconUser, IconUserShare,
 } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import {
     conversaEncerrada,
+    linktorDesligado,
     linktorInboxApi,
     linktorRecusouCredenciais,
     linktorRecusouListarUsuarios,
@@ -38,6 +40,9 @@ import { canalDoLinktor } from '../components/linktor/canal'
  * {@code POST /conversations/:id/messages}), assign the conversation
  * to a human operator, or mark it resolved.</p>
  */
+/** Uma conversa ao vivo: a resposta do cliente aparece em poucos segundos (RCHFLW-217). */
+export const CONVERSATION_POLL_MS = 5_000
+
 export default function LinktorConversationPage() {
     const { t, i18n } = useTranslation()
     // /api/admin/linktor/** fala com o Linktor usando a chave guardada: o servidor exige o papel ADMIN
@@ -46,6 +51,7 @@ export default function LinktorConversationPage() {
     const missing = isAdmin ? null : 'ADMIN' as const
     const locale = i18n.resolvedLanguage ?? i18n.language
     const { id = '' } = useParams()
+    const navigate = useNavigate()
     const [conv, setConv]         = useState<ConversaDoInbox | null>(null)
     const [messages, setMessages] = useState<MensagemDoInbox[]>([])
     const [loading, setLoading]   = useState(true)
@@ -75,6 +81,21 @@ export default function LinktorConversationPage() {
         }
     }
     useEffect(() => { load() }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    // A conversa só carregava ao abrir: a resposta do cliente no WhatsApp chegava ao Linktor e quem atendia não a
+    // via sem clicar em Atualizar (RCHFLW-217). Relê em segundo plano, como a fila de aprovações: sem o carregando,
+    // e uma falha não apaga o que está na tela — quem diz o erro é o Atualizar. O rascunho da resposta fica intacto.
+    // Com a aba do navegador escondida, não relê.
+    useEffect(() => {
+        let cancelled = false
+        const poll = setInterval(() => {
+            if (document.visibilityState === 'hidden') return
+            Promise.all([linktorInboxApi.getConversation(id), linktorInboxApi.listMessages(id)])
+                .then(([c, ms]) => { if (!cancelled) { setConv(c); setMessages(ms) } })
+                .catch(() => { /* a próxima leitura tenta de novo */ })
+        }, CONVERSATION_POLL_MS)
+        return () => { cancelled = true; clearInterval(poll) }
+    }, [id])
 
     useEffect(() => {
         linktorInboxApi.listUsers()
@@ -167,7 +188,19 @@ export default function LinktorConversationPage() {
                 }
             />
 
-            {error && <Alert color="red" variant="light" title={t('linktor.config.title')}>{error}</Alert>}
+            {error && (linktorDesligado(error) ? (
+                // Integração desligada: o mesmo aviso traduzido do Inbox, não a frase do backend em inglês
+                // (RCHFLW-188) — quem chega por um link velho fica sabendo por quê e onde ligar.
+                <Alert color="blue" variant="light" icon={<IconPlugConnectedX size={18} />}
+                       title={t('linktor.inbox.disabledTitle')} data-testid="linktor-conversation-disabled">
+                    <Group justify="space-between" wrap="wrap" gap="sm">
+                        <Text size="sm">{t('linktor.inbox.disabledBody')}</Text>
+                        <Button size="xs" variant="light" onClick={() => navigate('/admin/linktor')}>
+                            {t('linktor.inbox.openConfig')}
+                        </Button>
+                    </Group>
+                </Alert>
+            ) : <Alert color="red" variant="light" title={t('linktor.config.title')}>{error}</Alert>)}
 
             <Group align="flex-start" gap="lg" wrap="wrap">
                 {/* Transcript + composer */}
@@ -233,6 +266,8 @@ export default function LinktorConversationPage() {
                                                         {content}
                                                     </Text>
                                                 </Box>
+                                                {/* O que o operador e o bot mandaram: chegou ao cliente? (RCHFLW-224) */}
+                                                {mine && m.entrega && <EntregaDaMensagemLinha entrega={m.entrega} />}
                                             </Stack>
                                         </Group>
                                     )
@@ -357,3 +392,24 @@ export default function LinktorConversationPage() {
 
 /** Status do Linktor: open, pending, resolved, closed. */
 const statusColor = (s: string) => (conversaEncerrada(s) ? 'green' : s === 'pending' ? 'blue' : 'yellow')
+
+/** Como cada status do Linktor aparece: ícone, cor e a frase. Lida em azul, como os dois tiques de quem usa o WhatsApp. */
+const ENTREGA_VISUAL = {
+    pending:   { Icone: IconClock,         cor: 'dimmed' },
+    sent:      { Icone: IconCheck,         cor: 'dimmed' },
+    delivered: { Icone: IconChecks,        cor: 'dimmed' },
+    read:      { Icone: IconChecks,        cor: 'blue' },
+    failed:    { Icone: IconAlertTriangle, cor: 'red' },
+} as const
+
+function EntregaDaMensagemLinha({ entrega }: { entrega: keyof typeof ENTREGA_VISUAL }) {
+    const { t } = useTranslation()
+    const { Icone, cor } = ENTREGA_VISUAL[entrega]
+    return (
+        <Group gap={4} wrap="nowrap" data-testid="lk-message-delivery" data-status={entrega}>
+            <Icone size={13} aria-hidden color={cor === 'dimmed' ? 'var(--mantine-color-dimmed)'
+                : `var(--mantine-color-${cor}-filled)`} />
+            <Text size="xs" c={cor}>{t(`linktor.conversation.delivery.${entrega}`)}</Text>
+        </Group>
+    )
+}

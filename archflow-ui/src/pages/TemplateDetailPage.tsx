@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useWorkflowStore } from '../stores/workflow-store';
 import { useTranslation } from 'react-i18next';
 import {
     ActionIcon,
@@ -37,10 +38,14 @@ import { PageHeader } from '../components/PageHeader';
 import { SectionCard } from '../components/SectionCard';
 import { StatCard } from '../components/admin/StatCard';
 import EmptyState from '../components/EmptyState';
-import { categoriaVisivel, rotuloDaComplexidade } from '../components/templates/categoria';
+import {
+    categoriaVisivel, nomeDaCopia, roteadoresSemConfiguracao, rotuloDaComplexidade,
+} from '../components/templates/categoria';
+import { workflowApi } from '../services/api';
 import { NODE_CATEGORIES } from '../components/FlowCanvas/constants';
 import { canvasToDocumentSteps } from '../components/FlowCanvas/workflowSerde';
 import { usePermissions } from '../lib/permissions';
+import { TemplateInstallModal } from '../components/templates/TemplateInstallModal';
 
 export default function TemplateDetailPage() {
     const { id } = useParams<{ id: string }>();
@@ -53,6 +58,9 @@ export default function TemplateDetailPage() {
     );
     const [cloning, setCloning] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [installOpen, setInstallOpen] = useState(false);
+    const [installing, setInstalling] = useState(false);
+    const [installError, setInstallError] = useState<string | null>(null);
 
     // If the user navigated directly to the detail url without hitting the
     // list first the cache may be cold — kick off a preload and update. Roda
@@ -105,6 +113,7 @@ export default function TemplateDetailPage() {
     const unsupported = template.unsupportedNodeTypes ?? [];
     const unsupportedSet = new Set(unsupported);
     const unverified = template.unsupportedNodeTypes === undefined && steps.length > 0;
+    const roteadores = roteadoresSemConfiguracao(steps);
     const stepUnsupported = (s: { componentId?: string; type?: string }) =>
         unsupportedSet.has((s.componentId || s.type || '').toLowerCase());
     // O bloco convida a colar: precisa ser o documento canônico (config em `configuration`, arestas
@@ -113,23 +122,82 @@ export default function TemplateDetailPage() {
     const workflowJson = JSON.stringify(
         { steps: canvasToDocumentSteps(steps, template.connections ?? []) }, null, 2);
 
+    // Template do backend (SPI): vai pelo /install, o único caminho que aplica os parâmetros; o clone gravava o grafo
+    // resolvido com os defaults e o knowledgeBaseId ficava vazio (RCHFLW-204). Os locais seguem pelo clone.
+    const installable = Array.isArray(template.parameters);
+
+    // Os nomes que já existem, para a cópia não repetir um. Sem a lista (falha ao ler), a cópia sai com o primeiro
+    // nome — o mesmo conselho best-effort do aviso de nome repetido do editor.
+    const copyName = async () => {
+        const existentes = await workflowApi.list().then((ws) => ws.map((w) => w.name ?? ''), () => []);
+        return nomeDaCopia(template.name, existentes, t);
+    };
+
+    // A mensagem diz o caminho que criou o fluxo: "clonado" no clone; no install foi o servidor, com os parâmetros
+    // do formulário (RCHFLW-204).
+    const opened = (name: string, workflowId: string, messageKey: string) => {
+        notifications.show({
+            title: t('templates.detail.created'),
+            message: t(messageKey, { name }),
+            color: 'teal',
+            icon: <IconCheck size={16} />,
+        });
+        navigate(`/editor/${workflowId}`);
+    };
+
     const handleClone = async () => {
         setCloning(true);
         setError(null);
         try {
-            const created = await templateApi.clone(template.id);
-            notifications.show({
-                title: t('templates.detail.created'),
-                message: t('templates.detail.createdMsg', { name: template.name }),
-                color: 'teal',
-                icon: <IconCheck size={16} />,
-            });
-            navigate(`/editor/${created.id}`);
+            const name = await copyName();
+            const created = await templateApi.clone(template.id, { name });
+            opened(name, created.id, 'templates.detail.createdMsg');
+            // O fluxo novo entra na lista que o copiloto e a busca leem (RCHFLW-208).
+            useWorkflowStore.getState().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a anterior */ });
         } catch (e) {
             setError(e instanceof Error ? e.message : t('templates.detail.cloneFailed'));
         } finally {
             setCloning(false);
         }
+    };
+
+    const handleInstall = async (parameters: Record<string, unknown>) => {
+        setInstalling(true);
+        setInstallError(null);
+        try {
+            const name = await copyName();
+            const installed = await templateApi.install(template.id, { name, parameters });
+            setInstallOpen(false);
+            // O fluxo novo entra na lista que o copiloto e a busca leem (RCHFLW-208).
+            useWorkflowStore.getState().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a anterior */ });
+            opened(name, installed.workflowId, 'templates.install.createdMsg');
+            // O servidor verifica o grafo já com os parâmetros escolhidos; se ainda sobrou nó sem executor, a lista
+            // dele é a que vale — antes era descartada aqui e o aviso não aparecia em lugar nenhum (RCHFLW-204).
+            const gaps = installed.unsupportedNodeTypes ?? [];
+            if (gaps.length > 0) {
+                notifications.show({
+                    title: t('templates.detail.unsupportedTitle'),
+                    message: t('templates.install.unsupportedMsg', { types: gaps.join(', ') }),
+                    color: 'orange',
+                    icon: <IconAlertTriangle size={16} />,
+                    autoClose: false,
+                });
+            }
+        } catch (e) {
+            // A mensagem do servidor (ex.: 400 "Required parameter ... is missing") fica no formulário, aberto.
+            setInstallError(e instanceof Error ? e.message : t('templates.install.failed'));
+        } finally {
+            setInstalling(false);
+        }
+    };
+
+    const handleUse = () => {
+        if (!installable) {
+            void handleClone();
+            return;
+        }
+        setInstallError(null);
+        setInstallOpen(true);
     };
 
     return (
@@ -143,8 +211,8 @@ export default function TemplateDetailPage() {
                 actions={canCreate ? (
                     <Button
                         leftSection={<IconRocket size={16} />}
-                        onClick={handleClone}
-                        loading={cloning}
+                        onClick={handleUse}
+                        loading={cloning || installing}
                         // Sem passos o clone seria um fluxo vazio — não oferecer o que não entrega.
                         disabled={steps.length === 0}
                         data-testid="template-clone"
@@ -154,10 +222,32 @@ export default function TemplateDetailPage() {
                 ) : undefined}
             />
 
+            {installable && (
+                <TemplateInstallModal
+                    opened={installOpen}
+                    onClose={() => setInstallOpen(false)}
+                    parameters={template.parameters}
+                    submitting={installing}
+                    error={installError}
+                    onSubmit={(parameters) => void handleInstall(parameters)}
+                />
+            )}
+
             {unsupported.length > 0 && (
                 <Alert color="orange" variant="light" icon={<IconAlertTriangle size={16} />}
                        title={t('templates.detail.unsupportedTitle')} data-testid="template-unsupported">
                     {t('templates.detail.unsupportedHint', { types: unsupported.join(', ') })}
+                </Alert>
+            )}
+
+            {roteadores.length > 0 && (
+                <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={16} />}
+                       title={t('templates.detail.routersTitle')} data-testid="template-routers-unconfigured">
+                    {t('templates.detail.routersHint', {
+                        routers: roteadores
+                            .map((r) => `"${r.label}" → ${r.campos.map((c) => t(c)).join(', ')}`)
+                            .join('; '),
+                    })}
                 </Alert>
             )}
 

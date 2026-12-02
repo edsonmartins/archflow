@@ -10,6 +10,7 @@ import {
 } from '@tabler/icons-react'
 import {
     conversaEncerrada,
+    linktorDesligado,
     linktorInboxApi,
     type CanalDoInbox,
     type ConversaDoInbox,
@@ -39,6 +40,9 @@ const conversa = (r: Registro) => r as unknown as ConversaDoInbox
  * a misconfiguration is obvious to the operator without crashing the
  * page.</p>
  */
+/** A lista de conversas se atualiza sozinha neste ritmo (RCHFLW-217). */
+export const INBOX_POLL_MS = 10_000
+
 export default function LinktorInboxPage() {
     const { t, i18n } = useTranslation()
     const locale = i18n.resolvedLanguage ?? i18n.language
@@ -64,6 +68,22 @@ export default function LinktorInboxPage() {
     }
 
     useEffect(() => { reload(tab) }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    // A lista só carregava ao abrir e ao trocar de aba: a conversa nova do WhatsApp só aparecia no Atualizar
+    // (RCHFLW-217). Na aba Conversas, relê em segundo plano, como a fila de aprovações — sem o carregando, e uma
+    // falha não apaga a lista. Contatos e canais quase não mudam; seguem no Atualizar. Com a aba do navegador
+    // escondida, não relê — volta a ler no próximo ciclo depois que ela reaparece.
+    useEffect(() => {
+        if (tab !== 'conversations') return
+        let cancelled = false
+        const poll = setInterval(() => {
+            if (document.visibilityState === 'hidden') return
+            linktorInboxApi.listConversations()
+                .then(rows => { if (!cancelled) setC(rows) })
+                .catch(() => { /* a próxima leitura tenta de novo */ })
+        }, INBOX_POLL_MS)
+        return () => { cancelled = true; clearInterval(poll) }
+    }, [tab])
 
     const counts = useMemo(() => {
         // "Atribuída" não é status no Linktor: é a conversa ainda em andamento com um usuário atribuído.
@@ -254,8 +274,4 @@ export default function LinktorInboxPage() {
             )}
         </Stack>
     )
-}
-
-function linktorDesligado(bruto: string): boolean {
-    return /disabled/i.test(mensagemDoErro(bruto))
 }

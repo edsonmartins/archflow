@@ -25,6 +25,7 @@ import {
     type IndexVersion,
     type Job,
     type KnowledgeBase,
+    type DocumentChunk,
     type KnowledgeDocument,
     type SearchHit,
     type StoredFile,
@@ -35,6 +36,9 @@ const statusColor = (status: string) => ({
     PROCESSING: 'blue', RUNNING: 'blue',
     QUEUED: 'yellow', BUILDING: 'yellow',
     FAILED: 'red', CANCELLED: 'gray', INACTIVE: 'gray',
+    // Indexado, mas fora da versão ativa do índice (depois de restaurar uma anterior): a busca não o
+    // alcança, e o reenvio o reindexa (RCHFLW-157).
+    NOT_IN_ACTIVE_INDEX: 'orange',
 }[status] ?? 'gray')
 
 const formatDate = (value: string | null) =>
@@ -153,8 +157,12 @@ export default function KnowledgeBasesPage() {
         return () => window.clearInterval(timer)
     }, [jobs, selectedId, loadDetail, t])
 
+    // Trava síncrona (RCHFLW-236): nome + Enter, Enter criava duas bases com o mesmo nome — o estado `creating`
+    // só desabilita o botão no próximo render, e o Enter do campo não passa pelo botão.
+    const creatingRef = useRef(false)
     const createBase = async () => {
-        if (!newName.trim()) return
+        if (!newName.trim() || creatingRef.current) return
+        creatingRef.current = true
         setCreating(true)
         try {
             const base = await knowledgeApi.createBase(newName.trim())
@@ -166,12 +174,27 @@ export default function KnowledgeBasesPage() {
             notifications.show({ color: 'red', title: t('knowledge.createFailed'),
                 message: failure instanceof Error ? failure.message : String(failure) })
         } finally {
+            creatingRef.current = false
             setCreating(false)
         }
     }
 
     const upload = async (file: File | null) => {
         if (!file || !selectedId) return
+        // A mesma regra do servidor (FileStorageService): arquivo de 0 byte não é enviado. Antes o toast
+        // mostrava o JSON cru da recusa, em inglês (RCHFLW-194).
+        if (file.size === 0) {
+            notifications.show({ color: 'red', title: t('knowledge.uploadFailed'),
+                message: t('knowledge.emptyFile') })
+            return
+        }
+        // Também a regra dos extratores do servidor: o seletor filtra, mas "Todos os arquivos" deixa escolher uma
+        // imagem, que entrava e só falhava na indexação, em inglês (RCHFLW-212/213).
+        if (!tipoSuportado(file)) {
+            notifications.show({ color: 'red', title: t('knowledge.uploadFailed'),
+                message: t('knowledge.unsupportedType', { name: file.name }) })
+            return
+        }
         setUploading(true)
         try {
             const stored = await knowledgeApi.upload(file)
@@ -198,8 +221,10 @@ export default function KnowledgeBasesPage() {
                 message: file.name,
             })
         } catch (failure) {
+            const code = (failure as { details?: Record<string, unknown> | null })?.details?.code
             notifications.show({ color: 'red', title: t('knowledge.uploadFailed'),
-                message: failure instanceof Error ? failure.message : String(failure) })
+                message: code === 'UNSUPPORTED_DOCUMENT_TYPE' ? t('knowledge.unsupportedType', { name: file.name })
+                    : failure instanceof Error ? failure.message : String(failure) })
         } finally {
             setUploading(false)
         }
@@ -241,6 +266,20 @@ export default function KnowledgeBasesPage() {
     const jobForDocument = (document: KnowledgeDocument) =>
         jobs[documentJobs[document.id]]
 
+    // "Ver conteúdo" de um documento: os trechos indexados, na ordem do original (RCHFLW-220).
+    const [content, setContent] = useState<{ name: string; chunks: DocumentChunk[] | null; error: string | null } | null>(null)
+    const openContent = async (documentId: string, name: string) => {
+        setContent({ name, chunks: null, error: null })
+        try {
+            const chunks = await knowledgeApi.chunks(documentId)
+            setContent(atual => atual && atual.name === name
+                ? { name, chunks: [...chunks].sort((a, b) => a.position - b.position), error: null } : atual)
+        } catch (failure) {
+            setContent(atual => atual && atual.name === name
+                ? { name, chunks: null, error: failure instanceof Error ? failure.message : String(failure) } : atual)
+        }
+    }
+
     const documentRows = documents.map(document => {
         const file = files[document.fileId]
         const job = jobForDocument(document)
@@ -249,7 +288,7 @@ export default function KnowledgeBasesPage() {
         return {
             id: document.id,
             name: file?.originalName ?? document.fileId,
-            detail: document.error ?? formatBytes(file?.size),
+            detail: document.error ? erroDoDocumento(document.error, t) : formatBytes(file?.size),
             hasError: !!document.error,
             status: effectiveStatus,
             progress: jobActive ? job.progress : null,
@@ -274,6 +313,9 @@ export default function KnowledgeBasesPage() {
             fieldFormat: (r: Registro) => String(r.chunks ?? 0) } as VxColumn,
         colunaApagada({ field: 'updatedAt', title: t('knowledge.updated'), width: 210,
             fieldFormat: (r: Registro) => formatDate(r.updatedAt as string | null) }),
+        // Ver o que foi indexado: é o que a IA usa para responder (RCHFLW-220).
+        colunaAcoes([{ nome: 'view', icone: 'eye', rotulo: t('knowledge.viewContent'),
+            mostrar: r => Number(r.chunks ?? 0) > 0 }]),
     ]
 
     const versionColumns: VxColumn[] = [
@@ -432,6 +474,9 @@ export default function KnowledgeBasesPage() {
                                             emptyAccent="teal"
                                             testid="knowledge-documents"
                                             rowTestId={r => `knowledge-doc-${r.id}`}
+                                            onIconClick={(nome, r) => {
+                                                if (nome === 'view') void openContent(String(r.id), String(r.name))
+                                            }}
                                         />
                                     </Tabs.Panel>
 
@@ -526,7 +571,7 @@ export default function KnowledgeBasesPage() {
                         onChange={event => setNewName(event.currentTarget.value)}
                         onKeyDown={event => {
                             if (event.key === 'Enter') void createBase()
-                        }} data-autofocus />
+                        }} data-autofocus data-testid="knowledge-new-base-name" />
                     <Divider />
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setCreateOpen(false)}>
@@ -537,6 +582,54 @@ export default function KnowledgeBasesPage() {
                     </Group>
                 </Stack>
             </Modal>
+
+            <Modal opened={content !== null} onClose={() => setContent(null)} size="lg"
+                title={content ? t('knowledge.contentTitle', { name: content.name }) : ''}
+                data-testid="knowledge-content">
+                {content?.error ? (
+                    <Alert color="red" icon={<IconAlertCircle size={16} />}>{content.error}</Alert>
+                ) : content?.chunks == null ? (
+                    <Stack gap="xs">
+                        <Skeleton height={60} /><Skeleton height={60} />
+                    </Stack>
+                ) : (
+                    <Stack gap="sm">
+                        <Text size="xs" c="dimmed">
+                            {t('knowledge.contentHint', { count: content.chunks.length })}
+                        </Text>
+                        {content.chunks.map(chunk => (
+                            <Paper key={chunk.id} withBorder p="sm" radius="md" data-testid="knowledge-chunk">
+                                <Text size="xs" c="dimmed" mb={4}>
+                                    {t('knowledge.contentChunk', { n: chunk.position + 1 })}
+                                </Text>
+                                <Text size="sm" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                                    {chunk.content}
+                                </Text>
+                            </Paper>
+                        ))}
+                    </Stack>
+                )}
+            </Modal>
         </Stack>
     )
+}
+
+/** Os tipos que os extratores do servidor leem (PlainText/Pdf/Docx DocumentExtractor), pela mesma regra. */
+const EXTENSOES_SUPORTADAS = ['.txt', '.md', '.markdown', '.pdf', '.docx']
+const TIPOS_SUPORTADOS = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+
+export function tipoSuportado(file: { name: string; type: string }): boolean {
+    const nome = file.name.trim().toLowerCase()
+    const tipo = (file.type ?? '').trim().toLowerCase()
+    return tipo.startsWith('text/') || TIPOS_SUPORTADOS.includes(tipo)
+        || EXTENSOES_SUPORTADAS.some(ext => nome.endsWith(ext))
+}
+
+/**
+ * O erro gravado no documento vem do servidor, em inglês. O caso que o usuário provoca (tipo não suportado, de
+ * documentos enviados antes da recusa no envio) ganha a frase traduzida; o resto aparece como veio.
+ */
+export function erroDoDocumento(erro: string, t: (k: string, o?: Record<string, unknown>) => string): string {
+    const tipo = /^Unsupported document type: (.*)$/.exec(erro.trim())
+    return tipo ? t('knowledge.unsupportedTypeOf', { type: tipo[1] }) : erro
 }

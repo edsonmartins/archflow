@@ -1,5 +1,6 @@
 import type { TenantInfo, TenantLimits, TenantUsage, PlanType } from '../stores/useTenantStore'
 import { mensagemDoCorpoDeErro } from '../lib/errorMessage'
+import { jsonBody } from '../lib/jsonBody'
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 
@@ -49,8 +50,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!res.ok) throw await errorFrom(res)
-  if (res.status === 204) return undefined as T
-  return res.json()
+  return jsonBody<T>(res)
 }
 
 // ── Tenants (superadmin) ────────────────────────────────────────
@@ -80,6 +80,11 @@ export interface TenantStats {
   totalTrial:        number
   executionsToday:   number
   tokensThisMonth:   number
+  /**
+   * `archflow.admin.impersonation.enabled` do servidor. Desligada, toda requisição personificada leva 403
+   * IMPERSONATION_DENIED, e a lista não oferece o "Entrar" (RCHFLW-198).
+   */
+  impersonationEnabled: boolean
 }
 
 export const tenantApi = {

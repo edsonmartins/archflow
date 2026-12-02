@@ -21,7 +21,10 @@ const kit = vi.hoisted(() => ({
   runAgent: vi.fn(),
   agent: {
     threadId: 'thread-antiga',
-    messages: [] as { role: string; content?: string }[],
+    messages: [] as {
+      role: string; content?: string; toolCallId?: string
+      toolCalls?: { id: string; function: { name: string; arguments: string } }[]
+    }[],
     addMessage: vi.fn(),
     setMessages: vi.fn(),
   },
@@ -46,10 +49,12 @@ vi.mock('@copilotkit/react-core/v2', () => ({
 
 import { useFlowStore } from '../../FlowCanvas/store/useFlowStore'
 import CopilotGenerateBridge, {
+  hideGenerationOutcome,
   COPILOT_GENERATE_AGENT_ID,
   COPILOT_GENERATE_NOTIFICATION_ID,
   describeCopilotRunError,
   isCopilotAbort,
+  lacunasDaGeracao,
   newCopilotGenerateNotificationId,
   requestCopilotGeneration,
 } from '../CopilotGenerateBridge'
@@ -88,6 +93,8 @@ let root: Root | null = null
 let container: HTMLDivElement
 
 beforeEach(async () => {
+  // O desfecho da geração anterior fica guardado no módulo (RCHFLW-230): cada teste começa sem nenhum.
+  hideGenerationOutcome()
   vi.clearAllMocks()
   useFlowStore.setState({ nodes: [], edges: [] })
   kbMock.listBases.mockResolvedValue([])
@@ -202,6 +209,8 @@ describe('CopilotGenerateBridge', () => {
     expect(notificationsMock.show).toHaveBeenCalledWith(expect.objectContaining({
       color: 'teal', title: 'editor.ai.done', message: 'Montei 3 nós ligados: Entrada, Resumo e Saída.',
     }))
+    // Sem reportGap, o aviso é o de sempre (RCHFLW-153).
+    expect(notificationsMock.show).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'editor.ai.doneGaps' }))
   })
 
   // RCHFLW-116: o agente desistiu de corrigir a condição (ou ela já estava no fluxo) — "fluxo montado" seria silêncio.
@@ -224,6 +233,43 @@ describe('CopilotGenerateBridge', () => {
       message: 'Montei a triagem. — editor.notif.runBlockedInvalidExpression',
     }))
     expect(notificationsMock.show).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'editor.ai.done' }))
+  })
+
+  // RCHFLW-147, cenário C: o Gerar com IA renomeou o caso e deixou a aresta no nome antigo.
+  it('fluxo montado com aresta num ramo que o switch não declara: aviso laranja no lugar do "montado"', async () => {
+    const node = (id: string, nodeType: string, label: string, config: Record<string, unknown> = {}) => ({
+      id, type: 'control', position: { x: 0, y: 0 }, data: { label, nodeType, componentId: nodeType, config },
+    })
+    useFlowStore.setState({
+      nodes: [node('a', 'input', 'Entrada'),
+        node('sw', 'switch', 'Categoria', { switchExpression: '${a.categoria}', switchCases: 'financeiro\ncomercial' }),
+        node('r', 'output', 'Resposta')] as never,
+      edges: [
+        { id: 'e1', source: 'a', target: 'sw', data: { isErrorPath: false } },
+        { id: 'e2', source: 'sw', target: 'r', data: { isErrorPath: false, branch: 'comercial' } },
+      ] as never,
+    })
+    // A geração troca o caso no switch (como um configureNode) e não mexe na aresta, que fica em "comercial".
+    kit.runAgent.mockImplementation(async () => {
+      useFlowStore.setState((st) => ({
+        nodes: st.nodes.map((n) => n.id === 'sw'
+          ? { ...n, data: { ...n.data, config: { ...(n.data as { config: object }).config,
+              switchCases: 'financeiro\nvendas' } } }
+          : n),
+      }) as never)
+      kit.agent.messages = [{ role: 'assistant', content: 'Categoria renomeada.' }]
+    })
+
+    try {
+      await act(async () => { requestCopilotGeneration('renomeie comercial para vendas', 'toast-4') })
+    } finally {
+      useFlowStore.setState({ nodes: [], edges: [] })
+    }
+
+    expect(notificationsMock.show).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'orange', title: 'editor.ai.doneInvalid',
+      message: expect.stringContaining('editor.notif.runBlockedInvalidBranch'),
+    }))
   })
 
   it('erro de execução vinda do chat lateral também aparece, com título do chat', async () => {
@@ -436,5 +482,189 @@ describe('CopilotGenerateBridge — "montado" só com o fluxo no canvas', () => 
       message: 'media e baixa vão para a Resposta Automática. — editor.ai.casesWithoutEdge',
     }))
     expect(notificationsMock.show).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'editor.ai.done' }))
+  })
+})
+
+describe('lacunas chegam ao usuário (RCHFLW-153)', () => {
+  // Pedido "envie por e-mail SMTP e registre no Salesforce": o copiloto deixa os dois passos de fora e os registra.
+  const gapCall = (id: string, capability: string) => ({
+    id, function: { name: 'reportGap', arguments: JSON.stringify({ capability }) },
+  })
+  const gapResult = (toolCallId: string, capability: string) => ({
+    role: 'tool', toolCallId, content: JSON.stringify({ ok: true, capability }),
+  })
+  /** A conversa da geração com duas lacunas registradas e o resumo do modelo (vazio = sem texto). */
+  function withGaps(text = 'Montei Entrada e Gerar Proposta.') {
+    kit.agent.messages = [
+      { role: 'assistant', toolCalls: [gapCall('g1', 'Enviar e-mail SMTP'), gapCall('g2', 'Registrar no Salesforce')] },
+      gapResult('g1', 'Enviar e-mail SMTP'),
+      gapResult('g2', 'Registrar no Salesforce'),
+      ...(text ? [{ role: 'assistant', content: text }] : []),
+    ]
+  }
+  const proposta = () => buildOnCanvas([node('a', 'input', 'Entrada'),
+    node('b', 'llm-chat', 'Gerar Proposta', { userMessage: '${a}' })], [edge('a', 'b')])
+
+  it('fluxo que roda, com lacunas: aviso laranja que não some, listando-as — nunca o teal', async () => {
+    kit.runAgent.mockImplementation(async () => { proposta(); withGaps() })
+
+    await act(async () => { requestCopilotGeneration('proposta por e-mail e Salesforce', 'toast-lacunas') })
+
+    expect(notificationsMock.hide).toHaveBeenCalledWith('toast-lacunas')
+    expect(notificationsMock.show).toHaveBeenCalledWith({
+      color: 'orange', autoClose: false, title: 'editor.ai.doneGaps',
+      message: 'Montei Entrada e Gerar Proposta. — editor.ai.gaps',
+      // Com id próprio, para o editor fechá-lo ao abrir o "Gerar com IA" de novo (RCHFLW-230).
+      id: expect.stringMatching(/-outcome$/),
+      // Fora do canto do cabeçalho, onde cobria o "Gerar com IA" (RCHFLW-230).
+      position: 'bottom-center',
+    })
+    expect(notificationsMock.show).not.toHaveBeenCalledWith(expect.objectContaining({ color: 'teal' }))
+  })
+
+  it('modelo sem texto: a mensagem padrão, e as lacunas junto', async () => {
+    kit.runAgent.mockImplementation(async () => { proposta(); withGaps('') })
+
+    await act(async () => { requestCopilotGeneration('proposta', 'toast-lacunas-sem-texto') })
+
+    expect(notificationsMock.show).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'editor.ai.doneGaps', message: 'editor.ai.doneMsg — editor.ai.gaps',
+    }))
+  })
+
+  it('canvas vazio (o pedido era só lacuna): "nada montado", e as lacunas junto', async () => {
+    kit.runAgent.mockImplementation(async () => { withGaps('Nada a montar: e-mail e CRM não existem.') })
+
+    await act(async () => { requestCopilotGeneration('só e-mail', 'toast-lacunas-vazio') })
+
+    expect(notificationsMock.show).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'orange', title: 'editor.ai.doneEmpty', message: expect.stringContaining('editor.ai.gaps'),
+    }))
+  })
+
+  it('nó solto: "ainda não executa", com o aviso do canvas e as lacunas', async () => {
+    kit.runAgent.mockImplementation(async () => {
+      buildOnCanvas([node('a', 'input', 'Entrada'), node('b', 'llm-chat', 'Roteia Assunto'),
+        node('c', 'approval', 'Aprovação Humana')], [edge('a', 'b')])
+      withGaps('Montei o roteamento.')
+    })
+
+    await act(async () => { requestCopilotGeneration('roteamento', 'toast-lacunas-solto') })
+
+    expect(notificationsMock.show).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'orange', title: 'editor.ai.doneInvalid',
+      message: 'Montei o roteamento. — editor.disconnectedWarning.message — editor.ai.gaps',
+    }))
+  })
+
+  it('caso do switch sem aresta: o aviso dos casos e as lacunas', async () => {
+    kit.runAgent.mockImplementation(async () => {
+      buildOnCanvas([
+        node('in', 'input', 'E-mail'),
+        node('d', 'decision', 'Urgência', {
+          provider: 'llm', primary: 'urgencia',
+          questions: {
+            urgencia: { type: 'choice', instructions: 'Qual a urgência?', criteria: { alta: 'a', media: 'm', baixa: 'b' } },
+          },
+        }),
+        node('sw', 'switch', 'Roteia', { switchExpression: '${d.decision}', switchCases: 'alta\nmedia\nbaixa' }),
+        node('ap', 'approval', 'Aprovação Coordenador'),
+        node('auto', 'llm-chat', 'Resposta Automática', { userMessage: '${in}' }),
+      ], [edge('in', 'd'), edge('d', 'sw'), edge('sw', 'ap', 'alta'), edge('sw', 'auto', 'media'),
+        edge('sw', 'ap', 'default')])
+      withGaps('media e baixa vão para a Resposta Automática.')
+    })
+
+    await act(async () => { requestCopilotGeneration('urgência', 'toast-lacunas-casos') })
+
+    expect(notificationsMock.show).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'orange', title: 'editor.ai.doneCasesWithoutEdge',
+      message: 'media e baixa vão para a Resposta Automática. — editor.ai.casesWithoutEdge — editor.ai.gaps',
+    }))
+  })
+})
+
+describe('lacunasDaGeracao', () => {
+  const assistant = (...calls: [string, string, unknown][]) => ({
+    role: 'assistant',
+    toolCalls: calls.map(([id, name, args]) => ({ id, function: { name, arguments: JSON.stringify(args) } })),
+  })
+  const tool = (toolCallId: string, content: unknown) => ({
+    role: 'tool', toolCallId, content: typeof content === 'string' ? content : JSON.stringify(content),
+  })
+
+  it('só conta a chamada executada e aceita: sem resultado, com erro, fora de JSON ou ok:false não entram', () => {
+    expect(lacunasDaGeracao([
+      assistant(['a', 'reportGap', { capability: 'sem resultado' }],
+        ['b', 'reportGap', { capability: 'com erro' }],
+        ['c', 'reportGap', { capability: 'não é JSON' }],
+        ['d', 'reportGap', { capability: '' }],
+        ['e', 'reportGap', { capability: 'aceita' }]),
+      tool('b', 'Error: x'),
+      tool('c', 'não é JSON'),
+      tool('d', { ok: false, error: 'capability is empty' }),
+      tool('e', { ok: true, capability: 'aceita' }),
+    ])).toEqual(['aceita'])
+  })
+
+  it('outras ferramentas não contam, nem a recusa do addNode com nodeTypes', () => {
+    expect(lacunasDaGeracao([
+      assistant(['a', 'addNode', { nodeType: 'tool', label: 'Enviar e-mail SMTP' }],
+        ['b', 'showStatus', { message: 'Registrar no Salesforce' }]),
+      tool('a', { ok: false, error: 'node type "tool" is not yet supported', nodeTypes: ['input'] }),
+      tool('b', { ok: true, capability: 'não é reportGap' }),
+    ])).toEqual([])
+  })
+
+  it('apara, tira repetidas sem diferença de maiúsculas e mantém a ordem das chamadas', () => {
+    expect(lacunasDaGeracao([
+      assistant(['a', 'reportGap', {}], ['b', 'reportGap', {}]),
+      tool('a', { ok: true, capability: '  Enviar e-mail SMTP ' }),
+      tool('b', { ok: true, capability: 'Registrar no Salesforce' }),
+      assistant(['c', 'reportGap', {}]),
+      tool('c', { ok: true, capability: 'enviar E-MAIL smtp' }),
+    ])).toEqual(['Enviar e-mail SMTP', 'Registrar no Salesforce'])
+  })
+})
+
+describe('CopilotGenerateBridge — o aviso do desfecho não fica sobre o "Gerar com IA" (RCHFLW-230)', () => {
+  it('a geração vazia mostra o aviso com id; hideGenerationOutcome o fecha; uma nova geração fecha o anterior', async () => {
+    kit.runAgent.mockImplementation(async () => { summary('Descreva o processo, por favor.') })
+    await act(async () => { requestCopilotGeneration('asdkjh qwe', 'toast-1') })
+    const primeiro = notificationsMock.show.mock.calls.map(c => c[0]).find(o => o.title === 'editor.ai.doneEmpty')
+    expect(primeiro?.id).toMatch(/-outcome$/)
+    expect(primeiro?.autoClose).toBe(false)
+
+    notificationsMock.hide.mockClear()
+    await act(async () => { requestCopilotGeneration('faz ai qualquer coisa', 'toast-2') })
+    expect(notificationsMock.hide).toHaveBeenCalledWith(primeiro!.id)
+
+    const segundo = notificationsMock.show.mock.calls.map(c => c[0])
+      .filter(o => o.title === 'editor.ai.doneEmpty').at(-1)
+    notificationsMock.hide.mockClear()
+    hideGenerationOutcome()
+    expect(notificationsMock.hide).toHaveBeenCalledWith(segundo!.id)
+    notificationsMock.hide.mockClear()
+    hideGenerationOutcome()
+    expect(notificationsMock.hide).not.toHaveBeenCalled()
+  })
+})
+
+describe('CopilotGenerateBridge — onde fica o aviso do desfecho (RCHFLW-230, opção c)', () => {
+  it('o aviso que não fecha sozinho vai para baixo ao centro; o "montado" (que fecha sozinho) fica no padrão', async () => {
+    kit.runAgent.mockImplementation(async () => { summary('Descreva o processo, por favor.') })
+    await act(async () => { requestCopilotGeneration('asdkjh', 'toast-a') })
+    const vazio = notificationsMock.show.mock.calls.map(c => c[0]).find(o => o.title === 'editor.ai.doneEmpty')
+    expect(vazio).toMatchObject({ autoClose: false, position: 'bottom-center' })
+
+    notificationsMock.show.mockClear()
+    kit.runAgent.mockImplementation(async () => {
+      buildOnCanvas([node('a', 'input', 'Entrada'), node('b', 'output', 'Saída')], [edge('a', 'b')])
+      summary('Montei Entrada e Saída.')
+    })
+    await act(async () => { requestCopilotGeneration('receber e devolver', 'toast-b') })
+    const montado = notificationsMock.show.mock.calls.map(c => c[0]).find(o => o.title === 'editor.ai.done')
+    expect(montado).toBeTruthy()
+    expect(montado.position).toBeUndefined()
   })
 })

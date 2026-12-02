@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { COPILOT_GENERATE_AGENT_ID } from './CopilotGenerateBridge'
+import { COPILOT_GENERATE_AGENT_ID, REPORT_GAP_TOOL } from './CopilotGenerateBridge'
 import { notifications } from '@mantine/notifications'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
@@ -39,6 +39,7 @@ const ROUTES: Record<string, string> = {
     conversations: '/conversations',
     approvals: '/approvals',
     templates: '/templates',
+    knowledge: '/knowledge',
     // marketplace removido — decisão 0.2 do plano de homologação (rota desativada em App.tsx)
     'dynamic-workflow': '/playground/orchestration',
     'ag-ui': '/playground/ag-ui',
@@ -48,6 +49,7 @@ const ROUTES: Record<string, string> = {
 type NavigateToParams = { page: string }
 type RunWorkflowParams = { workflowId: string }
 type ShowStatusParams = { message: string }
+type ReportGapParams = { capability: string }
 
 /**
  * O showStatus também no chat (RCHFLW-189). O modelo o usa como resposta final — ele encerra o laço (followUp:false)
@@ -101,6 +103,7 @@ export type ConfigureNodeResult =
     | { ok: true; nodeId: string; label: string; config: Record<string, unknown>; queued: boolean }
     | ToolRefusal
 export type RemoveNodeResult = { ok: true; nodeId: string; removedEdges: number; queued: boolean } | ToolRefusal
+export type ReportGapResult = { ok: true; capability: string } | ToolRefusal
 export type RemoveEdgeResult =
     | {
         ok: true; sourceId: string; targetId: string; removed: number; queued: boolean
@@ -521,6 +524,7 @@ export default function CopilotAppOperator() {
     // Shared workflow list (deduped fetch in the store) instead of a private
     // GET /workflows on every route change.
     const storeWorkflows = useWorkflowStore((s) => s.workflows)
+    const workflowsStatus = useWorkflowStore((s) => s.workflowsStatus)
     const fetchWorkflows = useWorkflowStore((s) => s.fetchWorkflows)
     const workflows = useMemo(
         () => storeWorkflows.map((w) => ({ id: w.id, name: w.name ?? w.id })),
@@ -554,7 +558,25 @@ export default function CopilotAppOperator() {
         description: 'Pages you can open with navigateTo (page key)',
         value: Object.keys(ROUTES),
     })
-    useAgentContext({ description: "The user's workflows (id and name)", value: workflows })
+    // RCHFLW-221, opção (B) decidida em 30/11: o chat não lê o conteúdo de uma base (nenhum trecho vai ao modelo);
+    // orienta onde o usuário vê. Buscar e trazer trechos ao chat (opção A) é governança e fica para o Edson.
+    useAgentContext({
+        description: 'Knowledge base content (how to answer questions about what a knowledge base says)',
+        value: 'You cannot read the documents of a knowledge base. When asked what a base or document says, say '
+            + 'that YOU cannot read it (first person) and tell the user where to see it, using the menu names of '
+            + 'the user\'s language — in Portuguese: menu "Conhecimento" (navigateTo "knowledge") → pick the base → '
+            + 'the eye icon "Ver conteúdo" on a document shows its indexed text, and the "Buscar" tab searches it. '
+            + 'Never announce a search you do not perform.',
+    })
+    // O total vem pronto (RCHFLW-208): com 352 fluxos o modelo contava a lista e afirmava 256. Só com a lista
+    // carregada — vazia por carregamento ou falha não é "0 fluxos" —, como as bases de conhecimento abaixo.
+    useAgentContext({
+        description: "The user's workflows: `total` is how many there are (answer \"how many\" with it, never by "
+            + 'counting the list) and `workflows` lists each id and name',
+        value: workflowsStatus === 'loaded'
+            ? { total: workflows.length, workflows }
+            : 'not loaded: do not state how many workflows there are nor that a workflow does not exist',
+    })
     useAgentContext({
         description: 'Node types you can add to the canvas with addNode (nodeType)',
         value: [...COPILOT_NODE_TYPES],
@@ -604,7 +626,10 @@ export default function CopilotAppOperator() {
 
     useFrontendTool({
         name: 'navigateTo',
-        description: 'Open a page in the app. The `page` must be one of: ' + Object.keys(ROUTES).join(', ') + '.',
+        description: 'Open a page in the app. The `page` must be one of: ' + Object.keys(ROUTES).join(', ') + '.'
+            + ' Opening a page does NOT answer a question about its content: never announce an action you do '
+            + 'not perform in this same turn, and if you cannot see what the user asks about, say so in your '
+            + 'reply (RCHFLW-221).',
         parameters: z.object({ page: z.string().describe('the page key to open') }),
         followUp: false,
         handler: async ({ page }: NavigateToParams) => {
@@ -642,13 +667,38 @@ export default function CopilotAppOperator() {
 
     useFrontendTool({
         name: 'showStatus',
-        description: 'Show a short status/notification message to the user (it also appears in the chat).',
+        description: 'Show a short status/notification message to the user (it also appears in the chat).'
+            + ' A status is not an answer: never use it to announce a search or an action that no tool performs '
+            + 'in this same turn (e.g. "searching the knowledge base…"); if you cannot do it, say so (RCHFLW-221).',
         parameters: z.object({ message: z.string().describe('the message to show') }),
         followUp: false,
         handler: async ({ message }: ShowStatusParams) => {
             notifications.show({ message: String(message) })
         },
         render: StatusInChat,
+    })
+
+    // RCHFLW-153: a lacuna (integração que nenhum tipo de nó faz) é registrada aqui, e a ponte a lista no aviso do fim
+    // da geração. A regra está na descrição da ferramenta e no pedido do usuário, porque o contexto e os resultados das
+    // ferramentas chegam ao modelo cercados como dado (AgUiAgentController). Só no agente do "Gerar com IA": o chat
+    // lateral não tem aviso no fim que mostre a lacuna. Com followUp (o padrão): com followUp:false, um lote só com
+    // reportGap encerraria o laço sem texto nenhum — o problema do showStatus.
+    useFrontendTool({
+        name: REPORT_GAP_TOOL,
+        agentId: COPILOT_GENERATE_AGENT_ID,
+        description: 'Report a step of the goal that this flow does NOT do because no available node type performs '
+            + 'it (send an e-mail or SMS, register or update a record in a CRM such as Salesforce, call another '
+            + 'system). Call it once per missing integration INSTEAD of adding a node that imitates it; the user is '
+            + 'shown every reported step when the generation ends. Then continue and reply with the summary.',
+        parameters: z.object({
+            capability: z.string()
+                .describe('the left-out step in the user\'s words, e.g. "enviar a proposta por e-mail SMTP"'),
+        }),
+        handler: async ({ capability }: ReportGapParams): Promise<ReportGapResult> => {
+            const trimmed = typeof capability === 'string' ? capability.trim() : ''
+            if (!trimmed) return refuse('Report gap', 'capability is empty')
+            return { ok: true, capability: trimmed }
+        },
     })
 
     // ── Canvas editing ──
@@ -681,6 +731,8 @@ export default function CopilotAppOperator() {
                     configuration: {},
                 })
                 notifications.show({ color: 'teal', message: `Created flow "${wf.metadata?.name ?? wf.id}"` })
+                // A lista do contexto (e o total) passa a ter o fluxo novo (RCHFLW-208).
+                useWorkflowStore.getState().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a anterior */ })
                 // Com outro fluxo aberto, o canvas dele segue montado (e registrado) até o editor trocar de
                 // rota: os addNode que o agente chama logo depois iriam para o fluxo ERRADO e sumiriam na
                 // troca. Sem a API, eles entram na fila marcados para este fluxo, e só o canvas dele os

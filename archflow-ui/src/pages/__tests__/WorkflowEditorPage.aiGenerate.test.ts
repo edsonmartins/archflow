@@ -29,6 +29,7 @@ const idSeq = vi.hoisted(() => ({ n: 0 }))
 const bridgeMock = vi.hoisted(() => ({
   requestCopilotGeneration: vi.fn((_prompt: string, id?: string) => { calls.push(`request:${id}`) }),
   newCopilotGenerateNotificationId: vi.fn(() => `archflow-copilot-generate-${++idSeq.n}`),
+  hideGenerationOutcome: vi.fn(),
 }))
 
 vi.mock('react-i18next', () => ({

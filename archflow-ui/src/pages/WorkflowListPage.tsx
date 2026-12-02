@@ -10,6 +10,7 @@ import {
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { LONG_NOTIFICATION_STYLES } from '../lib/longNotification';
 import { useWorkflowStore } from '../stores/workflow-store';
 import { ApiError, workflowApi } from '../services/api';
 import { OptionCard } from '../components/OptionCard';
@@ -21,7 +22,7 @@ import { toExecuteBody } from '../lib/runInput';
 import { productionRunDocument } from '../lib/runTarget';
 import { usePermissions } from '../lib/permissions';
 import { notifications } from '@mantine/notifications';
-import { hasRunBlockers, runBlockers, runBlockersMessage } from '../components/FlowCanvas/runReadiness';
+import { hasRunBlockers, runBlockers, runBlockersMessage, RUN_BLOCKED_NOTIFICATION_ID } from '../components/FlowCanvas/runReadiness';
 import { workflowDataFromDocument } from '../components/FlowCanvas/workflowSerde';
 
 /*
@@ -102,16 +103,23 @@ export default function WorkflowListPage() {
      * ou o rascunho —, não o canvas. Sem conseguir ler esse documento, segue para o modal: o servidor recusa o
      * mesmo no início da execução, e a tela não afirma o que não sabe.
      */
+    // O aviso "Execução impedida" é desta lista: some ao sair dela (RCHFLW-214).
+    useEffect(() => () => { notifications.hide(RUN_BLOCKED_NOTIFICATION_ID) }, []);
+
     const handleRunClick = async (id: string) => {
         const run = await productionRunDocument(id);
         if (run) {
-            const blockers = runBlockers(workflowDataFromDocument(run.document).steps.map(s => ({
+            const data = workflowDataFromDocument(run.document);
+            const blockers = runBlockers(data.steps.map(s => ({
                 id: s.id, label: s.label, componentId: s.componentId, type: s.type, config: s.config,
-            })));
+            })), data.connections);
+            notifications.hide(RUN_BLOCKED_NOTIFICATION_ID);
             if (hasRunBlockers(blockers)) {
                 notifications.show({
+                    id: RUN_BLOCKED_NOTIFICATION_ID,
                     title: t('editor.notif.runBlocked'),
                     message: runBlockersMessage(t, blockers),
+                    styles: LONG_NOTIFICATION_STYLES,
                     color: 'red',
                     autoClose: false,
                 });

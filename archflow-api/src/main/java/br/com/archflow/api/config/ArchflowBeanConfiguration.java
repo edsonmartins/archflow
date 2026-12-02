@@ -137,9 +137,13 @@ public class ArchflowBeanConfiguration {
             br.com.archflow.api.storage.FileStorageService files,
             br.com.archflow.api.jobs.JobService jobs,
             br.com.archflow.api.knowledge.KnowledgeEmbeddingModel embeddings,
-            br.com.archflow.api.knowledge.KnowledgeVectorIndex vectorIndex) {
-        return new br.com.archflow.api.knowledge.KnowledgeService(
+            br.com.archflow.api.knowledge.KnowledgeVectorIndex vectorIndex,
+            br.com.archflow.api.knowledge.DocumentTextExtractorRegistry extractors) {
+        var service = new br.com.archflow.api.knowledge.KnowledgeService(
                 repository, files, jobs, embeddings, vectorIndex);
+        // O envio recusa na hora o tipo que a ingestão não lê (RCHFLW-212).
+        service.useExtractors(extractors);
+        return service;
     }
 
     @Bean
@@ -373,8 +377,16 @@ public class ArchflowBeanConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public br.com.archflow.api.admin.observability.impl.TraceStoreRecorder traceStoreRecorder(
-            InMemoryTraceStore traceStore) {
-        return new br.com.archflow.api.admin.observability.impl.TraceStoreRecorder(traceStore);
+            InMemoryTraceStore traceStore,
+            org.springframework.beans.factory.ObjectProvider<br.com.archflow.api.web.workflow.WorkflowRuntimeStore>
+                    runtimeStore) {
+        // O registro da execução dá ao trace o id e o nome do fluxo (o motor só vê o id da execução).
+        // Resolvido na hora: o recorder vai para o motor, e o store não precisa existir antes dele.
+        return new br.com.archflow.api.admin.observability.impl.TraceStoreRecorder(traceStore,
+                (tenantId, executionId) -> {
+                    var store = runtimeStore.getIfAvailable();
+                    return store == null ? null : store.getExecution(tenantId, executionId);
+                });
     }
 
     /**
@@ -398,13 +410,18 @@ public class ArchflowBeanConfiguration {
             EventStreamRegistry eventStreamRegistry,
             RunningFlowsRegistry runningFlowsRegistry,
             org.springframework.beans.factory.ObjectProvider<AuditRepository> auditRepository,
-            br.com.archflow.engine.api.FlowEngine flowEngine) {
+            br.com.archflow.engine.api.FlowEngine flowEngine,
+            org.springframework.beans.factory.ObjectProvider<
+                    br.com.archflow.api.admin.observability.impl.TraceStoreRecorder> traceRecorders) {
         // AuditRepository é opcional: presente quando archflow.persistence.jdbc.enabled=true
         // (JdbcAuditRepository) — aí as consultas de auditoria da observabilidade passam a
         // ler do banco em vez de ficarem vazias. ObjectProvider evita exigir o bean.
         // O FlowEngine é o que faz o "Parar" do Running parar de fato (RCHFLW-72).
-        return new ObservabilityService(metricsCollector, traceStore, auditRepository.getIfAvailable(),
-                eventStreamRegistry, runningFlowsRegistry, flowEngine);
+        ObservabilityService service = new ObservabilityService(metricsCollector, traceStore,
+                auditRepository.getIfAvailable(), eventStreamRegistry, runningFlowsRegistry, flowEngine);
+        // O "Parar" do Running entra no trace como cancelado, não como erro (RCHFLW-210).
+        traceRecorders.ifAvailable(service::setTraces);
+        return service;
     }
 
     // =========================================================================
@@ -439,11 +456,15 @@ public class ArchflowBeanConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public TenantControllerImpl tenantControllerImpl(
-            @Value("${archflow.admin.seedDemoData:false}") boolean seedDemoData) {
+            @Value("${archflow.admin.seedDemoData:false}") boolean seedDemoData,
+            @Value("${archflow.admin.impersonation.enabled:false}") boolean impersonationEnabled) {
         // Default false so production never returns the fixture tenant in
         // listTenants(). Dev profile (application-dev.yml) overrides to
         // true so the local UI has something to render.
-        return new TenantControllerImpl(seedDemoData);
+        TenantControllerImpl controller = new TenantControllerImpl(seedDemoData);
+        // A mesma property e o mesmo padrão do ImpersonationFilter (RCHFLW-198).
+        controller.setImpersonationEnabled(impersonationEnabled);
+        return controller;
     }
 
     /**
@@ -489,6 +510,8 @@ public class ArchflowBeanConfiguration {
                     runtimeStore.workflows(tenantId).size(),
                     workspaceUserService.listUsers(tenantId).size()));
             globalConfigControllerImpl.setUso(registroDeUso, tenantControllerImpl::findTenant);
+            // Os padrões de plano do /admin/global valem na criação de tenant (RCHFLW-178).
+            tenantControllerImpl.setPlanDefaults(globalConfigControllerImpl::planDefaults);
         };
     }
 
@@ -559,15 +582,20 @@ public class ArchflowBeanConfiguration {
             org.springframework.beans.factory.ObjectProvider<
                     br.com.archflow.api.agent.mcp.RetomadaDoLaco> retomadaDoLaco,
             org.springframework.beans.factory.ObjectProvider<
-                    br.com.archflow.api.web.workflow.WorkflowRuntimeStore> executionRecords) {
+                    br.com.archflow.api.web.workflow.WorkflowRuntimeStore> executionRecords,
+            org.springframework.beans.factory.ObjectProvider<
+                    br.com.archflow.api.admin.observability.impl.TraceStoreRecorder> traceRecorders) {
         // Os dois gates humanos — o nó de fluxo e o do laço de agente — numa fila só. O
         // ObjectProvider mantém a resolução tardia: a retomada depende do host de MCP, cujo grafo
         // passa pelo catálogo de componentes.
         // O registro de execuções vai junto porque a decisão chega por aqui: sem ele, aprovar,
         // recusar ou expirar deixava a execução PAUSED para sempre (RCHFLW-40).
-        return new ApprovalQueueService(stateManager, flowEngine, approvalTimeout,
+        ApprovalQueueService queue = new ApprovalQueueService(stateManager, flowEngine, approvalTimeout,
                 java.time.Clock.systemUTC(), retomadaDoLaco.getIfAvailable(),
                 executionRecords.getIfAvailable());
+        // Recusa e prazo encerram a execução sem travessia: é daqui que o trace PAUSED é fechado.
+        traceRecorders.ifAvailable(queue::setTraces);
+        return queue;
     }
 
     /**
@@ -597,6 +625,11 @@ public class ArchflowBeanConfiguration {
      * aprovação com prazo próprio ({@code approvalTimeoutMinutes}) ainda vence,
      * e também como REJECTED.
      */
+    // Depois das migrações (RCHFLW-216): o start() já lê flow_states (o próximo vencimento). O Boot só ordena
+    // depois do Flyway os beans que reconhece como dependentes do banco (JdbcTemplate, JPA); o repositório de
+    // estados usa o DataSource direto, e num banco vazio a primeira leitura saía antes do schema existir — o
+    // único ERROR da primeira subida ("relation flow_states does not exist").
+    @org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization
     @Bean(initMethod = "start", destroyMethod = "close")
     @ConditionalOnMissingBean
     public br.com.archflow.api.approval.impl.ApprovalTimeoutSweeper approvalTimeoutSweeper(
@@ -670,10 +703,27 @@ public class ArchflowBeanConfiguration {
         return new ConversationManager(java.time.Duration.ofMinutes(30), suspendedConversationStore);
     }
 
+    /**
+     * Transcrição das conversas (registro + mensagens) — default em memória. Sob
+     * {@code archflow.persistence.jdbc.enabled=true}, {@code JdbcPersistenceConfiguration} fornece a
+     * durável, que vence este {@code @ConditionalOnMissingBean}.
+     */
     @Bean
     @ConditionalOnMissingBean
-    public ConversationService conversationService(ConversationManager conversationManager) {
-        return new DefaultConversationService(conversationManager);
+    @ConditionalOnProperty(name = "archflow.persistence.jdbc.enabled", havingValue = "false", matchIfMissing = true)
+    public br.com.archflow.conversation.domain.ConversationRepository conversationRepository() {
+        return new br.com.archflow.conversation.domain.InMemoryConversationRepository();
+    }
+
+    /**
+     * O repositório é o que torna a transcrição durável: o JDBC existia e era anunciado no log, mas o
+     * serviço guardava as mensagens num mapa próprio, e as tabelas ficavam vazias (RCHFLW-181).
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public ConversationService conversationService(ConversationManager conversationManager,
+            br.com.archflow.conversation.domain.ConversationRepository conversationRepository) {
+        return new DefaultConversationService(conversationManager, conversationRepository);
     }
 
     // =========================================================================
@@ -928,17 +978,33 @@ public class ArchflowBeanConfiguration {
         return scheduler;
     }
 
+    /**
+     * Registro dos gatilhos agendados. Em memória por default (dev), junto do {@code RAMJobStore} acima; o
+     * durável vive em {@link JdbcPersistenceConfiguration} (migration V6_15), junto do {@code JobStoreTX} —
+     * registro e jobs do Quartz sobrevivem, ou não, ao restart juntos (RCHFLW-187).
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(name = JDBC_ENABLED, havingValue = "false", matchIfMissing = true)
+    public br.com.archflow.api.triggers.store.ScheduledTriggerStore scheduledTriggerStore() {
+        return new br.com.archflow.api.triggers.store.InMemoryScheduledTriggerStore();
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public br.com.archflow.api.triggers.ScheduledTriggerController scheduledTriggerController(
             org.quartz.Scheduler scheduler,
             AgentInvocationQueue agentInvocationQueue,
             org.springframework.beans.factory.ObjectProvider<
-                    br.com.archflow.api.agent.invocation.AgentInvocationResultStore> agentInvocationResultStore) {
+                    br.com.archflow.api.agent.invocation.AgentInvocationResultStore> agentInvocationResultStore,
+            br.com.archflow.api.triggers.store.ScheduledTriggerStore scheduledTriggerStore,
+            br.com.archflow.plugin.api.catalog.ComponentCatalog componentCatalog) {
         // O store de resultados dá ao gatilho o desfecho do último disparo (RCHFLW-104): sem ele o
-        // "Com falha" da tela contava só a falha de enfileirar, nunca a do agente.
+        // "Com falha" da tela contava só a falha de enfileirar, nunca a do agente. O catálogo é o mesmo em que
+        // o consumidor da fila procura o agente: um agente desconhecido é recusado ao salvar (RCHFLW-191).
         return new br.com.archflow.api.triggers.impl.ScheduledTriggerControllerImpl(
-                scheduler, agentInvocationQueue, agentInvocationResultStore.getIfAvailable());
+                scheduler, agentInvocationQueue, agentInvocationResultStore.getIfAvailable(), scheduledTriggerStore,
+                agentId -> componentCatalog.getComponent(agentId).isPresent());
     }
 
     // =========================================================================
@@ -1150,8 +1216,15 @@ public class ArchflowBeanConfiguration {
         java.util.Map<String, java.util.function.Function<String, br.com.archflow.langchain4j.mcp.McpClient>>
                 porTenant = new java.util.LinkedHashMap<>();
         registrarServidoresDoHost(registry, porTenant, mcpAgentHost.getIfAvailable());
+        // Desativado em /admin/linktor, o Linktor sai da lista, com a mesma regra do seletor do editor
+        // (workflowConfigControllerImpl), lida a cada pedido (RCHFLW-194).
+        java.util.Map<String, java.util.function.BooleanSupplier> disponivel = java.util.Map.of(
+                br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME, () -> {
+                    var cfg = linktorConfigController.get();
+                    return cfg.enabled() && cfg.mcpCommand() != null && !cfg.mcpCommand().isBlank();
+                });
         return new br.com.archflow.api.mcp.impl.McpInspectionControllerImpl(
-                registry, porTenant, TenantContext::currentTenantId);
+                registry, porTenant, TenantContext::currentTenantId, disponivel);
     }
 
     /**

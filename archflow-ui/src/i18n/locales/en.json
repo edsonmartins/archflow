@@ -10,6 +10,7 @@
         "done": "Access activated. Sign in with the username {{username}} and the password you set.",
         "goToLogin": "Go to sign in",
         "haveAccount": "I already have access",
+        "backToLogin": "Back to sign in",
         "missingToken": "This invitation link is incomplete. Ask the administrator for a new link.",
         "failed": "Could not accept the invitation"
     },
@@ -25,7 +26,8 @@
         "INVITATION_ALREADY_ACCEPTED": "This invitation was already accepted; remove the user instead of revoking the invitation.",
         "INVITATION_INVALID": "This invitation link is invalid or has already been used.",
         "INVITATION_EXPIRED": "This invitation has expired; ask the administrator for a new one.",
-        "PASSWORD_TOO_SHORT": "The password must have at least {{min}} characters."
+        "PASSWORD_TOO_SHORT": "The password must have at least {{min}} characters.",
+        "INVITATION_ALREADY_SENT": "This e-mail already has an invitation in this workspace (pending or expired). Revoke it in the list to generate a new link."
     },
     "usage": {
         "noPrice": "no price",
@@ -54,7 +56,7 @@
         "revokeInviteTitle": "Revoke invite",
         "revokeInviteMessage": "Revoke the invite for {{name}}?",
         "revokeKeyTitle": "Revoke API key",
-        "revokeKeyMessage": "The key \"{{name}}\" will stop working immediately. This action cannot be undone.",
+        "revokeKeyMessage": "The key \"{{name}}\" ({{id}}) will stop working immediately. This action cannot be undone.",
         "rejectApprovalTitle": "Reject request",
         "rejectApprovalMessage": "Reject this request? The flow will be terminated and this decision cannot be undone.",
         "approveApprovalTitle": "Approve request",
@@ -82,7 +84,10 @@
         "new": "New",
         "close": "Close",
         "back": "Back",
-        "appName": "Archflow"
+        "appName": "Archflow",
+        "notFoundTitle": "Page not found",
+        "notFoundHint": "This address does not exist or the page is no longer in the app. Check the link or go back to the start.",
+        "backHome": "Back to start"
     },
     "nav": {
         "workflows": "Workflows",
@@ -179,6 +184,13 @@
         "ingestionComplete": "Indexing completed",
         "ingestionFailed": "Indexing failed",
         "uploadFailed": "Document upload failed",
+        "emptyFile": "The file is empty",
+        "unsupportedType": "\"{{name}}\" is not a type the knowledge base reads. Upload TXT, Markdown, PDF or DOCX.",
+        "unsupportedTypeOf": "Unsupported type ({{type}}). Upload TXT, Markdown, PDF or DOCX.",
+        "viewContent": "View content",
+        "contentTitle": "Indexed content — {{name}}",
+        "contentHint": "{{count}} chunk(s), in document order. This is what search and RAG flows can use.",
+        "contentChunk": "Chunk {{n}}",
         "searchFailed": "Search failed",
         "loadFailed": "Knowledge base could not be loaded",
         "createFailed": "Knowledge base could not be created",
@@ -186,6 +198,7 @@
             "QUEUED": "Queued",
             "PROCESSING": "Processing",
             "READY": "Ready",
+            "NOT_IN_ACTIVE_INDEX": "Not in the active version — upload again to reindex",
             "FAILED": "Failed",
             "BUILDING": "Building",
             "ACTIVE": "Active",
@@ -335,7 +348,7 @@
         "deleteModal": {
             "title": "Delete Workflow",
             "message": "Delete the workflow “{{name}}”? It leaves the workflow list and cannot be recovered. Its execution history and approval decisions stay in Executions.",
-            "blocked": "The workflow has an execution running or awaiting approval. Cancel the execution or decide the approval before deleting it.",
+            "blocked": "The workflow has an execution running or awaiting approval. A paused one only releases the deletion once the approval is decided, in Approvals (rejecting ends the execution); a running one, when it finishes or is cancelled.",
             "blockedBy": "Executions blocking the deletion:"
         }
     },
@@ -412,6 +425,8 @@
             "saved": "Saved",
             "savedMsg": "Workflow saved successfully",
             "saveError": "Error",
+            "saveErrorNotFound": "This flow no longer exists (it was deleted in another tab or by someone else). Copy what you need from the Code tab; saving here will not work.",
+            "saveErrorForbidden": "Your role does not allow saving this flow. Ask an administrator for edit access.",
             "saveErrorMsg": "Failed to save workflow",
             "execStarted": "Execution started",
             "execStartedMsg": "Execution ID: {{id}}",
@@ -431,6 +446,9 @@
             "execUnknownMsg": "Final status: {{status}}",
             "execStartError": "Could not start execution",
             "runBlocked": "Run blocked",
+            "runBlockedEmpty": "The flow has no steps: drag at least one node from the palette onto the canvas.",
+            "aiDraftDiscarded": "The AI-generated flow was discarded.",
+            "aiDraftDiscardFailed": "Could not delete the AI-generated flow; it is still in the flow list.",
             "runBlockedNotExecutable": "Not yet supported at run time: {{nodes}}. Remove or replace these nodes to run.",
             "runBlockedMissing": "Required field is empty: {{fields}}.",
             "runBlockedInvalidExpression": "Expression the engine cannot evaluate: {{fields}}.",
@@ -444,6 +462,12 @@
                 "MALFORMED_TEMPLATE": "«{{fragment}}» is not a reference — write ${path}, with the brace closed and a path inside; outside ${} the text goes to the model as is"
             },
             "runBlockedInvalidDecision": "Decision the engine refuses: {{fields}}.",
+            "runBlockedInvalidBranch": "Edge on a branch the node does not declare — no value reaches it, and the run would end without going there: {{edges}}. Pick one of the branches on the edge or declare the case on the node.",
+            "invalidBranchEdge": "\"{{source}}\" → \"{{target}}\" on branch «{{branch}}» (node branches: {{options}})",
+            "runBlockedMissingBranch": "Edge without a branch leaving a Condition or Switch — its target would always run, whatever the result: {{edges}}. Pick the branch on the edge or remove it.",
+            "missingBranchEdge": "\"{{source}}\" → \"{{target}}\" (node branches: {{options}})",
+            "runBlockedDanglingConnection": "Connection to a step that does not exist: {{edges}}. Fix the target (Code tab) or remove the connection.",
+            "runBlockedCycle": "The flow has a cycle, and the engine does not run flows with cycles: {{path}}. Remove one of the edges in the cycle.",
             "decisionProblem": {
                 "QUESTIONS_NOT_OBJECT": "questions must be an object id → { type, instructions, criteria }, not a list",
                 "QUESTION_ID": "a question id cannot be blank",
@@ -473,6 +497,10 @@
             "tidy": "Tidy up layout",
             "addNode": "Add node"
         },
+        "edge": {
+            "undeclaredBranch": "Branch «{{branch}}» is not one of the node branches ({{options}}): no value reaches this edge. Pick a branch or declare the case on the node.",
+            "undeclaredOption": "{{branch}} (not declared on the node)"
+        },
         "disconnectedWarning": {
             "title": "Nodes without connections",
             "message": "Not connected: {{names}}. With no edges at all, the flow runs its nodes in the order they were created; with edges, the server refuses to run the flow while a node is loose (it would run on its own, before any gate). Connect the nodes or remove the loose ones."
@@ -488,6 +516,7 @@
             "success": "Version {{number}} published to production.",
             "error": "Could not publish: {{error}}",
             "deployed": "Immutable version {{number}} ({{id}}) is active in PRODUCTION.",
+            "unsavedNotice": "There are unsaved changes: they will be saved before the version is created, and the saved document is what goes to PRODUCTION.",
             "tabs": {
                 "rest": "REST API",
                 "stream": "Streaming",
@@ -532,7 +561,9 @@
             "failedDecisionMissesHuman": "In {{nodes}}, a decision that fails (no answer) does not go only to the approval, although another branch does: connect the switch default branch, or the condition branch that gets ESCALATE, to the approval alone.",
             "doneCasesWithoutEdge": "Flow built, but some cases have no connection",
             "casesWithoutEdge": "In {{node}}, the cases {{cases}} have no edge: a value in one of them ends the flow with no reply.",
-            "promptTemplate": "Build a workflow on the editor canvas for the following goal. Create each node with the addNode tool, using the available node types and a short descriptive label; addNode returns the id of the created node. Configure each node with what the goal asks for (prompt and model of an llm-chat, expression of a condition…), in the addNode config parameter or with configureNode, using only the config keys listed for that node type. Then connect the nodes in a logical order with connectNodes, using exactly the ids returned by addNode (never invent ids). To fix a node you created or a wrong edge, use removeNode/removeEdge instead of adding another node; do not remove nodes that were already in the flow unless the goal asks for it (the user will have to confirm). To classify and branch, use a decision node with provider llm (the platform LLM; without model it inherits the default) and a question whose ANSWER is the branch criterion (noul for yes/no, choice with the option), and branch on the answer with a condition or switch right after it, as in the examples of the branching rules in the context: the decision route measures the answer's confidence, it does not tell the category. A condition or switch expression reads the output of an earlier node by its id (${id.field}), never a bare word — fix an expression or config the tool refuses instead of leaving it behind. To put a node before an existing one, use addNode with insertBefore. The flow you build is the one open in the editor: start with addNode, without createFlow. Several cases of a switch may go to the same node (one edge per case, each with its own branch); the default branch, where a failed decision falls, goes to the human only. An approval is not the end of the flow: approving resumes the run at the next node, so connect the approval to the step that answers the customer (an llm-chat with userMessage ${<input node id>}) — without it an approved request never gets an answer. Each branch leads to a single node: to move a branch, first remove its edge with removeEdge passing the branch. systemPrompt and the approval texts are sent as written and never resolve ${...}: put the references in the llm-chat userMessage (or in the decision state). For knowledgeBaseId use the id of a knowledge base listed in the context; if none fits or the goal does not say which one, ask the user instead of inventing one. An llm-chat only generates text and an output only returns the result: if the goal asks for an effect no available node type performs (sending an e-mail, registering in a CRM such as Salesforce, calling another system), do not build a node that pretends to do it — leave the step out and say in the summary that this integration is not available. When you are done, reply with a short summary of what is on the canvas, without claiming anything no node does. Goal: {{goal}}"
+            "doneGaps": "Flow built without part of the request",
+            "gaps": "Left out because archflow has no integration for it: {{items}}.",
+            "promptTemplate": "Build a workflow on the editor canvas for the following goal. If the goal does not describe any process (meaningless text, loose words, nothing saying what comes in, what to do and what goes out), do not call any tool and do not build a generic flow: reply only with a question asking the user to describe the process; a short request that does describe a process (\"summarize e-mails\", \"ticket triage\") is still built. Create each node with the addNode tool, using the available node types and a short descriptive label; addNode returns the id of the created node. Configure each node with what the goal asks for (prompt and model of an llm-chat, expression of a condition…), in the addNode config parameter or with configureNode, using only the config keys listed for that node type. Then connect the nodes in a logical order with connectNodes, using exactly the ids returned by addNode (never invent ids). To fix a node you created or a wrong edge, use removeNode/removeEdge instead of adding another node; do not remove nodes that were already in the flow unless the goal asks for it (the user will have to confirm). To classify and branch, use a decision node with provider llm (the platform LLM; without model it inherits the default) and a question whose ANSWER is the branch criterion (noul for yes/no, choice with the option), and branch on the answer with a condition or switch right after it, as in the examples of the branching rules in the context: the decision route measures the answer's confidence, it does not tell the category. A condition or switch expression reads the output of an earlier node by its id (${id.field}), never a bare word — fix an expression or config the tool refuses instead of leaving it behind. To put a node before an existing one, use addNode with insertBefore. The flow you build is the one open in the editor: start with addNode, without createFlow. Several cases of a switch may go to the same node (one edge per case, each with its own branch); the default branch, where a failed decision falls, goes to the human only. An approval is not the end of the flow: approving resumes the run at the next node, so connect the approval to the step that answers the customer (an llm-chat with userMessage ${<input node id>}) — without it an approved request never gets an answer. Each branch leads to a single node: to move a branch, first remove its edge with removeEdge passing the branch. systemPrompt and the approval texts are sent as written and never resolve ${...}: put the references in the llm-chat userMessage (or in the decision state). For knowledgeBaseId use the id of a knowledge base listed in the context; if none fits or the goal does not say which one, ask the user instead of inventing one. An llm-chat only generates text and an output only returns the result: if the goal asks for an effect no available node type performs (sending an e-mail, registering in a CRM such as Salesforce, calling another system), do not build a node that pretends to do it — leave the step out, report it with the reportGap tool (one call per missing integration) and say in the summary that this integration is not available. When you are done, reply with a short summary of what is on the canvas, without claiming anything no node does and without saying that a node you created in this conversation was already on the canvas. Goal: {{goal}}"
         },
         "properties": {
             "title": "Properties",
@@ -543,7 +574,11 @@
                 "title": "Flow defaults",
                 "hint": "Model defaults inherited by every step. Select a node to override them.",
                 "savedGroup": "Saved in the flow",
-                "inheritHint": "Leave a field at its default to inherit from the platform."
+                "inheritHint": "Empty field: each node uses its own default — the provider's for LLM Chat nodes, the platform's for agents.",
+                "modelProviderHint": "Models of {{provider}}, the provider that nodes without their own provider inherit. A node with another provider picks its model on the node.",
+                "modelProviderUnknown": "The server did not report the provider nodes inherit: pick the model on each node.",
+                "modelOtherProvider": "The saved model ({{model}}) belongs to {{provider}}, but nodes without their own provider use {{inherited}}: they will send this id to {{inherited}}, which may refuse it. Pick a {{inherited}} model.",
+                "timeoutAgentsOnly": "Applies to agent nodes. LLM Chat nodes use the provider timeout."
             },
             "tabs": {
                 "properties": "Properties",
@@ -564,6 +599,8 @@
                 "nodeIdHint": "The step output is stored under the id, not the name. Use in expressions:",
                 "upstreamRefs": "Upstream node outputs",
                 "upstreamRefsHint": "Click to insert the reference into the expression.",
+                "upstreamRefDecisionAnswer": "the answer — to pick the branch",
+                "upstreamRefDecisionRoute": "the confidence (AUTO/REVIEW/ESCALATE) — to send to a person",
                 "catalogOffline": "Offline catalog — showing built-in components only",
                 "assistantType": "Assistant type",
                 "agentType": "Agent type",
@@ -587,6 +624,8 @@
                 "modelSearchHint": "Type to search the catalog or to use another provider model id.",
                 "modelNothingFound": "No catalog model",
                 "persona": "Persona",
+                "personaHint": "The persona does not replace the system prompt you wrote: its text only fills an empty field, and going back to Custom removes only what it added.",
+                "personaNoPrompt": "This persona has no prompt of its own: the model receives the system prompt below as it is.",
                 "systemPrompt": "System prompt",
                 "systemPromptPlaceholder": "You are a helpful assistant...",
                 "userMessage": "User message",
@@ -704,7 +743,7 @@
                 "decisionQuestionsHint": "id → { type: choice | score | noul, instructions, criteria }. choice: option → description; score: ordered list of levels; noul: { true, false }.",
                 "decisionInvalidJson": "Invalid JSON — not saved yet",
                 "decisionState": "State to judge (optional)",
-                "decisionStateHint": "Template with ${path} placeholders resolved from the flow context. Empty: the node input.",
+                "decisionStateHint": "A text with ${path} (e.g. ${input-node-id}) or a JSON object with ${path} in its values, resolved in the flow context. Empty: the node input.",
                 "decisionPrimary": "Primary question",
                 "decisionGate": "Questions that decide the route",
                 "decisionGateHint": "Comma-separated ids. Empty: all. The route uses the LOWEST confidence among them.",
@@ -897,6 +936,7 @@
         "title": "Scheduled triggers",
         "newTrigger": "New trigger",
         "info": "Triggers fire on the server's local time using Quartz cron expressions (6 or 7 fields: <code>sec min hour day-of-month month day-of-week [year]</code>). When a trigger fires it submits an InvocationRequest to the agent queue — the same path as the \"Invoke\" button in the playground.",
+        "infoZone": "Triggers fire in the server time zone, {{zone}}, using Quartz cron expressions (6 or 7 fields: <code>sec min hour day-of-month month day-of-week [year]</code>). When a trigger fires it submits an InvocationRequest to the agent queue — the same path as the \"Invoke\" button in the playground. The next fire is shown in your local time.",
         "loading": "Loading…",
         "empty": "No triggers yet.",
         "table": {
@@ -906,7 +946,8 @@
             "agent": "Agent",
             "status": "Status",
             "lastFired": "Last fired",
-            "lastResult": "Last result"
+            "lastResult": "Last result",
+            "nextFire": "Next fire"
         },
         "lastStatus": {
             "QUEUED": "queued",
@@ -916,9 +957,12 @@
         },
         "status": {
             "enabled": "enabled",
-            "paused": "paused"
+            "paused": "paused",
+            "unscheduled": "not scheduled"
         },
         "fireNow": "Fire now",
+        "firing": "Firing…",
+        "viewResult": "View response",
         "edit": "Edit",
         "delete": "Delete",
         "editTitle": "Edit trigger",
@@ -940,12 +984,28 @@
         "firedMsg": "Submitted invocation for {{name}}",
         "run": {
             "completed": "Agent completed",
-            "completedMsg": "The run of {{name}} finished successfully",
+            "completedMsg": "The run of {{name}} finished successfully. The agent's response is under \"View response\" on the trigger row.",
             "failed": "The agent of {{name}} failed",
             "noErrorMessage": "The agent failed without an error message.",
             "unknown": "Result of {{name}} unavailable",
-            "stillRunning": "The agent has not finished yet. Look it up by requestId {{id}}.",
+            "stillRunning": "The agent has not finished yet (requestId {{id}}). Follow it under \"View response\" on the trigger row.",
             "queryFailed": "Could not query the result (requestId {{id}})."
+        },
+        "runResult": {
+            "title": "Last run of {{name}}",
+            "requestId": "requestId:",
+            "notFound": "The result of this run is no longer available (retention already removed it, or it has not been recorded yet).",
+            "queryFailed": "Could not query the result of this run.",
+            "noOutput": "The agent finished without a response.",
+            "notFinished": "The agent has not finished yet. Close and open again in a moment."
+        },
+        "errors": {
+            "TRIGGER_NAME_REQUIRED": "Give the trigger a name.",
+            "TRIGGER_AGENT_UNKNOWN": "The selected agent is not in the catalog. Pick an agent from the list.",
+            "TRIGGER_CRON_INVALID": "The cron expression \"{{cron}}\" is not in Quartz format: 6 or 7 fields (sec min hour day-of-month month day-of-week [year]), with ? in either day-of-month or day-of-week and day names in English. Example: 0 0 9 ? * MON-FRI (weekdays at 9am).",
+            "TRIGGER_CRON_NEVER_FIRES": "The cron expression \"{{cron}}\" never fires: the date does not exist (like February 30) or is in the past. Nothing was saved.",
+            "TRIGGER_BODY_INVALID": "The payload must be a valid JSON object.",
+            "TRIGGER_CONFLICT": "Someone else changed this trigger while you were editing, and nothing was saved. Close and reopen the trigger to edit the current version."
         }
     },
     "admin": {
@@ -965,6 +1025,7 @@
             "apiKeys": "API Keys",
             "scopedKeys": "Scoped API keys",
             "integrations": "Integrations",
+            "ownWorkspace": "My workspace",
             "skills": "Skills",
             "mcp": "MCP servers",
             "triggers": "Scheduled triggers",
@@ -990,6 +1051,8 @@
             },
             "overview": {
                 "execTodayHint": "Flow executions since midnight",
+                "pausedToday_one": "{{count}} awaiting approval (left out of the rates)",
+                "pausedToday_other": "{{count}} awaiting approval (left out of the rates)",
                 "latencyTrend": "Latency trend",
                 "latencyTrendHint": "Average latency over the recent window",
                 "trendStart": "Earlier",
@@ -1011,8 +1074,8 @@
             },
             "metrics": {
                 "chartHint": "Time series for the selected metric and bucket",
-                "countersHint": "Monotonic totals since start-up",
-                "gaugesHint": "Point-in-time values",
+                "countersHint": "Monotonic totals since server start-up. LLM counters (llm_*) cover the agent loop (mcp-agent) only: llm-chat node calls are in Usage & billing.",
+                "gaugesHint": "Sums accumulated since server start-up (not point-in-time values). LLM tokens (llm_*) cover the agent loop only.",
                 "histogramsHint": "Distribution of recorded durations",
                 "stats": {
                     "last": "Latest",
@@ -1058,7 +1121,10 @@
                 "filterActor": "Actor (id or username)",
                 "filterAction": "Action, e.g. LOGIN_SUCCESS",
                 "exportCsv": "Export CSV",
+                "exportFailed": "Failed to export the audit log",
                 "empty": "No audit entries yet.",
+                "noMatch": "No audit entries match the filter.",
+                "noMatchHint": "The actor must be the exact user id or username, and the action the full code (e.g. LOGIN_SUCCESS).",
                 "showing": "Showing {{from}}–{{to}} of {{total}}",
                 "previous": "Previous",
                 "next": "Next",
@@ -1070,19 +1136,24 @@
                     "action": "Action",
                     "resource": "Resource",
                     "result": "Result",
+                    "context": "Context",
                     "trace": "Trace"
                 }
             },
             "traces": {
                 "statusError": "Error",
+                "statusPaused": "Awaiting approval",
+                "statusCancelled": "Cancelled",
                 "listTitle": "Captured traces",
                 "listHint": "Click a trace to open its span timeline",
                 "emptyHint": "Traces appear as soon as flows and agents run.",
                 "loadFailed": "Failed to load traces",
-                "search": "Trace, flow or execution id",
+                "search": "Trace id, flow name or id, or execution id",
                 "status": "Status",
                 "statusAll": "All",
                 "empty": "No traces captured yet.",
+                "noMatch": "No trace matches the filter.",
+                "noMatchHint": "Search by flow name or id, execution id or trace id, or clear the status filter.",
                 "cols": {
                     "flow": "Flow",
                     "traceId": "Trace ID",
@@ -1204,6 +1275,7 @@
                 "subtitle": "Organizations on this deployment, their plans and consumption.",
                 "listTitle": "All tenants",
                 "listHint": "Click a row for details; the arrow opens the workspace as that tenant.",
+                "listHintNoImpersonation": "Click a row for details. Entering as the tenant is turned off on this server (archflow.admin.impersonation.enabled).",
                 "searchPlaceholder": "Search by name or ID",
                 "noMatch": "No tenant matches the search.",
                 "emptyHint": "Create the first tenant to onboard an organization.",
@@ -1296,6 +1368,8 @@
                 "summaryHint": "Review before creating.",
                 "back": "← Back",
                 "createFailed": "Failed to create tenant",
+                "planDefaultsFailed": "Could not load the plan defaults from /admin/global. The limits below do not follow the selected plan: check them before creating.",
+                "planNoDefaults": "The {{plan}} plan has no default limits in /admin/global. The limits below do not come from it (they are what the form already had): check them before creating.",
                 "created": "Tenant created",
                 "createdMsg": "{{name}} created successfully",
                 "identity": "Identity",
@@ -1349,6 +1423,7 @@
                     "tenants": "With activity in the month"
                 },
                 "exportCsv": "Export CSV",
+                "exportFailed": "Failed to export usage",
                 "loadFailed": "Failed to load usage",
                 "stats": {
                     "executions": "Executions",
@@ -1362,6 +1437,7 @@
                     "tokensIn": "Tokens In",
                     "tokensOut": "Tokens Out",
                     "cost": "Est. Cost",
+                    "planLimit": "Plan limit",
                     "percent": "% of Total"
                 }
             },
@@ -1372,7 +1448,8 @@
                 "modelsEmpty": "No models registered",
                 "plansHint": "Starting limits for new tenants of each plan.",
                 "plansEmpty": "No plan defaults",
-                "togglesHint": "Platform-wide feature switches.",
+                "togglesHint": "Platform preferences on record. None of them changes runtime behaviour today.",
+                "togglesNotApplied": "These keys are not wired to the features they name yet: switching them only stores the preference. Below each one is what actually applies today.",
                 "costLine": "in ${{input}} · out ${{output}} per 1M tokens",
                 "enableModel": "Enable {{name}}",
                 "modelStatuses": {
@@ -1409,6 +1486,14 @@
                     "debugMode": "Debug mode — full trace per node",
                     "linktorNotifications": "Linktor notifications (WhatsApp)",
                     "auditLog": "Audit log for user actions"
+                },
+                "toggleEffects": {
+                    "allowLocalModels": "No effect today: the model catalog comes from ARCHFLOW_LLM_MODELS and the models enabled above; this key does not filter it.",
+                    "humanInTheLoop": "No effect today: approval nodes always pause the flow; turning this off does not skip them.",
+                    "brainSentry": "No effect today: long-term memory (Brain Sentry) is not wired to the runtime yet.",
+                    "debugMode": "No effect today: traces carry the same detail with this key on or off.",
+                    "linktorNotifications": "No effect today: sending to Linktor depends on each tenant's Linktor settings, not on this key.",
+                    "auditLog": "No effect today: the audit trail always records; turning this off does not stop it."
                 }
             }
         },
@@ -1507,12 +1592,19 @@
                 "title": "Users",
                 "subtitle": "Who has access to this workspace and what each role can do.",
                 "listTitle": "Members",
-                "listHint": "{{count}} people · {{invited}} pending invites",
+                "listHint": "{{people}} · {{invited}}",
+                "peopleCount_zero": "No people",
+                "peopleCount_one": "{{count}} person",
+                "peopleCount_other": "{{count}} people",
+                "invitedCount_zero": "no pending invites",
+                "invitedCount_one": "{{count}} pending invite",
+                "invitedCount_other": "{{count}} pending invites",
                 "emptyTitle": "No users yet",
                 "emptyHint": "Invite someone to collaborate on this workspace.",
                 "permissionsHint": "What each role is allowed to do.",
                 "membersWithRole_one": "{{count}} member",
                 "membersWithRole_other": "{{count}} members",
+                "membersWithRole_zero": "No members",
                 "allowed": "Allowed",
                 "notAllowed": "Not allowed",
                 "invite": "Invite User",
@@ -1572,14 +1664,15 @@
             },
             "scopedKeys": {
                 "title": "Scoped API keys",
-                "subtitle": "Keys with explicit scopes and optional expiry, for /api/apikeys.",
+                "subtitle": "Keys for integrations, with explicit scopes and an optional expiry.",
                 "listTitle": "Scoped keys",
                 "listHint": "The secret is shown only once, right after creation.",
                 "emptyHint": "Create a key with only the scopes an integration needs.",
                 "new": "New key",
-                "info": "These keys belong to the scoped/expirable system (/api/apikeys) and carry explicit scopes.",
+                "info": "Each key acts as you and only reaches what its scopes cover. Set an expiry for temporary integrations.",
                 "created": "Key created — copy the secret now",
                 "createdHint": "This is the only time the secret will be shown.",
+                "nameRepeated": "An active key already has this name. Pick a different one so the two are not confused when revoking.",
                 "dismiss": "Dismiss",
                 "empty": "No keys yet.",
                 "loadFailed": "API keys",
@@ -1618,11 +1711,15 @@
                 },
                 "form": {
                     "name": "Name",
-                    "scopes": "Scopes"
+                    "scopes": "Scopes",
+                    "expiresAt": "Expiry (optional)",
+                    "expiresAtHint": "In your local time. Without an expiry, the key never expires.",
+                    "expiresAtPast": "The expiry must be in the future."
                 },
                 "status": {
                     "active": "active",
-                    "revoked": "revoked"
+                    "revoked": "revoked",
+                    "expired": "expired"
                 },
                 "revoke": "Revoke"
             }
@@ -1677,6 +1774,9 @@
         "agentPlaceholder": "Pick an agent from the catalog",
         "agentLabel": "agent",
         "assistantLabel": "assistant",
+        "operation": "Operation",
+        "operationHint": "Left empty, the component's default operation runs — one without a default refuses the message",
+        "operationPlaceholder": "Component default",
         "tabs": {
             "invoke": "Invoke (payload)",
             "message": "Message (chat)"
@@ -1765,6 +1865,7 @@
         "credsCard": "Need credentials? Run BrainSentry locally: <code>docker compose -f brain-sentry/docker-compose.dev.yml up</code>"
     },
     "login": {
+        "errors": {"INVALID_CREDENTIALS": "Invalid username or password."},
         "tagline": "Agent orchestration platform",
         "username": "Username",
         "usernamePlaceholder": "your-username",
@@ -1951,11 +2052,14 @@
         "subtitle": "Your workspace at a glance: workflows, recent runs and what is waiting for you.",
         "recentExecutionsHint": "The last runs across all workflows",
         "quickActions": "Quick actions",
+        "loadFailedTitle": "Could not load the home page",
+        "loadFailed": "The server did not respond, so the numbers below are not up to date. Reload the page when it is back.",
         "hints": {
             "workflows": "{{count}} published",
             "published": "With a version published to production",
             "failedRuns": "In the last {{count}} runs",
             "failedNone": "No failures — all good",
+            "unavailable": "No data — the server did not respond",
             "pendingApprovals": "Waiting for a human decision"
         },
         "stats": {
@@ -2093,10 +2197,14 @@
             "noSteps": "This template has no steps yet",
             "noStepsHint": "Using it would create an empty flow, so the action is disabled.",
             "unsupportedTitle": "This template does not run end to end yet",
-            "unsupportedHint": "These node types have no executor in the engine: {{types}}. The cloned flow opens in the editor with its steps, but execution fails at the first of these nodes with \"component not found\". Replace them with executable nodes (MCP agent, decision, condition/switch, LLM with a provider) before running.",
+            "unsupportedHint": "These node types have no executor in the engine: {{types}}. The flow created from it opens in the editor with its steps, but it does not run as is: for a palette type with no executor, execution is refused before the first step, listing those nodes; for a component the catalog does not have, the earlier steps run and execution fails when it reaches the node, with \"component not found\". Replace them with executable nodes (MCP agent, decision, condition/switch, LLM with a provider) before running.",
             "unsupportedStep": "no executor",
             "unverifiedTitle": "Could not check whether this template runs",
-            "unverifiedHint": "The server did not answer the node type check. Some nodes may have no executor in the engine; check before running the cloned flow.",
+            "unverifiedHint": "The server did not answer the node type check. Some nodes may have no executor in the engine; check before running the flow created from it.",
+            "routersTitle": "Routers without configuration",
+            "routersHint": "After installing, fill in these fields in the editor before running: {{routers}}.",
+            "copyName": "{{name}} (copy)",
+            "copyNameN": "{{name}} (copy {{n}})",
             "variablesHint": "Placeholders you can fill in after cloning",
             "workflowJsonHint": "Steps and connections, ready to paste",
             "stats": {
@@ -2124,6 +2232,15 @@
             "created": "Workflow created",
             "createdMsg": "{{name}} cloned to your workspace",
             "cloneFailed": "Failed to clone template"
+        },
+        "install": {
+            "title": "Template parameters",
+            "subtitle": "The server installs this template with the parameters below. Those not shown here keep the template default.",
+            "knowledgeBasePlaceholder": "Pick a base",
+            "submit": "Install and open in the editor",
+            "createdMsg": "{{name}} created in your workspace by the server, with the parameters you chose",
+            "failed": "Failed to install template",
+            "unsupportedMsg": "The created flow has nodes with no executor in the engine: {{types}}. It opens in the editor, but it does not run as is: replace them with executable nodes before running."
         }
     },
     "mcp": {
@@ -2157,6 +2274,8 @@
             "inspecting": "Inspecting…",
             "inspectFailed": "Failed to inspect",
             "serverError": "Server reported an error",
+            "notFoundTitle": "MCP server not found",
+            "notFoundHint": "No MCP server with this name is configured. The link may be outdated or the server was removed from the configuration.",
             "connected": "connected",
             "offline": "offline",
             "tools": "Tools ({{count}})",
@@ -2272,6 +2391,7 @@
             }
         },
         "conversation": {
+            "delivery": {"pending": "Sending", "sent": "Sent", "delivered": "Delivered", "read": "Read", "failed": "Not delivered"},
             "subtitle": "Read the history, reply on the customer's channel or hand off to a human.",
             "transcript": "Messages",
             "messageCount": "{{count}} messages",
@@ -2360,6 +2480,7 @@
         "submitFormFailed": "Failed to submit form. Please try again.",
         "awaitingForm": "Fill in the form above to continue the conversation.",
         "conversationCancelled": "Conversation cancelled.",
+        "cancelledPlaceholder": "Conversation cancelled: it no longer accepts new messages.",
         "stream": {
             "idle": "idle",
             "connecting": "connecting",
@@ -2379,6 +2500,8 @@
         "refresh": "Refresh conversation metadata",
         "missingId": "Missing conversation id.",
         "loadError": "Failed to load",
+        "notFoundTitle": "Conversation not found",
+        "notFoundHint": "This conversation does not exist or is not available in your workspace. The link may be outdated.",
         "refreshError": "Could not refresh the conversation: {{reason}}. The details show the last record loaded.",
         "noMetadata": "No metadata.",
         "section": {
@@ -2392,11 +2515,11 @@
         }
     },
     "conversations": {
-        "subtitle": "Agent conversations across channels. Open one to follow the live transcript.",
+        "subtitle": "Conversations opened in archflow — chats with an agent and those waiting for a form. Open one to follow the live transcript. WhatsApp and other Linktor channels live in Administration → Linktor Inbox.",
         "new": "New conversation",
         "listTitle": "All conversations",
         "listHint": "Most recent first — click a row to open the transcript",
-        "emptyHint": "Conversations appear here as soon as an agent starts talking to someone.",
+        "emptyHint": "Conversations show up here when someone opens one in archflow (New conversation) or a flow asks for a form. WhatsApp and other Linktor channel messages live in the Linktor Inbox.",
         "emptyFiltered": "Nothing matches these filters — try clearing the search or status.",
         "stats": {
             "total": "Conversations",
@@ -2413,6 +2536,7 @@
         "status": "Status",
         "empty": "No conversations found.",
         "loadError": "Failed to load conversations",
+        "createError": "Could not start the conversation.",
         "table": {
             "id": "ID",
             "user": "User",
@@ -2501,6 +2625,7 @@
             "decidedAt": "When",
             "decidedComment": "Comment",
             "submitFailed": "Failed to submit decision",
+            "alreadyDecided": "This request was already decided ({{status}}, by {{who}}) — your decision was not recorded. The page shows the decision that stands.",
             "invalidJson": "Edited payload is not valid JSON",
             "execution": "Execution",
             "editedPayload": "Approved proposal (edited)",

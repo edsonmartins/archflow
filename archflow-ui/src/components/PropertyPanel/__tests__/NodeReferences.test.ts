@@ -117,27 +117,32 @@ describe('PropertyPanel — id do nó e referências', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('node-1712345678902'))
   })
 
-  it('switch: lista os nós anteriores e a referência clicada substitui a expressão', async () => {
+  it('switch: a decisão sugere primeiro a resposta (.decision) e depois a confiança (.route), cada uma com a dica', async () => {
     const ui = await renderPanel('node-1712345678902')
 
+    // RCHFLW-219: antes só vinha `.route` — um switch por assunto montado com ela caía sempre no default.
     const refs = ui.getAllByTestId('upstream-ref')
-    expect(refs.map(r => r.textContent)).toEqual(['triagem →${node-1712345678901.route}'])
+    expect(refs.map(r => r.textContent)).toEqual([
+      'triagem →${node-1712345678901.decision}upstreamRefDecisionAnswer',
+      'triagem →${node-1712345678901.route}upstreamRefDecisionRoute',
+    ].map(s => s.replace(/(upstreamRef\w+)$/, 'editor.properties.fields.$1')))
 
     await act(async () => { fireEvent.click(refs[0]) })
-    expect(configOf('node-1712345678902').switchExpression).toBe('${node-1712345678901.route}')
+    expect(configOf('node-1712345678902').switchExpression).toBe('${node-1712345678901.decision}')
   })
 
   it('condition: a referência entra no fim da expressão já escrita', async () => {
     const ui = await renderPanel('node-1712345678903')
 
     const refs = ui.getAllByTestId('upstream-ref')
-    // O mais próximo primeiro; o switch expõe `branch`, a decisão `route`.
+    // O mais próximo primeiro; o switch expõe `branch`, a decisão `decision` e `route`.
     expect(refs.map(r => r.textContent)).toEqual([
       'rota →${node-1712345678902.branch}',
-      'triagem →${node-1712345678901.route}',
+      'triagem →${node-1712345678901.decision}editor.properties.fields.upstreamRefDecisionAnswer',
+      'triagem →${node-1712345678901.route}editor.properties.fields.upstreamRefDecisionRoute',
     ])
 
-    await act(async () => { fireEvent.click(refs[1]) })
+    await act(async () => { fireEvent.click(refs[2]) })
     expect(configOf('node-1712345678903').conditionExpression).toBe("${x} == 1 && ${node-1712345678901.route}")
   })
 

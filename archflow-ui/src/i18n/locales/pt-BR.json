@@ -10,6 +10,7 @@
         "done": "Acesso ativado. Entre com o usuário {{username}} e a senha que você definiu.",
         "goToLogin": "Ir para o login",
         "haveAccount": "Já tenho acesso",
+        "backToLogin": "Voltar ao login",
         "missingToken": "Este link de convite está incompleto. Peça ao administrador um link novo.",
         "failed": "Não foi possível aceitar o convite"
     },
@@ -25,7 +26,8 @@
         "INVITATION_ALREADY_ACCEPTED": "Este convite já foi aceito; remova o usuário em vez de revogar o convite.",
         "INVITATION_INVALID": "Este link de convite é inválido ou já foi usado.",
         "INVITATION_EXPIRED": "Este convite venceu; peça ao administrador um novo.",
-        "PASSWORD_TOO_SHORT": "A senha precisa ter pelo menos {{min}} caracteres."
+        "PASSWORD_TOO_SHORT": "A senha precisa ter pelo menos {{min}} caracteres.",
+        "INVITATION_ALREADY_SENT": "Este e-mail já tem um convite neste workspace (pendente ou vencido). Revogue o convite na lista para gerar um link novo."
     },
     "usage": {
         "noPrice": "sem preço",
@@ -54,7 +56,7 @@
         "revokeInviteTitle": "Revogar convite",
         "revokeInviteMessage": "Revogar o convite de {{name}}?",
         "revokeKeyTitle": "Revogar chave de API",
-        "revokeKeyMessage": "A chave \"{{name}}\" deixará de funcionar imediatamente. Esta ação não pode ser desfeita.",
+        "revokeKeyMessage": "A chave \"{{name}}\" ({{id}}) deixará de funcionar imediatamente. Esta ação não pode ser desfeita.",
         "rejectApprovalTitle": "Rejeitar solicitação",
         "rejectApprovalMessage": "Rejeitar esta solicitação? O fluxo será encerrado e esta decisão não pode ser desfeita.",
         "approveApprovalTitle": "Aprovar solicitação",
@@ -82,7 +84,10 @@
         "new": "Novo",
         "close": "Fechar",
         "back": "Voltar",
-        "appName": "Archflow"
+        "appName": "Archflow",
+        "notFoundTitle": "Página não encontrada",
+        "notFoundHint": "Este endereço não existe ou a página saiu do app. Confira o link ou volte ao início.",
+        "backHome": "Voltar ao início"
     },
     "nav": {
         "workflows": "Fluxos",
@@ -179,6 +184,13 @@
         "ingestionComplete": "Indexação concluída",
         "ingestionFailed": "Falha na indexação",
         "uploadFailed": "Falha ao enviar documento",
+        "emptyFile": "O arquivo está vazio",
+        "unsupportedType": "\"{{name}}\" não é um tipo que a base lê. Envie TXT, Markdown, PDF ou DOCX.",
+        "unsupportedTypeOf": "Tipo não suportado ({{type}}). Envie TXT, Markdown, PDF ou DOCX.",
+        "viewContent": "Ver conteúdo",
+        "contentTitle": "Conteúdo indexado — {{name}}",
+        "contentHint": "{{count}} trecho(s), na ordem do documento. É isto que a busca e os fluxos com RAG podem usar.",
+        "contentChunk": "Trecho {{n}}",
         "searchFailed": "Falha na busca",
         "loadFailed": "Falha ao carregar a base",
         "createFailed": "Falha ao criar a base",
@@ -186,6 +198,7 @@
             "QUEUED": "Na fila",
             "PROCESSING": "Processando",
             "READY": "Pronto",
+            "NOT_IN_ACTIVE_INDEX": "Fora da versão ativa — reenvie para reindexar",
             "FAILED": "Falhou",
             "BUILDING": "Construindo",
             "ACTIVE": "Ativa",
@@ -335,7 +348,7 @@
         "deleteModal": {
             "title": "Excluir fluxo",
             "message": "Excluir o fluxo «{{name}}»? Ele sai da lista de fluxos e não pode ser recuperado. O histórico de execuções e as decisões de aprovação continuam em Execuções.",
-            "blocked": "O fluxo tem execução em andamento ou aguardando aprovação. Cancele a execução ou decida a aprovação antes de excluir.",
+            "blocked": "O fluxo tem execução em andamento ou aguardando aprovação. A pausada só libera a exclusão quando a aprovação é decidida, em Aprovações (rejeitar encerra a execução); a em andamento, quando termina ou é cancelada.",
             "blockedBy": "Execuções que impedem a exclusão:"
         }
     },
@@ -412,6 +425,8 @@
             "saved": "Salvo",
             "savedMsg": "Fluxo salvo com sucesso",
             "saveError": "Erro",
+            "saveErrorNotFound": "Este fluxo não existe mais (foi excluído em outra aba ou por outra pessoa). Copie o que precisar pela aba Código; salvar aqui não vai funcionar.",
+            "saveErrorForbidden": "Seu papel não permite salvar este fluxo. Peça acesso de edição a um administrador.",
             "saveErrorMsg": "Falha ao salvar o fluxo",
             "execStarted": "Execução iniciada",
             "execStartedMsg": "ID da execução: {{id}}",
@@ -431,6 +446,9 @@
             "execUnknownMsg": "Status final: {{status}}",
             "execStartError": "Não foi possível iniciar a execução",
             "runBlocked": "Execução impedida",
+            "runBlockedEmpty": "O fluxo não tem nenhum passo: arraste ao menos um nó da paleta para o canvas.",
+            "aiDraftDiscarded": "O fluxo gerado pela IA foi descartado.",
+            "aiDraftDiscardFailed": "Não foi possível apagar o fluxo gerado pela IA; ele continua na lista de fluxos.",
             "runBlockedNotExecutable": "Ainda não suportado na execução: {{nodes}}. Remova ou troque esses nós para executar.",
             "runBlockedMissing": "Campo obrigatório vazio: {{fields}}.",
             "runBlockedInvalidExpression": "Expressão que o motor não avalia: {{fields}}.",
@@ -444,6 +462,12 @@
                 "MALFORMED_TEMPLATE": "«{{fragment}}» não é uma referência — escreva ${caminho}, com a chave fechada e um caminho dentro; fora de ${} o texto vai ao modelo como está"
             },
             "runBlockedInvalidDecision": "Decisão que o motor recusa: {{fields}}.",
+            "runBlockedInvalidBranch": "Aresta num ramo que o nó não declara — nenhum valor chega a ela, e a execução terminaria sem passar por ali: {{edges}}. Escolha um dos ramos na aresta ou declare o caso no nó.",
+            "invalidBranchEdge": "\"{{source}}\" → \"{{target}}\" no ramo «{{branch}}» (ramos do nó: {{options}})",
+            "runBlockedMissingBranch": "Aresta sem ramo saindo de uma Condição ou Switch — o destino rodaria sempre, seja qual for o resultado: {{edges}}. Escolha o ramo na aresta ou remova-a.",
+            "missingBranchEdge": "\"{{source}}\" → \"{{target}}\" (ramos do nó: {{options}})",
+            "runBlockedDanglingConnection": "Conexão para um passo que não existe: {{edges}}. Corrija o destino (aba Código) ou remova a conexão.",
+            "runBlockedCycle": "O fluxo tem um ciclo, e o motor não executa fluxo com ciclo: {{path}}. Remova uma das arestas do ciclo.",
             "decisionProblem": {
                 "QUESTIONS_NOT_OBJECT": "as perguntas devem ser um objeto id → { type, instructions, criteria }, não uma lista",
                 "QUESTION_ID": "o id de uma pergunta não pode ser vazio",
@@ -473,6 +497,10 @@
             "tidy": "Organizar layout",
             "addNode": "Adicionar nó"
         },
+        "edge": {
+            "undeclaredBranch": "O ramo «{{branch}}» não é um dos ramos do nó ({{options}}): nenhum valor chega a esta aresta. Escolha um ramo ou declare o caso no nó.",
+            "undeclaredOption": "{{branch}} (não declarado no nó)"
+        },
         "disconnectedWarning": {
             "title": "Nós sem conexão",
             "message": "Sem conexão: {{names}}. Sem nenhuma aresta, o fluxo roda os nós na ordem em que foram criados; com arestas, o servidor recusa executar o fluxo enquanto houver nó solto (ele rodaria à parte, antes de qualquer portão). Ligue os nós ou remova os soltos."
@@ -488,6 +516,7 @@
             "success": "Versão {{number}} publicada em produção.",
             "error": "Não foi possível publicar: {{error}}",
             "deployed": "Versão imutável {{number}} ({{id}}) ativa em PRODUCTION.",
+            "unsavedNotice": "Há alterações não salvas: elas serão salvas antes de criar a versão, e é o documento salvo que vai para PRODUCTION.",
             "tabs": {
                 "rest": "API REST",
                 "stream": "Streaming",
@@ -532,7 +561,9 @@
             "failedDecisionMissesHuman": "Em {{nodes}}, uma decisão que falhar (sem resposta) não vai só para a aprovação, embora outro ramo vá: ligue somente à aprovação o ramo default do switch, ou o ramo da condição que recebe o ESCALATE.",
             "doneCasesWithoutEdge": "Fluxo montado, mas há casos sem ligação",
             "casesWithoutEdge": "Em {{node}}, os casos {{cases}} não têm aresta: um valor num deles termina o fluxo sem resposta.",
-            "promptTemplate": "Monte um workflow no canvas do editor para o objetivo a seguir. Crie cada nó com a ferramenta addNode, usando os tipos de nó disponíveis e um rótulo curto e descritivo; o addNode devolve o id do nó criado. Configure cada nó com o que o objetivo pede (prompt e modelo de um llm-chat, expressão de um condition…), no parâmetro config do addNode ou com configureNode, usando só as chaves de config listadas para o tipo do nó. Depois ligue os nós em ordem lógica com connectNodes, usando exatamente os ids devolvidos pelo addNode (nunca invente ids). Para corrigir um nó que você criou ou uma ligação errada, use removeNode/removeEdge em vez de criar outro nó; não remova nós que já estavam no fluxo, a menos que o objetivo peça (o usuário terá de confirmar). Para classificar e ramificar, use um nó decision com provider llm (o LLM da plataforma; sem model, herda o padrão) e uma pergunta cuja RESPOSTA é o critério do ramo (noul para sim/não, choice com a opção), e ramifique pela resposta com um condition ou switch logo depois dele, como nos exemplos das regras de ramificação do contexto: o route do decision mede a confiança da resposta, não diz a categoria. A expressão de um condition ou switch lê a saída de um nó anterior pelo id dele (${id.campo}), nunca uma palavra solta — uma expressão ou config recusada pela ferramenta deve ser corrigida, não deixada para trás. Para pôr um nó antes de outro já existente, use addNode com insertBefore. O fluxo que você monta é o que está aberto no editor: comece pelo addNode, sem createFlow. Vários casos de um switch podem ir para o mesmo nó (uma aresta por caso, cada uma com o seu branch); o ramo default, onde cai a decisão que falhou, vai só para o humano. A aprovação não é o fim do fluxo: aprovar retoma a execução no nó seguinte, então ligue a aprovação ao passo que responde ao cliente (um llm-chat com userMessage ${<id da Entrada>}) — sem ele o pedido aprovado nunca recebe resposta. Cada ramo leva a um único nó: para mudar um ramo de destino, remova antes a aresta dele com removeEdge passando o branch. O systemPrompt e os textos da aprovação vão como estão escritos, nunca resolvem ${...}: ponha as referências no userMessage do llm-chat (ou no state do decision). No knowledgeBaseId use o id de uma base de conhecimento listada no contexto; se nenhuma serve ou o objetivo não diz qual, pergunte ao usuário em vez de inventar. Um llm-chat só gera texto e um output só devolve o resultado: se o objetivo pede um efeito que nenhum tipo de nó disponível faz (enviar e-mail, registrar num CRM como o Salesforce, chamar outro sistema), não monte um nó que finja fazê-lo — deixe o passo de fora e diga no resumo que essa integração não está disponível. Ao terminar, responda com um resumo curto do que ficou no canvas, sem afirmar o que nenhum nó faz. Objetivo: {{goal}}"
+            "doneGaps": "Fluxo montado sem parte do pedido",
+            "gaps": "Ficou de fora por falta de integração no archflow: {{items}}.",
+            "promptTemplate": "Monte um workflow no canvas do editor para o objetivo a seguir. Se o objetivo não descreve nenhum processo (texto sem sentido, palavras soltas, nada que diga o que entra, o que fazer e o que sai), não chame nenhuma ferramenta e não monte um fluxo genérico: responda só com uma pergunta pedindo que o usuário descreva o processo; um pedido curto que descreve um processo (\"resumir e-mails\", \"triagem de chamados\") continua sendo montado. Crie cada nó com a ferramenta addNode, usando os tipos de nó disponíveis e um rótulo curto e descritivo; o addNode devolve o id do nó criado. Configure cada nó com o que o objetivo pede (prompt e modelo de um llm-chat, expressão de um condition…), no parâmetro config do addNode ou com configureNode, usando só as chaves de config listadas para o tipo do nó. Depois ligue os nós em ordem lógica com connectNodes, usando exatamente os ids devolvidos pelo addNode (nunca invente ids). Para corrigir um nó que você criou ou uma ligação errada, use removeNode/removeEdge em vez de criar outro nó; não remova nós que já estavam no fluxo, a menos que o objetivo peça (o usuário terá de confirmar). Para classificar e ramificar, use um nó decision com provider llm (o LLM da plataforma; sem model, herda o padrão) e uma pergunta cuja RESPOSTA é o critério do ramo (noul para sim/não, choice com a opção), e ramifique pela resposta com um condition ou switch logo depois dele, como nos exemplos das regras de ramificação do contexto: o route do decision mede a confiança da resposta, não diz a categoria. A expressão de um condition ou switch lê a saída de um nó anterior pelo id dele (${id.campo}), nunca uma palavra solta — uma expressão ou config recusada pela ferramenta deve ser corrigida, não deixada para trás. Para pôr um nó antes de outro já existente, use addNode com insertBefore. O fluxo que você monta é o que está aberto no editor: comece pelo addNode, sem createFlow. Vários casos de um switch podem ir para o mesmo nó (uma aresta por caso, cada uma com o seu branch); o ramo default, onde cai a decisão que falhou, vai só para o humano. A aprovação não é o fim do fluxo: aprovar retoma a execução no nó seguinte, então ligue a aprovação ao passo que responde ao cliente (um llm-chat com userMessage ${<id da Entrada>}) — sem ele o pedido aprovado nunca recebe resposta. Cada ramo leva a um único nó: para mudar um ramo de destino, remova antes a aresta dele com removeEdge passando o branch. O systemPrompt e os textos da aprovação vão como estão escritos, nunca resolvem ${...}: ponha as referências no userMessage do llm-chat (ou no state do decision). No knowledgeBaseId use o id de uma base de conhecimento listada no contexto; se nenhuma serve ou o objetivo não diz qual, pergunte ao usuário em vez de inventar. Um llm-chat só gera texto e um output só devolve o resultado: se o objetivo pede um efeito que nenhum tipo de nó disponível faz (enviar e-mail, registrar num CRM como o Salesforce, chamar outro sistema), não monte um nó que finja fazê-lo — deixe o passo de fora, registre-o com a ferramenta reportGap (uma chamada por integração que faltar) e diga no resumo que essa integração não está disponível. Ao terminar, responda com um resumo curto do que ficou no canvas, sem afirmar o que nenhum nó faz e sem dizer que já estava no canvas um nó que você criou nesta conversa. Objetivo: {{goal}}"
         },
         "properties": {
             "title": "Propriedades",
@@ -543,7 +574,11 @@
                 "title": "Padrões do fluxo",
                 "hint": "Padrões de modelo herdados por todos os passos. Selecione um nó para sobrescrever.",
                 "savedGroup": "Gravado no fluxo",
-                "inheritHint": "Deixe um campo no valor padrão para herdar da plataforma."
+                "inheritHint": "Campo vazio: cada nó usa o próprio padrão — o do provedor nos nós LLM Chat, o da plataforma nos agentes.",
+                "modelProviderHint": "Modelos de {{provider}}, o provedor que os nós sem provedor próprio herdam. Um nó com outro provedor escolhe o modelo no próprio nó.",
+                "modelProviderUnknown": "O servidor não informou o provedor que os nós herdam: escolha o modelo em cada nó.",
+                "modelOtherProvider": "O modelo gravado ({{model}}) é de {{provider}}, mas os nós sem provedor próprio usam {{inherited}}: eles vão mandar esse id a {{inherited}}, que pode recusá-lo. Escolha um modelo de {{inherited}}.",
+                "timeoutAgentsOnly": "Vale para os nós de agente. Os nós LLM Chat usam o tempo limite do provedor."
             },
             "tabs": {
                 "properties": "Propriedades",
@@ -564,6 +599,8 @@
                 "nodeIdHint": "A saída do passo fica sob o id, não sob o nome. Use nas expressões:",
                 "upstreamRefs": "Saídas dos nós anteriores",
                 "upstreamRefsHint": "Clique para inserir a referência na expressão.",
+                "upstreamRefDecisionAnswer": "a resposta — para escolher o ramo",
+                "upstreamRefDecisionRoute": "a confiança (AUTO/REVIEW/ESCALATE) — para mandar a uma pessoa",
                 "catalogOffline": "Catálogo offline — exibindo apenas componentes embutidos",
                 "assistantType": "Tipo de assistente",
                 "agentType": "Tipo de agente",
@@ -587,6 +624,8 @@
                 "modelSearchHint": "Digite para buscar no catálogo ou para usar outro id do provedor.",
                 "modelNothingFound": "Nenhum modelo do catálogo",
                 "persona": "Persona",
+                "personaHint": "A persona não troca o prompt de sistema que você escreveu: o texto dela só entra com o campo vazio, e voltar para Personalizado tira só o que ela pôs.",
+                "personaNoPrompt": "Esta persona não traz prompt próprio: o modelo recebe o prompt de sistema abaixo, como está.",
                 "systemPrompt": "System prompt",
                 "systemPromptPlaceholder": "Você é um assistente útil...",
                 "userMessage": "Mensagem do usuário",
@@ -704,7 +743,7 @@
                 "decisionQuestionsHint": "id → { type: choice | score | noul, instructions, criteria }. choice: opção → descrição; score: lista ordenada de níveis; noul: { true, false }.",
                 "decisionInvalidJson": "JSON inválido — ainda não salvo",
                 "decisionState": "Estado a julgar (opcional)",
-                "decisionStateHint": "Modelo com ${caminho} resolvido no contexto do fluxo. Vazio: a entrada do nó.",
+                "decisionStateHint": "Um texto com ${caminho} (ex.: ${id-da-entrada}) ou um objeto JSON com ${caminho} nos valores, resolvidos no contexto do fluxo. Vazio: a entrada do nó.",
                 "decisionPrimary": "Pergunta principal",
                 "decisionGate": "Perguntas que decidem a rota",
                 "decisionGateHint": "Ids separados por vírgula. Vazio: todas. A rota usa a MENOR confiança entre elas.",
@@ -897,6 +936,7 @@
         "title": "Gatilhos agendados",
         "newTrigger": "Novo gatilho",
         "info": "Os gatilhos disparam no horário local do servidor usando expressões cron do Quartz (6 ou 7 campos: <code>seg min hora dia-do-mês mês dia-da-semana [ano]</code>). Ao disparar, submete um InvocationRequest na fila do agente — o mesmo caminho do botão \"Invocar\" do playground.",
+        "infoZone": "Os gatilhos disparam no fuso do servidor, {{zone}}, usando expressões cron do Quartz (6 ou 7 campos: <code>seg min hora dia-do-mês mês dia-da-semana [ano]</code>). Ao disparar, submete um InvocationRequest na fila do agente — o mesmo caminho do botão \"Invocar\" do playground. O próximo disparo aparece no seu horário.",
         "loading": "Carregando…",
         "empty": "Nenhum gatilho ainda.",
         "table": {
@@ -906,7 +946,8 @@
             "agent": "Agente",
             "status": "Status",
             "lastFired": "Último disparo",
-            "lastResult": "Último resultado"
+            "lastResult": "Último resultado",
+            "nextFire": "Próximo disparo"
         },
         "lastStatus": {
             "QUEUED": "na fila",
@@ -916,9 +957,12 @@
         },
         "status": {
             "enabled": "ativo",
-            "paused": "pausado"
+            "paused": "pausado",
+            "unscheduled": "sem agendamento"
         },
         "fireNow": "Disparar agora",
+        "firing": "Disparando…",
+        "viewResult": "Ver resposta",
         "edit": "Editar",
         "delete": "Excluir",
         "editTitle": "Editar gatilho",
@@ -940,12 +984,28 @@
         "firedMsg": "Invocação submetida para {{name}}",
         "run": {
             "completed": "Agente concluído",
-            "completedMsg": "O disparo de {{name}} terminou com sucesso",
+            "completedMsg": "O disparo de {{name}} terminou com sucesso. A resposta do agente está em \"Ver resposta\", na linha do gatilho.",
             "failed": "O agente de {{name}} falhou",
             "noErrorMessage": "O agente falhou sem mensagem de erro.",
             "unknown": "Resultado de {{name}} indisponível",
-            "stillRunning": "O agente ainda não terminou. Consulte pelo requestId {{id}}.",
+            "stillRunning": "O agente ainda não terminou (requestId {{id}}). Acompanhe em \"Ver resposta\", na linha do gatilho.",
             "queryFailed": "Não foi possível consultar o resultado (requestId {{id}})."
+        },
+        "runResult": {
+            "title": "Última execução de {{name}}",
+            "requestId": "requestId:",
+            "notFound": "O resultado desta execução não está mais disponível (a retenção já o apagou, ou ele ainda não foi registrado).",
+            "queryFailed": "Não foi possível consultar o resultado desta execução.",
+            "noOutput": "O agente terminou sem resposta.",
+            "notFinished": "O agente ainda não terminou. Feche e abra de novo em instantes."
+        },
+        "errors": {
+            "TRIGGER_NAME_REQUIRED": "Dê um nome ao gatilho.",
+            "TRIGGER_AGENT_UNKNOWN": "O agente escolhido não está no catálogo. Escolha um agente da lista.",
+            "TRIGGER_CRON_INVALID": "A expressão cron \"{{cron}}\" não está no formato Quartz: são 6 ou 7 campos (seg min hora dia-do-mês mês dia-da-semana [ano]), com ? no dia do mês ou no dia da semana e os dias em inglês. Exemplo: 0 0 9 ? * MON-FRI (dias úteis às 9h).",
+            "TRIGGER_CRON_NEVER_FIRES": "A expressão cron \"{{cron}}\" nunca dispara: a data não existe (como 30 de fevereiro) ou já passou. Nada foi salvo.",
+            "TRIGGER_BODY_INVALID": "O payload deve ser um objeto JSON válido.",
+            "TRIGGER_CONFLICT": "Outra pessoa alterou este gatilho enquanto você editava, e nada foi salvo. Feche e abra o gatilho de novo para editar a versão atual."
         }
     },
     "admin": {
@@ -965,6 +1025,7 @@
             "apiKeys": "Chaves de API",
             "scopedKeys": "Chaves de API com escopo",
             "integrations": "Integrações",
+            "ownWorkspace": "Meu workspace",
             "skills": "Skills",
             "mcp": "Servidores MCP",
             "triggers": "Agendamentos",
@@ -990,6 +1051,8 @@
             },
             "overview": {
                 "execTodayHint": "Execuções de fluxo desde a meia-noite",
+                "pausedToday_one": "{{count}} aguardando aprovação (fora das taxas)",
+                "pausedToday_other": "{{count}} aguardando aprovação (fora das taxas)",
                 "latencyTrend": "Tendência de latência",
                 "latencyTrendHint": "Latência média na janela recente",
                 "trendStart": "Antes",
@@ -1011,8 +1074,8 @@
             },
             "metrics": {
                 "chartHint": "Série temporal da métrica e do intervalo escolhidos",
-                "countersHint": "Totais acumulados desde o início",
-                "gaugesHint": "Valores do momento",
+                "countersHint": "Totais acumulados desde o início do servidor. Os de LLM (llm_*) contam só o laço de agente (mcp-agent): as chamadas dos nós llm-chat ficam em Uso e faturamento.",
+                "gaugesHint": "Somas acumuladas desde o início do servidor (não são valores do momento). Os tokens de LLM (llm_*) contam só o laço de agente.",
                 "histogramsHint": "Distribuição das durações registradas",
                 "stats": {
                     "last": "Último",
@@ -1058,7 +1121,10 @@
                 "filterActor": "Ator (id ou username)",
                 "filterAction": "Ação, ex.: LOGIN_SUCCESS",
                 "exportCsv": "Exportar CSV",
+                "exportFailed": "Falha ao exportar a auditoria",
                 "empty": "Nenhum registro de auditoria ainda.",
+                "noMatch": "Nenhum registro corresponde ao filtro.",
+                "noMatchHint": "O ator precisa ser o id ou o username exato, e a ação, o código completo (ex.: LOGIN_SUCCESS).",
                 "showing": "Exibindo {{from}}–{{to}} de {{total}}",
                 "previous": "Anterior",
                 "next": "Próximo",
@@ -1070,19 +1136,24 @@
                     "action": "Ação",
                     "resource": "Recurso",
                     "result": "Resultado",
+                    "context": "Contexto",
                     "trace": "Trace"
                 }
             },
             "traces": {
                 "statusError": "Erro",
+                "statusPaused": "Aguardando aprovação",
+                "statusCancelled": "Cancelada",
                 "listTitle": "Traces capturados",
                 "listHint": "Clique num trace para abrir a linha do tempo dos spans",
                 "emptyHint": "Os traces aparecem assim que fluxos e agentes rodam.",
                 "loadFailed": "Falha ao carregar traces",
-                "search": "Id do trace, fluxo ou execução",
+                "search": "Id do trace, nome ou id do fluxo, ou execução",
                 "status": "Status",
                 "statusAll": "Todos",
                 "empty": "Nenhum trace capturado ainda.",
+                "noMatch": "Nenhum trace corresponde ao filtro.",
+                "noMatchHint": "Busque pelo nome ou id do fluxo, pelo id da execução ou do trace, ou limpe o filtro de status.",
                 "cols": {
                     "flow": "Fluxo",
                     "traceId": "ID do trace",
@@ -1204,6 +1275,7 @@
                 "subtitle": "Organizações desta instalação, seus planos e consumo.",
                 "listTitle": "Todos os tenants",
                 "listHint": "Clique na linha para ver o detalhe; a seta abre o workspace como o tenant.",
+                "listHintNoImpersonation": "Clique na linha para ver o detalhe. Entrar como o tenant está desligado neste servidor (archflow.admin.impersonation.enabled).",
                 "searchPlaceholder": "Buscar por nome ou ID",
                 "noMatch": "Nenhum tenant corresponde à busca.",
                 "emptyHint": "Crie o primeiro tenant para trazer uma organização.",
@@ -1296,6 +1368,8 @@
                 "summaryHint": "Revise antes de criar.",
                 "back": "← Voltar",
                 "createFailed": "Falha ao criar tenant",
+                "planDefaultsFailed": "Não foi possível carregar os padrões dos planos do /admin/global. Os limites abaixo não acompanham o plano escolhido: confira-os antes de criar.",
+                "planNoDefaults": "O plano {{plan}} não tem limites padrão no /admin/global. Os limites abaixo não vêm dele (são os que já estavam no formulário): confira-os antes de criar.",
                 "created": "Tenant criado",
                 "createdMsg": "{{name}} criado com sucesso",
                 "identity": "Identidade",
@@ -1349,6 +1423,7 @@
                     "tenants": "Com atividade no mês"
                 },
                 "exportCsv": "Exportar CSV",
+                "exportFailed": "Falha ao exportar o uso",
                 "loadFailed": "Falha ao carregar uso",
                 "stats": {
                     "executions": "Execuções",
@@ -1362,6 +1437,7 @@
                     "tokensIn": "Tokens In",
                     "tokensOut": "Tokens Out",
                     "cost": "Custo est.",
+                    "planLimit": "Limite do plano",
                     "percent": "% do total"
                 }
             },
@@ -1372,7 +1448,8 @@
                 "modelsEmpty": "Nenhum modelo cadastrado",
                 "plansHint": "Limites iniciais dos novos tenants de cada plano.",
                 "plansEmpty": "Sem padrões de plano",
-                "togglesHint": "Recursos ligados ou desligados para toda a plataforma.",
+                "togglesHint": "Preferências registradas para a plataforma. Hoje nenhuma delas muda o comportamento do runtime.",
+                "togglesNotApplied": "Estas chaves ainda não estão ligadas aos recursos que nomeiam: ligar ou desligar aqui só grava a preferência. Abaixo de cada uma está o que vale hoje.",
                 "costLine": "entrada ${{input}} · saída ${{output}} por 1M tokens",
                 "enableModel": "Habilitar {{name}}",
                 "modelStatuses": {
@@ -1409,6 +1486,14 @@
                     "debugMode": "Modo debug — trace completo por nó",
                     "linktorNotifications": "Notificações Linktor (WhatsApp)",
                     "auditLog": "Log de auditoria para ações de usuário"
+                },
+                "toggleEffects": {
+                    "allowLocalModels": "Sem efeito hoje: o catálogo de modelos vem de ARCHFLOW_LLM_MODELS e dos modelos ligados acima; esta chave não o filtra.",
+                    "humanInTheLoop": "Sem efeito hoje: os nós de aprovação sempre pausam o fluxo; desligar aqui não os pula.",
+                    "brainSentry": "Sem efeito hoje: a memória de longo prazo (Brain Sentry) ainda não está ligada ao runtime.",
+                    "debugMode": "Sem efeito hoje: os traces têm o mesmo detalhe com a chave ligada ou desligada.",
+                    "linktorNotifications": "Sem efeito hoje: o envio ao Linktor depende da configuração do Linktor de cada tenant, não desta chave.",
+                    "auditLog": "Sem efeito hoje: a auditoria grava sempre; desligar aqui não para o registro."
                 }
             }
         },
@@ -1507,12 +1592,19 @@
                 "title": "Usuários",
                 "subtitle": "Quem tem acesso a este workspace e o que cada papel pode fazer.",
                 "listTitle": "Membros",
-                "listHint": "{{count}} pessoas · {{invited}} convites pendentes",
+                "listHint": "{{people}} · {{invited}}",
+                "peopleCount_zero": "Nenhuma pessoa",
+                "peopleCount_one": "{{count}} pessoa",
+                "peopleCount_other": "{{count}} pessoas",
+                "invitedCount_zero": "nenhum convite pendente",
+                "invitedCount_one": "{{count}} convite pendente",
+                "invitedCount_other": "{{count}} convites pendentes",
                 "emptyTitle": "Nenhum usuário ainda",
                 "emptyHint": "Convide alguém para colaborar neste workspace.",
                 "permissionsHint": "O que cada papel pode fazer.",
                 "membersWithRole_one": "{{count}} membro",
                 "membersWithRole_other": "{{count}} membros",
+                "membersWithRole_zero": "Nenhum membro",
                 "allowed": "Permitido",
                 "notAllowed": "Não permitido",
                 "invite": "Convidar usuário",
@@ -1572,14 +1664,15 @@
             },
             "scopedKeys": {
                 "title": "Chaves de API com escopo",
-                "subtitle": "Chaves com escopos explícitos e validade opcional, para /api/apikeys.",
+                "subtitle": "Chaves para integrações, com escopos explícitos e validade opcional.",
                 "listTitle": "Chaves com escopo",
                 "listHint": "O segredo aparece uma única vez, logo após a criação.",
                 "emptyHint": "Crie uma chave só com os escopos que a integração precisa.",
                 "new": "Nova chave",
-                "info": "Estas chaves pertencem ao sistema com escopos/expiração (/api/apikeys) e carregam escopos explícitos.",
+                "info": "Cada chave age como você e só alcança o que os escopos dela cobrem. Defina uma validade para integrações temporárias.",
                 "created": "Chave criada — copie o segredo agora",
                 "createdHint": "Esta é a única vez em que o segredo será exibido.",
+                "nameRepeated": "Já existe uma chave ativa com este nome. Dê um nome diferente para não confundir as duas ao revogar.",
                 "dismiss": "Fechar",
                 "empty": "Nenhuma chave ainda.",
                 "loadFailed": "Chaves de API",
@@ -1618,11 +1711,15 @@
                 },
                 "form": {
                     "name": "Nome",
-                    "scopes": "Escopos"
+                    "scopes": "Escopos",
+                    "expiresAt": "Validade (opcional)",
+                    "expiresAtHint": "Na sua hora local. Sem validade, a chave não vence.",
+                    "expiresAtPast": "A validade precisa ser no futuro."
                 },
                 "status": {
                     "active": "ativa",
-                    "revoked": "revogada"
+                    "revoked": "revogada",
+                    "expired": "vencida"
                 },
                 "revoke": "Revogar"
             }
@@ -1677,6 +1774,9 @@
         "agentPlaceholder": "Selecione um agente do catálogo",
         "agentLabel": "agente",
         "assistantLabel": "assistente",
+        "operation": "Operação",
+        "operationHint": "Sem escolher, roda a operação padrão do componente — e o que não declara uma recusa a mensagem",
+        "operationPlaceholder": "Padrão do componente",
         "tabs": {
             "invoke": "Invocar (payload)",
             "message": "Mensagem (chat)"
@@ -1765,6 +1865,7 @@
         "credsCard": "Precisa de credenciais? Rode o BrainSentry localmente: <code>docker compose -f brain-sentry/docker-compose.dev.yml up</code>"
     },
     "login": {
+        "errors": {"INVALID_CREDENTIALS": "Usuário ou senha inválidos."},
         "tagline": "Plataforma de orquestração de agentes",
         "username": "Usuário",
         "usernamePlaceholder": "seu-usuario",
@@ -1951,11 +2052,14 @@
         "subtitle": "Seu workspace num relance: fluxos, execuções recentes e o que está esperando por você.",
         "recentExecutionsHint": "As últimas execuções de todos os fluxos",
         "quickActions": "Ações rápidas",
+        "loadFailedTitle": "Não foi possível carregar o Início",
+        "loadFailed": "O servidor não respondeu, então os números abaixo não estão atualizados. Recarregue a página quando ele voltar.",
         "hints": {
             "workflows": "{{count}} publicados",
             "published": "Com versão publicada em produção",
             "failedRuns": "Nas últimas {{count}} execuções",
             "failedNone": "Nenhuma falha — tudo certo",
+            "unavailable": "Sem dados — o servidor não respondeu",
             "pendingApprovals": "Aguardando decisão humana"
         },
         "stats": {
@@ -2093,10 +2197,14 @@
             "noSteps": "Este modelo ainda não tem passos",
             "noStepsHint": "Usar este modelo criaria um fluxo vazio, por isso a ação está desativada.",
             "unsupportedTitle": "Este modelo ainda não executa de ponta a ponta",
-            "unsupportedHint": "Estes tipos de nó não têm executor no motor: {{types}}. O fluxo clonado abre no editor com os passos, mas a execução falha no primeiro desses nós com \"component not found\". Troque-os por nós executáveis (agente MCP, decisão, condição/switch, LLM com provider) antes de rodar.",
+            "unsupportedHint": "Estes tipos de nó não têm executor no motor: {{types}}. O fluxo criado a partir dele abre no editor com os passos, mas não roda como está: com um tipo da paleta sem executor, a execução é recusada antes do primeiro passo, listando esses nós; com um componente que o catálogo não tem, os passos anteriores rodam e a execução falha ao chegar no nó, com \"component not found\". Troque-os por nós executáveis (agente MCP, decisão, condição/switch, LLM com provider) antes de rodar.",
             "unsupportedStep": "sem executor",
             "unverifiedTitle": "Não deu para verificar se este modelo executa",
-            "unverifiedHint": "O servidor não respondeu a verificação dos tipos de nó. Alguns nós podem não ter executor no motor; confira antes de rodar o fluxo clonado.",
+            "unverifiedHint": "O servidor não respondeu a verificação dos tipos de nó. Alguns nós podem não ter executor no motor; confira antes de rodar o fluxo criado a partir dele.",
+            "routersTitle": "Roteadores sem configuração",
+            "routersHint": "Depois de instalar, preencha estes campos no editor antes de executar: {{routers}}.",
+            "copyName": "{{name}} (cópia)",
+            "copyNameN": "{{name}} (cópia {{n}})",
             "variablesHint": "Marcadores para preencher depois de clonar",
             "workflowJsonHint": "Etapas e conexões, prontas para colar",
             "stats": {
@@ -2124,6 +2232,15 @@
             "created": "Fluxo criado",
             "createdMsg": "{{name}} clonado para seu workspace",
             "cloneFailed": "Falha ao clonar modelo"
+        },
+        "install": {
+            "title": "Parâmetros do modelo",
+            "subtitle": "Este modelo é instalado pelo servidor com os parâmetros abaixo. Os que não aparecem aqui ficam com o valor padrão do modelo.",
+            "knowledgeBasePlaceholder": "Escolha uma base",
+            "submit": "Instalar e abrir no editor",
+            "createdMsg": "{{name}} criado no seu workspace pelo servidor, com os parâmetros escolhidos",
+            "failed": "Falha ao instalar o modelo",
+            "unsupportedMsg": "O fluxo criado tem nós sem executor no motor: {{types}}. Ele abre no editor, mas não roda como está: troque-os por nós executáveis antes de rodar."
         }
     },
     "mcp": {
@@ -2157,6 +2274,8 @@
             "inspecting": "Inspecionando…",
             "inspectFailed": "Falha ao inspecionar",
             "serverError": "O servidor retornou um erro",
+            "notFoundTitle": "Servidor MCP não encontrado",
+            "notFoundHint": "Nenhum servidor MCP com este nome está configurado. O link pode ser antigo ou o servidor ter saído da configuração.",
             "connected": "conectado",
             "offline": "offline",
             "tools": "Ferramentas ({{count}})",
@@ -2272,6 +2391,7 @@
             }
         },
         "conversation": {
+            "delivery": {"pending": "Enviando", "sent": "Enviada", "delivered": "Entregue", "read": "Lida", "failed": "Não entregue"},
             "subtitle": "Leia o histórico, responda no canal do cliente ou transfira para um humano.",
             "transcript": "Mensagens",
             "messageCount": "{{count}} mensagens",
@@ -2360,6 +2480,7 @@
         "submitFormFailed": "Falha ao enviar o formulário. Tente novamente.",
         "awaitingForm": "Preencha o formulário acima para continuar a conversa.",
         "conversationCancelled": "Conversa cancelada.",
+        "cancelledPlaceholder": "Conversa cancelada: ela não recebe novas mensagens.",
         "stream": {
             "idle": "ocioso",
             "connecting": "conectando",
@@ -2379,6 +2500,8 @@
         "refresh": "Atualizar metadados da conversa",
         "missingId": "ID da conversa ausente.",
         "loadError": "Falha ao carregar",
+        "notFoundTitle": "Conversa não encontrada",
+        "notFoundHint": "Esta conversa não existe ou não está disponível no seu workspace. O link pode ser antigo.",
         "refreshError": "Não foi possível atualizar a conversa: {{reason}}. Os detalhes mostram o último registro carregado.",
         "noMetadata": "Sem metadados.",
         "section": {
@@ -2392,11 +2515,11 @@
         }
     },
     "conversations": {
-        "subtitle": "Conversas dos agentes em todos os canais. Abra uma para acompanhar a transcrição ao vivo.",
+        "subtitle": "Conversas abertas no archflow — o chat com um agente e as que esperam um formulário. Abra uma para acompanhar a transcrição ao vivo. As do WhatsApp e dos outros canais do Linktor ficam em Administração → Inbox Linktor.",
         "new": "Nova conversa",
         "listTitle": "Todas as conversas",
         "listHint": "Mais recentes primeiro — clique numa linha para abrir a transcrição",
-        "emptyHint": "As conversas aparecem aqui assim que um agente começa a falar com alguém.",
+        "emptyHint": "As conversas aparecem aqui quando alguém abre uma pelo archflow (Nova conversa) ou um fluxo pede um formulário. Mensagens do WhatsApp e dos outros canais do Linktor ficam no Inbox Linktor.",
         "emptyFiltered": "Nada corresponde a estes filtros — limpe a busca ou o status.",
         "stats": {
             "total": "Conversas",
@@ -2413,6 +2536,7 @@
         "status": "Status",
         "empty": "Nenhuma conversa encontrada.",
         "loadError": "Falha ao carregar conversas",
+        "createError": "Não foi possível iniciar a conversa.",
         "table": {
             "id": "ID",
             "user": "Usuário",
@@ -2501,6 +2625,7 @@
             "decidedAt": "Quando",
             "decidedComment": "Comentário",
             "submitFailed": "Falha ao enviar decisão",
+            "alreadyDecided": "Este pedido já foi decidido ({{status}}, por {{who}}) — sua decisão não foi registrada. A tela mostra a decisão que vale.",
             "invalidJson": "Payload editado não é um JSON válido",
             "execution": "Execução",
             "editedPayload": "Proposta aprovada (editada)",

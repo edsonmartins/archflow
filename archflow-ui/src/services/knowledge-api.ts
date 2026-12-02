@@ -1,4 +1,5 @@
-import { api, authFetch } from './api'
+import { api, authFetch, ApiError } from './api'
+import { mensagemDoCorpoDeErro } from '../lib/errorMessage'
 
 export interface KnowledgeBase {
     id: string
@@ -56,6 +57,16 @@ export interface SearchHit {
  * que já existe (ALREADY_PRESENT) ou, se a indexação dele falhou ou foi cancelada, reprocessa esse
  * documento (REPROCESSING). Só QUEUED é um documento novo.
  */
+/** Um trecho indexado de um documento (`DocumentChunk`): o texto e a posição no original. */
+export interface DocumentChunk {
+    id: string
+    documentId: string
+    position: number
+    content: string
+    startOffset: number
+    endOffset: number
+}
+
 export type IngestionOutcome = 'QUEUED' | 'ALREADY_PRESENT' | 'REPROCESSING'
 
 export interface IngestionSubmission {
@@ -77,7 +88,12 @@ export const knowledgeApi = {
         form.append('file', file)
         if (workspaceId) form.append('workspaceId', workspaceId)
         const response = await authFetch('/api/files', { method: 'POST', body: form })
-        if (!response.ok) throw new Error((await response.text()) || response.statusText)
+        if (!response.ok) {
+            // Como o request() do api.ts: a frase do corpo de erro, não o JSON cru no toast.
+            const body = await response.text().catch(() => '')
+            throw new ApiError(response.status,
+                mensagemDoCorpoDeErro(body, response.statusText || `HTTP ${response.status}`), body)
+        }
         return response.json()
     },
     ingest: (baseId: string, fileId: string) =>
@@ -86,6 +102,9 @@ export const knowledgeApi = {
             { fileId },
         ),
     getJob: (jobId: string) => api.get<Job>(`/jobs/${encodeURIComponent(jobId)}`),
+    /** Os trechos que a ingestão gerou para o documento — o que a busca pode devolver dele (RCHFLW-220). */
+    chunks: (documentId: string) =>
+        api.get<DocumentChunk[]>(`/knowledge-bases/documents/${encodeURIComponent(documentId)}/chunks`),
     search: (baseId: string, query: string, versionId?: string, limit = 8) =>
         api.post<SearchHit[]>(`/knowledge-bases/${encodeURIComponent(baseId)}/search`, {
             query,

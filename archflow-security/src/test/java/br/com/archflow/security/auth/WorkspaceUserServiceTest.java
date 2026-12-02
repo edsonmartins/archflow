@@ -94,6 +94,25 @@ class WorkspaceUserServiceTest {
     }
 
     @Test
+    @DisplayName("RCHFLW-211: o login compara o e-mail como o convite — maiúsculas e espaços nas pontas não importam")
+    void loginIgnoresCaseLikeTheInvitation() {
+        var invitation = service.invite(TENANT, "joao.silva@empresa.com.br", "VIEWER");
+        service.acceptInvitation(invitation.token(), "senha-nova-123");
+
+        for (String digitado : new String[] {
+                "Joao.Silva@empresa.com.br", "JOAO.SILVA@EMPRESA.COM.BR", "  joao.silva@empresa.com.br  "}) {
+            AuthService.AuthenticationResult login = auth.authenticate(digitado, "senha-nova-123");
+            assertThat(login.username()).as(digitado).isEqualTo("joao.silva@empresa.com.br");
+        }
+        // A senha continua diferenciando maiúsculas.
+        assertThatThrownBy(() -> auth.authenticate("Joao.Silva@empresa.com.br", "SENHA-NOVA-123"))
+                .isInstanceOf(AuthService.AuthenticationException.class)
+                .hasMessageContaining("Invalid username or password");
+        // E o admin do bootstrap entra digitado de qualquer jeito.
+        assertThat(auth.authenticate("Admin", "senha-do-admin").username()).isEqualTo("admin");
+    }
+
+    @Test
     @DisplayName("o link de aceite vale uma vez só")
     void invitationIsSingleUse() {
         var invitation = service.invite(TENANT, "ana@acme.com", "DESIGNER");
@@ -307,6 +326,11 @@ class WorkspaceUserServiceTest {
         assertThat(codeOf(() -> service.invite(TENANT, "admin@acme.com", "VIEWER")))
                 .isEqualTo(WorkspaceUserException.Code.USER_EXISTS);
         var invitation = service.invite(TENANT, "bia@acme.com", "VIEWER");
+        // Reconvidar um e-mail com convite pendente no mesmo tenant diz isso, não "já existe usuário".
+        assertThat(codeOf(() -> service.invite(TENANT, "bia@acme.com", "DESIGNER")))
+                .isEqualTo(WorkspaceUserException.Code.INVITATION_ALREADY_SENT);
+        assertThat(codeOf(() -> service.invite("outro-tenant", "bia@acme.com", "VIEWER")))
+                .isEqualTo(WorkspaceUserException.Code.USER_EXISTS);
         assertThat(codeOf(() -> service.acceptInvitation(invitation.token(), "curta")))
                 .isEqualTo(WorkspaceUserException.Code.PASSWORD_TOO_SHORT);
         assertThat(codeOf(() -> service.removeUser(TENANT, admin.getId(), invitation.user().getId())))

@@ -36,6 +36,7 @@ vi.mock('../../services/agui-client', () => ({ runAgUiWorkflow: vi.fn(() => () =
 vi.mock('../../components/copilot/CopilotGenerateBridge', () => ({
   requestCopilotGeneration: generateMock,
   newCopilotGenerateNotificationId: () => 'archflow-copilot-generate-test',
+  hideGenerationOutcome: vi.fn(),
 }))
 vi.mock('../../components/PublishModal', () => ({ PublishModal: () => null }))
 vi.mock('../../components/NodePalette', () => ({ NodePalette: () => null }))
@@ -228,6 +229,48 @@ describe('Novo Fluxo abre um rascunho, sem gravar (RCHFLW-131)', () => {
     expect(workflowApiMock.get).not.toHaveBeenCalled()
   })
 
+  it('Descartar e sair no fluxo que a IA gravou sozinha (e ninguém salvou) apaga esse fluxo (RCHFLW-214)', async () => {
+    workflowApiMock.delete.mockResolvedValue(undefined)
+    await render('/editor?new=1&ai=1')
+    const goal = await waitFor(() => body().getByTestId('editor-ai-goal') as HTMLTextAreaElement)
+    await act(async () => { fireEvent.change(goal, { target: { value: 'triagem de tickets' } }) })
+    await click(body().getByTestId('editor-ai-generate'))
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'input', label: 'Entrada' }) })
+    await waitFor(() => expect(location()).toBe('/editor/wf-novo'))
+    await waitFor(() => expect(useFlowStore.getState().canvasApi).not.toBeNull())
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'llm-chat', label: 'Classificar' }) })
+
+    await act(async () => { await ultimoRoteador!.navigate('/workflows') })
+    await waitFor(() => body().getByTestId('editor-unsaved-modal'))
+    await click(body().getByTestId('editor-unsaved-discard'))
+
+    await waitFor(() => expect(workflowApiMock.delete).toHaveBeenCalledWith('wf-novo'))
+  })
+
+  it('a IA gravou um fluxo, o usuário abriu OUTRO no mesmo editor e descartou: o da IA não é apagado', async () => {
+    workflowApiMock.delete.mockResolvedValue(undefined)
+    await render('/editor?new=1&ai=1')
+    const goal = await waitFor(() => body().getByTestId('editor-ai-goal') as HTMLTextAreaElement)
+    await act(async () => { fireEvent.change(goal, { target: { value: 'triagem de tickets' } }) })
+    await click(body().getByTestId('editor-ai-generate'))
+    // A geração termina limpa depois do primeiro nó (o gravado sozinho): nada fica por salvar.
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'input', label: 'Entrada' }) })
+    await waitFor(() => expect(location()).toBe('/editor/wf-novo'))
+
+    // Outro fluxo aberto no mesmo editor (busca, link): a rota troca sem remontar.
+    await act(async () => { await ultimoRoteador!.navigate('/editor/wf-velho') })
+    await waitFor(() => expect(useWorkflowStore.getState().currentWorkflow?.id).toBe('wf-velho'))
+    await waitFor(() => expect(useFlowStore.getState().canvasApi).not.toBeNull())
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'llm-chat', label: 'Editado' }) })
+
+    await act(async () => { await ultimoRoteador!.navigate('/workflows') })
+    await waitFor(() => body().getByTestId('editor-unsaved-modal'))
+    await click(body().getByTestId('editor-unsaved-discard'))
+    await waitFor(() => expect(location()).toBe('/workflows'))
+
+    expect(workflowApiMock.delete).not.toHaveBeenCalled()
+  })
+
   it('POST do Gerar com IA no ar e o usuário descarta e sai: a resposta não o leva de volta ao editor', async () => {
     let responder!: () => void
     workflowApiMock.create.mockImplementationOnce((b: Record<string, unknown>) =>
@@ -287,5 +330,61 @@ describe('Novo Fluxo abre um rascunho, sem gravar (RCHFLW-131)', () => {
     await act(async () => { responder(outro) })
     await waitFor(() => expect(useFlowStore.getState().canvasApi).not.toBeNull())
     await waitFor(() => expect((body().getByTestId('editor-ai-generate') as HTMLButtonElement).disabled).toBe(false))
+  })
+})
+
+/**
+ * RCHFLW-143: rascunho sujo, item "Editor" do menu (/editor — o mesmo editor, o rascunho continua na tela) e
+ * Voltar do navegador para /editor?new=1. A troca era só de query, o bloqueio a deixava passar, e a rota do
+ * rascunho criava um rascunho vazio por cima do que estava na tela — sem aviso e sem nada gravado.
+ */
+describe('Voltar para /editor?new=1 com o rascunho sujo (RCHFLW-143)', () => {
+  async function rascunhoSujoNoEditor() {
+    await render('/editor?new=1')
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'llm-chat', label: 'A' }) })
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'condition', label: 'B' }) })
+    // O item "Editor" do menu: mesmo caminho, sai do ?new=1 e o rascunho continua na tela, sem perguntar.
+    await act(async () => { await ultimoRoteador!.navigate('/editor') })
+    expect(location()).toBe('/editor')
+    expect(body().queryByTestId('editor-unsaved-modal')).toBeNull()
+    expect(useFlowStore.getState().nodes).toHaveLength(2)
+  }
+
+  it('o Voltar pergunta, e Continuar editando mantém o rascunho e os nós', async () => {
+    await rascunhoSujoNoEditor()
+
+    await act(async () => { await ultimoRoteador!.navigate(-1) })
+
+    await waitFor(() => expect(body().getByTestId('editor-unsaved-modal')).toBeTruthy())
+    expect(location()).toBe('/editor')
+    expect(useFlowStore.getState().nodes).toHaveLength(2)
+
+    await click(body().getByTestId('editor-unsaved-stay'))
+    expect(location()).toBe('/editor')
+    expect(useFlowStore.getState().nodes.map(n => n.data.label)).toEqual(['A', 'B'])
+    expect(workflowApiMock.create).not.toHaveBeenCalled()
+  })
+
+  it('Descartar e sair abre o rascunho novo, vazio', async () => {
+    await rascunhoSujoNoEditor()
+    await act(async () => { await ultimoRoteador!.navigate(-1) })
+    await waitFor(() => body().getByTestId('editor-unsaved-modal'))
+
+    await click(body().getByTestId('editor-unsaved-discard'))
+
+    await waitFor(() => expect(location()).toBe('/editor?new=1'))
+    await waitFor(() => expect(useFlowStore.getState().nodes).toHaveLength(0))
+    expect(workflowApiMock.create).not.toHaveBeenCalled()
+  })
+
+  it('tirar só o ?ai=1 do rascunho continua sem perguntar', async () => {
+    await render('/editor?new=1&ai=1')
+    await act(async () => { useFlowStore.getState().canvasApi!.addNode({ nodeType: 'llm-chat', label: 'A' }) })
+
+    await act(async () => { await ultimoRoteador!.navigate('/editor?new=1', { replace: true }) })
+
+    expect(body().queryByTestId('editor-unsaved-modal')).toBeNull()
+    expect(location()).toBe('/editor?new=1')
+    expect(useFlowStore.getState().nodes).toHaveLength(1)
   })
 })

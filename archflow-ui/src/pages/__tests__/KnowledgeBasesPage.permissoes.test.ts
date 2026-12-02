@@ -26,7 +26,7 @@ const i18n = vi.hoisted(() => ({
   i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' },
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => i18n }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../services/knowledge-api', () => ({ knowledgeApi: knowledgeApiMock }))
 
 import KnowledgeBasesPage from '../KnowledgeBasesPage'

@@ -61,6 +61,11 @@ export function UpstreamRefs({ nodeId, onInsert }: { nodeId: string; onInsert: (
           >
             <span style={{ color: 'var(--color-text-secondary)' }}>{r.label} →</span>
             <code style={CODE_STYLE}>{r.snippet}</code>
+            {r.hint && (
+              <span data-testid="upstream-ref-hint" style={{ color: 'var(--color-text-secondary)' }}>
+                {t(`editor.properties.fields.${r.hint}`)}
+              </span>
+            )}
           </UnstyledButton>
         ))}
       </div>

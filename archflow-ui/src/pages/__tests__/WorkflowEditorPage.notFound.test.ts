@@ -36,12 +36,13 @@ vi.mock('../../services/agui-client', () => ({ runAgUiWorkflow: runMock }))
 vi.mock('../../components/copilot/CopilotGenerateBridge', () => ({
   requestCopilotGeneration: vi.fn(),
   newCopilotGenerateNotificationId: () => 'archflow-copilot-generate-test',
+  hideGenerationOutcome: vi.fn(),
 }))
 vi.mock('../../components/PublishModal', () => ({ PublishModal: () => null }))
 vi.mock('../../components/NodePalette', () => ({ NodePalette: () => h('div', { 'data-testid': 'node-palette' }) }))
 vi.mock('../../components/PropertyPanel', () => ({ PropertyPanel: () => h('div', { 'data-testid': 'property-panel' }) }))
 vi.mock('../../components/CodeEditor/YamlEditor', () => ({ default: () => h('div', { 'data-testid': 'yaml-editor' }) }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: showMock } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: showMock, hide: vi.fn() } }))
 
 import { WorkflowEditor } from '../WorkflowEditorPage'
 import { useFlowStore } from '../../components/FlowCanvas/store/useFlowStore'

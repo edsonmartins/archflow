@@ -23,7 +23,7 @@ const conversationMock = vi.hoisted(() => ({ listConversations: vi.fn(), createC
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),
 }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn() } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide: vi.fn() } }))
 vi.mock('../../components/PropertyPanel/useCatalog', () => ({
   useCatalog: () => ({
     agents: [{ id: 'conversational-agent', displayName: 'Conversational Agent' }],
@@ -145,5 +145,21 @@ describe('Telas que acionam agente — exigem workflow:execute (QA2 RCHFLW-158)'
 
     expect(botao('pg-message-btn').disabled).toBe(true)
     expect(falta('pg-message-btn')).toBe('workflow:execute')
+  })
+})
+
+describe('Nova conversa — duplo clique (RCHFLW-236)', () => {
+  it('dois cliques criam uma conversa só', async () => {
+    conversationMock.createConversation.mockReturnValue(new Promise(() => {}))
+    entrarComo('EXECUTOR')
+    await render(() => h(ConversationsListPage))
+    await waitFor(() => botao('conversation-new'))
+
+    await act(async () => {
+      fireEvent.click(botao('conversation-new'))
+      fireEvent.click(botao('conversation-new'))
+    })
+
+    expect(conversationMock.createConversation).toHaveBeenCalledTimes(1)
   })
 })

@@ -5,7 +5,7 @@ import {
 import {
   IconPlus, IconAlertCircle, IconUsers, IconShieldLock, IconCheck, IconUserPlus, IconCopy, IconLink,
 } from '@tabler/icons-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   userApi, invitationLink, type TenantUser, type WorkspaceRole, type InviteUserResponse,
@@ -13,6 +13,7 @@ import {
 import { confirmAction } from '../../../lib/confirm'
 import { mensagemDeUsuarioDoWorkspace } from '../../../lib/workspaceUserError'
 import { formatInstant } from '../../../lib/format'
+import { useAuthStore } from '../../../stores/auth-store'
 import { PageHeader } from '../../../components/PageHeader'
 import { SectionCard } from '../../../components/SectionCard'
 import {
@@ -35,6 +36,9 @@ const permissionKey = (permission: string) => permission === '*:*' ? 'all' : per
 export default function UserManagement() {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage ?? i18n.language
+  // Na própria linha o servidor recusa trocar a função (SELF_ROLE_CHANGE) e remover (SELF_REMOVE): a tela não
+  // oferece o que só serviria para abrir o diálogo e ouvir "não" (RCHFLW-215).
+  const meuId = useAuthStore((s) => s.user?.id ?? null)
   const [users, setUsers] = useState<TenantUser[]>([])
   const [roles, setRoles] = useState<WorkspaceRole[]>([])
   const [loading, setLoading] = useState(true)
@@ -79,8 +83,13 @@ export default function UserManagement() {
     setInviteOpen(true)
   }
 
+  // Um convite por clique (RCHFLW-236): trava síncrona, o estado só desabilita o botão no próximo render.
+  const [inviting, setInviting] = useState(false)
+  const invitingRef = useRef(false)
   const handleInvite = async () => {
-    if (!inviteRole || !inviteEmail) return
+    if (!inviteRole || !inviteEmail || invitingRef.current) return
+    invitingRef.current = true
+    setInviting(true)
     setInviteError(null)
     try {
       const created = await userApi.invite({ email: inviteEmail, role: inviteRole })
@@ -89,6 +98,9 @@ export default function UserManagement() {
     } catch (e) {
       // No próprio diálogo: o administrador corrige o e-mail ou o papel sem perder o que digitou.
       setInviteError(mensagemDeUsuarioDoWorkspace(e, t, t('admin.tenant.users.inviteFailed')))
+    } finally {
+      invitingRef.current = false
+      setInviting(false)
     }
   }
 
@@ -150,14 +162,15 @@ export default function UserManagement() {
         ? t('admin.tenant.users.inviteExpires', { when: formatInstant(r.invitationExpiresAt as string | null, locale) })
         : (r.lastAccessAt ? formatInstant(r.lastAccessAt as string, locale) : '—') }),
     colunaAcoes([
-      { nome: 'edit', icone: 'pencil', rotulo: t('admin.tenant.users.editTooltip') },
+      { nome: 'edit', icone: 'pencil', rotulo: t('admin.tenant.users.editTooltip'),
+        mostrar: (r) => r.id !== meuId },
       { nome: 'revoke', icone: 'x', rotulo: t('admin.tenant.users.revokeInvite'), cor: 'red',
         mostrar: (r) => r.status === 'invited' },
       { nome: 'remove', icone: 'trash', rotulo: t('admin.tenant.users.remove'), cor: 'red',
-        mostrar: (r) => r.status !== 'invited' },
+        mostrar: (r) => r.status !== 'invited' && r.id !== meuId },
     ]),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [t, locale])
+  ], [t, locale, meuId])
 
   const invitedCount = users.filter((u) => u.status === 'invited').length
   const link = invitation ? invitationLink(invitation.invitationToken) : ''
@@ -190,7 +203,12 @@ export default function UserManagement() {
         icon={IconUsers}
         accent="blue"
         title={t('admin.tenant.users.listTitle')}
-        description={t('admin.tenant.users.listHint', { count: users.length, invited: invitedCount })}
+        // Cada número com o próprio plural: "{{count}} pessoas · {{invited}} convites pendentes" pluralizava só o
+        // primeiro e mostrava "1 convites pendentes" (RCHFLW-195 item 17).
+        description={t('admin.tenant.users.listHint', {
+          people: t('admin.tenant.users.peopleCount', { count: users.length }),
+          invited: t('admin.tenant.users.invitedCount', { count: invitedCount }),
+        })}
       >
         <VxTable
           legenda={t('admin.tenant.users.listTitle')}
@@ -271,16 +289,20 @@ export default function UserManagement() {
                 when: formatInstant(invitation.expiresAt, locale) })}
             </Alert>
             <Code block style={{ wordBreak: 'break-all' }} data-testid="invite-link-url">{link}</Code>
+            {/* "Copiar link" ocupa o lugar do "Enviar convite" (RCHFLW-236): o 2º clique de um duplo clique caía no
+                "Concluir", o diálogo fechava e o link — única via, o archflow não envia e-mail — se perdia. */}
             <Group justify="flex-end">
+              <Button variant="default" onClick={() => setInviteOpen(false)} data-testid="invite-done">
+                {t('admin.tenant.users.done')}
+              </Button>
               <CopyButton value={link}>
                 {({ copied, copy }) => (
-                  <Button variant="light" leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-                          onClick={copy}>
+                  <Button leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                          onClick={copy} data-testid="invite-copy">
                     {copied ? t('admin.tenant.users.linkCopied') : t('admin.tenant.users.copyLink')}
                   </Button>
                 )}
               </CopyButton>
-              <Button onClick={() => setInviteOpen(false)}>{t('admin.tenant.users.done')}</Button>
             </Group>
           </Stack>
         ) : (
@@ -299,7 +321,7 @@ export default function UserManagement() {
             <Group justify="flex-end">
               <Button variant="light" onClick={() => setInviteOpen(false)}>{t('common.cancel')}</Button>
               <Button onClick={() => void handleInvite()} disabled={!inviteEmail || !inviteRole}
-                      data-testid="invite-send">
+                      loading={inviting} data-testid="invite-send">
                 {t('admin.tenant.users.sendInvite')}
               </Button>
             </Group>

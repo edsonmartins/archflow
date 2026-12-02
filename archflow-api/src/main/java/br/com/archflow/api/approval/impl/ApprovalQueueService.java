@@ -1,7 +1,9 @@
 package br.com.archflow.api.approval.impl;
 
+import br.com.archflow.api.admin.observability.impl.TraceStoreRecorder;
 import br.com.archflow.api.approval.dto.ApprovalResponse;
 import br.com.archflow.api.approval.dto.ApprovalSubmitRequest;
+import br.com.archflow.api.audit.AuditTrail;
 import br.com.archflow.api.web.workflow.WorkflowRuntimeStore;
 import br.com.archflow.engine.api.FlowEngine;
 import br.com.archflow.engine.core.StateManager;
@@ -9,6 +11,7 @@ import br.com.archflow.model.engine.ExecutionKeys;
 import br.com.archflow.model.flow.FlowResult;
 import br.com.archflow.model.flow.FlowState;
 import br.com.archflow.model.flow.FlowStatus;
+import br.com.archflow.observability.audit.AuditAction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -72,6 +75,35 @@ public class ApprovalQueueService {
      * saída, porque o estado do motor já é final (RCHFLW-40).</p>
      */
     private final WorkflowRuntimeStore executionRecords;
+    /**
+     * A trilha de auditoria. Uma decisão humana — e a recusa automática do prazo — é uma autorização
+     * com autor, e antes só existia no estado da execução: nenhuma linha APPROVE/REJECT na auditoria
+     * (RCHFLW-195 item 1). Ligada por setter (como nos demais produtores); sem ela, no-op.
+     */
+    private volatile AuditTrail auditTrail = AuditTrail.noop();
+    /**
+     * Os traces da observabilidade. A recusa (humana ou do prazo) e a retomada que falha antes de
+     * começar encerram a execução sem nova travessia, então o motor não chama o {@code onFlowEnd} e o
+     * trace PAUSED ficava "Aguardando aprovação" para sempre. Ligado por setter; sem ele, no-op.
+     */
+    private volatile TraceStoreRecorder traces;
+
+    /**
+     * Quem precisa saber que uma execução acabou num portão sem aprovação — recusada por alguém ou pelo
+     * prazo. A conversa que esperava um formulário dessa execução é o caso: sem o aviso ela ficava
+     * SUSPENDED para sempre, e cada envio voltava com 409 (RCHFLW-194).
+     */
+    @FunctionalInterface
+    public interface EncerramentoSemAprovacao {
+        /**
+         * @param flowId   a execução encerrada
+         * @param porPrazo {@code true} quando ninguém decidiu a tempo (o decisor é o timeout)
+         */
+        void encerrada(String flowId, boolean porPrazo);
+    }
+
+    private final List<EncerramentoSemAprovacao> encerramentos =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** Sem prazo — as aprovações esperam indefinidamente. */
     public ApprovalQueueService(StateManager stateManager, FlowEngine flowEngine) {
@@ -112,6 +144,61 @@ public class ApprovalQueueService {
         this.executionRecords = executionRecords;
     }
 
+    /** Liga o encerramento dos traces pausados às decisões (ver {@link #traces}). */
+    public void setTraces(TraceStoreRecorder traces) {
+        this.traces = traces;
+    }
+
+    /**
+     * Fecha o trace PAUSED da execução com o motivo. Como o registro, não decide o resultado da
+     * decisão — ela já está gravada no estado do motor —, então uma falha aqui só vai para o log.
+     */
+    private void encerrarTrace(String flowId, java.util.function.Supplier<String> motivo) {
+        TraceStoreRecorder recorder = traces;
+        if (recorder == null) {
+            return;
+        }
+        try {
+            FlowState state = stateManager.loadState(flowId);
+            recorder.encerrarPausa(state != null ? state.getTenantId() : null, flowId, motivo.get());
+        } catch (RuntimeException e) {
+            log.warn("Não foi possível encerrar o trace pausado de {}: {}", flowId, e.getMessage());
+        }
+    }
+
+    /** Liga a trilha de auditoria às decisões (ver {@link #auditTrail}). */
+    public void setAuditTrail(AuditTrail auditTrail) {
+        if (auditTrail != null) {
+            this.auditTrail = auditTrail;
+        }
+    }
+
+    /**
+     * Uma linha por decisão: o pedido, a execução, a decisão e o comentário. O tenant vai explícito —
+     * é o do pedido, e a varredura do prazo roda fora de qualquer requisição. O autor é o da
+     * requisição (o mesmo que o controller gravou como decisor); a recusa do prazo leva
+     * {@link #TIMEOUT_DECIDER}.
+     */
+    private void auditarDecisao(String requestId, String executionId, String tenantId, String decision,
+                                String decidedBy, String comment, boolean automatica) {
+        Map<String, String> detalhes = new java.util.HashMap<>();
+        detalhes.put("requestId", requestId);
+        if (executionId != null) detalhes.put("executionId", executionId);
+        if (tenantId != null) detalhes.put(AuditTrail.CONTEXT_TENANT, tenantId);
+        detalhes.put("decision", decision);
+        if (decidedBy != null && !decidedBy.isBlank()) detalhes.put("decidedBy", decidedBy);
+        if (comment != null && !comment.isBlank()) detalhes.put("comment", comment);
+        AuditAction action = "REJECTED".equals(decision)
+                ? AuditAction.APPROVAL_REJECTED
+                : AuditAction.APPROVAL_APPROVED;
+        if (automatica) {
+            auditTrail.record(TIMEOUT_DECIDER, TIMEOUT_DECIDER, action, "approval", requestId, true, null,
+                    detalhes);
+        } else {
+            auditTrail.record(action, "approval", requestId, true, null, detalhes);
+        }
+    }
+
     /**
      * {@code true} quando há prazo <b>global</b> configurado. Um nó pode ter o próprio prazo
      * ({@link ExecutionKeys#APPROVAL_TIMEOUT}) mesmo sem o global — por isso a varredura não
@@ -119,6 +206,36 @@ public class ApprovalQueueService {
      */
     public boolean hasTimeout() {
         return !timeout.isZero();
+    }
+
+    /** Avisa {@code ouvinte} de cada execução encerrada num portão sem aprovação (recusa ou prazo). */
+    public void aoEncerrarSemAprovacao(EncerramentoSemAprovacao ouvinte) {
+        encerramentos.add(Objects.requireNonNull(ouvinte, "ouvinte"));
+    }
+
+    /**
+     * Nunca lança: a recusa já está gravada no estado do motor e no registro, e um ouvinte que falha não
+     * pode virar erro para quem recusou.
+     */
+    private void avisarEncerramento(String flowId) {
+        if (encerramentos.isEmpty()) {
+            return;
+        }
+        boolean porPrazo;
+        try {
+            FlowState decided = stateManager.loadState(flowId);
+            porPrazo = decided != null
+                    && TIMEOUT_DECIDER.equals(variable(decided, ExecutionKeys.APPROVAL_DECIDED_BY));
+        } catch (RuntimeException e) {
+            porPrazo = false;
+        }
+        for (EncerramentoSemAprovacao ouvinte : encerramentos) {
+            try {
+                ouvinte.encerrada(flowId, porPrazo);
+            } catch (RuntimeException e) {
+                log.warn("Aviso do encerramento sem aprovação de {} falhou: {}", flowId, e.getMessage(), e);
+            }
+        }
     }
 
     /**
@@ -142,14 +259,15 @@ public class ApprovalQueueService {
                 .toList();
     }
 
-    /** As do gate do laço de agente, na mesma forma das do nó de fluxo. */
+    /**
+     * As do gate do laço de agente, na mesma forma das do nó de fluxo.
+     *
+     * <p>"Todos os tenants" vai ao store como veio: os dois stores o respondem. A fila devolvia
+     * vazio aqui, e o admin — que a UI manda como {@code all} — via "Nenhuma aprovação pendente" e
+     * badge 0 enquanto um estorno esperava decisão (RCHFLW-141).</p>
+     */
     private java.util.stream.Stream<ApprovalResponse> pendenciasDoLaco(String tenantId) {
         if (retomadaDoLaco == null) {
-            return java.util.stream.Stream.empty();
-        }
-        // O store lista por tenant; "todos os tenants" não é uma pergunta que ele responde, e
-        // varrer tenant a tenant exigiria conhecer a lista deles.
-        if (todosOsTenants(tenantId)) {
             return java.util.stream.Stream.empty();
         }
         try {
@@ -159,10 +277,6 @@ public class ApprovalQueueService {
                     tenantId, e.getMessage());
             return java.util.stream.Stream.empty();
         }
-    }
-
-    private static boolean todosOsTenants(String tenantId) {
-        return tenantId == null || tenantId.isBlank() || ALL_TENANTS.equalsIgnoreCase(tenantId);
     }
 
     /**
@@ -346,6 +460,8 @@ public class ApprovalQueueService {
 
         log.info("Aprovação {} decidida como {} por {} (flow={})",
                 requestId, decision, request.responderId(), state.getFlowId());
+        auditarDecisao(requestId, state.getFlowId(), state.getTenantId(), decision, request.responderId(),
+                request.comment(), false);
         // Lido ANTES de acompanhar a execução: a retomada pode chegar a um segundo portão e
         // limpar as chaves do portão corrente. O histórico, não.
         Map<String, Object> decided = decisionRecord(state.getFlowId(), requestId);
@@ -475,6 +591,8 @@ public class ApprovalQueueService {
         }
         boolean aprovado = !"REJECTED".equals(decision);
         retomadaDoLaco.decidir(pendencia.requestId(), aprovado, argumentos);
+        auditarDecisao(pendencia.requestId(), pendencia.runId(), pendencia.tenantId(), decision,
+                request.responderId(), request.comment(), false);
 
         log.info("Aprovação {} de tool decidida como {} por {} (run={}, tool={})",
                 pendencia.requestId(), decision, request.responderId(), pendencia.runId(),
@@ -523,6 +641,8 @@ public class ApprovalQueueService {
                 resolved++;
                 log.info("Aprovação {} expirada após {} (flow={}) — recusada automaticamente",
                         requestId, prazo, state.getFlowId());
+                auditarDecisao(requestId, state.getFlowId(), state.getTenantId(), "REJECTED", TIMEOUT_DECIDER,
+                        "expirada apos " + prazo, true);
                 acompanharExecucao(state.getFlowId(), requestId, false, run);
             } catch (RuntimeException e) {
                 // Uma decisão humana concorrente já pode ter consumido o id;
@@ -573,9 +693,14 @@ public class ApprovalQueueService {
                 store.recordDuration(flowId, 0L);
                 store.completeExecution(flowId, "STOPPED", motivoDoEncerramento(flowId));
             });
+            encerrarTrace(flowId, () -> motivoDoEncerramento(flowId));
+            avisarEncerramento(flowId);
             return;
         }
-        registrar(flowId, store -> store.markResumed(flowId));
+        registrar(flowId, store -> {
+            gateDecided(store, flowId);
+            store.markResumed(flowId);
+        });
         if (run == null) {
             return;
         }
@@ -583,6 +708,9 @@ public class ApprovalQueueService {
             if (err != null) {
                 log.error("Aprovação {} registrada, mas a retomada do fluxo {} falhou: {}",
                         requestId, flowId, errorOf(err), err);
+                // Falha antes da travessia (preparo, limite de concorrência): ninguém fechou a pausa.
+                // Falha dentro dela: a travessia já gravou o ERROR e isto não muda nada.
+                encerrarTrace(flowId, () -> errorOf(err));
             }
             registrar(flowId, store -> store.completeExecution(flowId, statusOf(result, err), errorOf(err)));
         });
@@ -613,21 +741,56 @@ public class ApprovalQueueService {
     private String motivoDoEncerramento(String flowId) {
         FlowState decided = stateManager.loadState(flowId);
         String step = decided != null ? variable(decided, ExecutionKeys.APPROVAL_STEP_ID) : null;
+        String title = decided != null ? variable(decided, ExecutionKeys.APPROVAL_TITLE) : null;
         String by = decided != null ? variable(decided, ExecutionKeys.APPROVAL_DECIDED_BY) : null;
         String comment = decided != null ? variable(decided, ExecutionKeys.APPROVAL_COMMENT) : null;
-        String gate = step == null || step.isBlank() ? "approval gate" : "approval gate '" + step + "'";
+        // Em pt-BR, com o título do portão (o que o aprovador viu) e o id entre parênteses, e o prazo legível. Antes:
+        // "Rejected at approval gate 'ap': no decision within PT2M (approval timeout)" na UI em pt-BR (RCHFLW-188,
+        // item 18) — inglês, o id cru do passo e a duração ISO.
+        String gate = nomeDoPortao(title, step);
         if (TIMEOUT_DECIDER.equals(by)) {
-            return "Rejected at " + gate + ": no decision within " + effectiveTimeout(decided)
-                    + " (approval timeout)";
+            return "Recusado na aprovação " + gate + ": ninguém decidiu em " + prazoLegivel(effectiveTimeout(decided))
+                    + " (prazo da aprovação)";
         }
-        StringBuilder motivo = new StringBuilder("Rejected at ").append(gate);
+        StringBuilder motivo = new StringBuilder("Recusado na aprovação ").append(gate);
         if (by != null && !by.isBlank()) {
-            motivo.append(" by ").append(by);
+            motivo.append(" por ").append(by);
         }
         if (comment != null && !comment.isBlank()) {
             motivo.append(": ").append(comment);
         }
         return motivo.toString();
+    }
+
+    /** «Título» (id), «id» sem título, ou só "do fluxo" quando o estado não diz qual portão. */
+    static String nomeDoPortao(String title, String step) {
+        boolean temTitulo = title != null && !title.isBlank();
+        boolean temPasso = step != null && !step.isBlank();
+        if (temTitulo) {
+            return "«" + title.trim() + "»" + (temPasso ? " (" + step + ")" : "");
+        }
+        return temPasso ? "«" + step + "»" : "do fluxo";
+    }
+
+    /** {@code PT2M} → "2 min", {@code PT1H30M} → "1 h 30 min", {@code PT45S} → "45 s", {@code P1D} → "24 h". */
+    static String prazoLegivel(Duration prazo) {
+        if (prazo == null) {
+            return "o prazo";
+        }
+        long horas = prazo.toHours();
+        int minutos = prazo.toMinutesPart();
+        int segundos = prazo.toSecondsPart();
+        List<String> partes = new java.util.ArrayList<>();
+        if (horas > 0) {
+            partes.add(horas + " h");
+        }
+        if (minutos > 0) {
+            partes.add(minutos + " min");
+        }
+        if (segundos > 0 || partes.isEmpty()) {
+            partes.add(segundos + " s");
+        }
+        return String.join(" ", partes);
     }
 
     /**
@@ -651,6 +814,26 @@ public class ApprovalQueueService {
             store.recordStep(flowId, step, patch);
         } catch (RuntimeException e) {
             log.warn("Não foi possível marcar o portão recusado no registro de {}: {}", flowId, e.getMessage());
+        }
+    }
+
+    /**
+     * Grava no passo do portão aprovado quem aprovou (RCHFLW-188, item 17). Só o recusado ganhava o
+     * {@code decidedBy} ({@link #gateRejected}): no detalhe da execução, "quem autorizou" ficava sem resposta
+     * justamente quando o fluxo seguiu. Só o decisor: o status do passo é da retomada (RUNNING → COMPLETED). Nunca
+     * lança, como o gateRejected.
+     */
+    private void gateDecided(WorkflowRuntimeStore store, String flowId) {
+        try {
+            FlowState decided = stateManager.loadState(flowId);
+            String step = decided != null ? variable(decided, ExecutionKeys.APPROVAL_STEP_ID) : null;
+            String by = decided != null ? variable(decided, ExecutionKeys.APPROVAL_DECIDED_BY) : null;
+            if (step == null || step.isBlank() || by == null || by.isBlank()) {
+                return;
+            }
+            store.recordStep(flowId, step, Map.of("decidedBy", by));
+        } catch (RuntimeException e) {
+            log.warn("Não foi possível gravar quem aprovou o portão no registro de {}: {}", flowId, e.getMessage());
         }
     }
 

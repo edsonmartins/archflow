@@ -11,6 +11,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { MantineProvider } from '@mantine/core'
 import { fireEvent, waitFor } from '@testing-library/dom'
+import { entrarComo } from '../../lib/__tests__/papeisDeTeste'
 
 const knowledgeApiMock = vi.hoisted(() => ({
   listBases: vi.fn(), createBase: vi.fn(), listDocuments: vi.fn(), getFile: vi.fn(),
@@ -26,7 +27,7 @@ const i18n = vi.hoisted(() => ({
   i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' },
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => i18n }))
-vi.mock('@mantine/notifications', () => ({ notifications: { show: notify } }))
+vi.mock('@mantine/notifications', () => ({ notifications: { show: notify, hide: vi.fn() } }))
 vi.mock('../../services/knowledge-api', () => ({ knowledgeApi: knowledgeApiMock }))
 // A tabela real desenha em canvas, que o jsdom não tem.
 vi.mock('../../components/VTable', () => ({
@@ -170,5 +171,58 @@ describe('KnowledgeBasesPage — reenvio do mesmo conteúdo', () => {
     await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({
       title: 'knowledge.ingestionComplete',
     })), { timeout: 4000 })
+  })
+})
+
+describe('KnowledgeBasesPage — arquivo vazio (RCHFLW-194)', () => {
+  it('um arquivo de 0 byte não é enviado: o aviso é "o arquivo está vazio", não o JSON da recusa', async () => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(h(MantineProvider, null, h(MemoryRouter, null, h(KnowledgeBasesPage))))
+    })
+    await waitFor(() => expect(knowledgeApiMock.listDocuments).toHaveBeenCalledTimes(1))
+    const input = await waitFor(() => {
+      const found = document.querySelector('input[type="file"]')
+      expect(found).not.toBeNull()
+      return found as HTMLInputElement
+    })
+
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [new File([], 'qa2-vazio.txt', { type: 'text/plain' })] } })
+    })
+
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'red', title: 'knowledge.uploadFailed', message: 'knowledge.emptyFile',
+    })))
+    expect(knowledgeApiMock.upload).not.toHaveBeenCalled()
+  })
+})
+
+describe('KnowledgeBasesPage — nome + Enter, Enter (RCHFLW-236)', () => {
+  it('cria uma base só', async () => {
+    knowledgeApiMock.createBase.mockReturnValue(new Promise(() => {}))
+    entrarComo('DESIGNER')
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(h(MantineProvider, null, h(MemoryRouter, null, h(KnowledgeBasesPage))))
+    })
+    await act(async () => { fireEvent.click(document.querySelector('[data-testid="knowledge-new-base"]')!) })
+    const nome = await waitFor(() => {
+      const found = document.querySelector('[data-testid="knowledge-new-base-name"]')
+      expect(found).not.toBeNull()
+      return found as HTMLInputElement
+    })
+    await act(async () => { fireEvent.change(nome, { target: { value: 'Políticas 2' } }) })
+
+    await act(async () => {
+      fireEvent.keyDown(nome, { key: 'Enter' })
+      fireEvent.keyDown(nome, { key: 'Enter' })
+    })
+
+    expect(knowledgeApiMock.createBase).toHaveBeenCalledTimes(1)
   })
 })

@@ -58,6 +58,20 @@ public interface WorkflowTemplate {
     WorkflowTemplateDefinition getDefinition();
 
     /**
+     * A definição para os parâmetros de quem instala.
+     *
+     * <p>RCHFLW-203: um parâmetro que liga ou desliga um passo (o {@code enableSentiment} do
+     * customer-support) só é real se o passo deixar de existir no grafo. Antes ele virava um par de
+     * arestas {@code true == true}/{@code true == false} para o mesmo destino — o passo continuava lá.
+     * O padrão é a definição fixa, então os templates sem parâmetro estrutural não mudam.</p>
+     *
+     * @param parameters os parâmetros do pedido (sem os defaults; pode ser {@code null})
+     */
+    default WorkflowTemplateDefinition getDefinition(Map<String, Object> parameters) {
+        return getDefinition();
+    }
+
+    /**
      * Gets the configurable parameters for this template.
      *
      * @return Map of parameter names to their descriptions
@@ -84,7 +98,12 @@ public interface WorkflowTemplate {
             String key = entry.getKey();
             ParameterDefinition def = entry.getValue();
 
-            if (def.required() && (parameters == null || !parameters.containsKey(key))) {
+            // Um obrigatório que declara default está satisfeito sem a chave: o resolveParameters
+            // aplica o default logo depois. Antes todo enumParameter (required=true, default=options[0])
+            // recusava o install com 400 quando omitido — outputFormat, answerStyle, aggregationMethod,
+            // responseLanguage (RCHFLW-200). Sem default, continua obrigatório de verdade.
+            if (def.required() && def.defaultValue() == null
+                    && (parameters == null || !parameters.containsKey(key))) {
                 throw new IllegalArgumentException(
                         "Required parameter '" + key + "' is missing for template '" + getId() + "'");
             }

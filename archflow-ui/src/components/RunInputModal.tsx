@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, Group, Modal, Stack, Text, Textarea } from '@mantine/core'
 import { IconAlertTriangle, IconPlayerPlay } from '@tabler/icons-react'
@@ -51,9 +51,17 @@ export function RunInputModal({
     }, [opened, runs, workflowId])
     const target: RunTarget | null = runs === 'draft' ? { kind: 'draft' } : productionTarget
 
+    // Uma confirmação por abertura (RCHFLW-236): o duplo clique em Executar — ou o Ctrl+Enter segurado — chamava
+    // onConfirm duas vezes e criava duas execuções (2× o custo de LLM). O conteúdo do modal segue clicável
+    // durante a animação de saída, então desabilitar depois do primeiro clique não basta: a trava é síncrona.
+    const confirmedRef = useRef(false)
+
     // Recarrega a cada abertura: o padrão é a última entrada usada neste fluxo, nesta sessão.
     useEffect(() => {
-        if (opened) setText(loadLastRunInput(workflowId))
+        if (opened) {
+            confirmedRef.current = false
+            setText(loadLastRunInput(workflowId))
+        }
     }, [opened, workflowId])
 
     const parsed = parseRunInput(text)
@@ -65,6 +73,8 @@ export function RunInputModal({
     const missing = missingInputFields(text, expectedFields)
 
     const confirm = () => {
+        if (confirmedRef.current) return
+        confirmedRef.current = true
         saveLastRunInput(workflowId, text)
         onConfirm(text)
     }
@@ -87,7 +97,7 @@ export function RunInputModal({
                     value={text}
                     onChange={(e) => setText(e.currentTarget.value)}
                     onKeyDown={(e) => {
-                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) {
                             e.preventDefault()
                             confirm()
                         }

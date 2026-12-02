@@ -82,7 +82,11 @@ class PararNoRunningCancelaNoMotorTest {
         assertThat(passoComecou.await(10, TimeUnit.SECONDS)).isTrue();
         assertThat(running.find(FLOW_ID)).isPresent();
 
+        var traces = org.mockito.Mockito.mock(br.com.archflow.api.admin.observability.impl.TraceStoreRecorder.class);
+        service.setTraces(traces);
         service.cancelFlow(TENANT, FLOW_ID);
+        // RCHFLW-210: o pedido fica anotado no trace, para o CANCELLED entrar como cancelado e não como erro.
+        org.mockito.Mockito.verify(traces).marcarCancelamentoPedido(FLOW_ID);
         // O passo em curso ainda não terminou: a linha continua, porque o fluxo ainda não parou.
         assertThat(running.find(FLOW_ID)).isPresent();
         liberaPasso.countDown();

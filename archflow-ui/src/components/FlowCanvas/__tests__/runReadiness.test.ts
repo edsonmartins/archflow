@@ -327,3 +327,122 @@ describe('runReadiness — decision que o motor recusa', () => {
     }
   })
 })
+
+describe('runReadiness — regras das arestas', () => {
+  const sw = (cases: string) => ({
+    id: 'sw', label: 'Motivo', componentId: 'switch', type: 'switch',
+    config: { switchExpression: '${input}', switchCases: cases },
+  })
+  const out = (id: string, label: string) => ({ id, label, componentId: 'output', type: 'output', config: {} })
+
+  it('RCHFLW-147: aresta num caso renomeado impede o run, nomeando origem, destino, ramo e os ramos que existem', () => {
+    const blockers = runBlockers([sw('defeito\narrependido'), out('r', 'Resposta ao cliente')],
+      [{ sourceId: 'sw', targetId: 'r', branch: 'arrependimento' }])
+
+    expect(hasRunBlockers(blockers)).toBe(true)
+    expect(blockers.invalidBranches).toEqual([{
+      id: 'sw', label: 'Motivo', target: 'Resposta ao cliente', branch: 'arrependimento',
+      options: ['defeito', 'arrependido', 'default'],
+    }])
+    expect(runBlockersMessage(t, blockers)).toBe('editor.notif.runBlockedInvalidBranch['
+      + 'editor.notif.invalidBranchEdge[Motivo|Resposta ao cliente|arrependimento|defeito, arrependido, default]]')
+  })
+
+  it('ramo declarado, default implícito, condição à mão e aresta de erro não impedem', () => {
+    const blockers = runBlockers([sw('defeito'), out('r', 'R')], [
+      { sourceId: 'sw', targetId: 'r', branch: 'defeito' },
+      { sourceId: 'sw', targetId: 'r', branch: 'default' },
+      { sourceId: 'sw', targetId: 'r', branch: 'velho', condition: "${a.x} == 'y'" },
+      { sourceId: 'sw', targetId: 'r', branch: 'velho', isErrorPath: true },
+    ])
+    expect(hasRunBlockers(blockers)).toBe(false)
+  })
+
+  it('RCHFLW-235: 3ª aresta de uma Condição, sem ramo, impede o run (rodaria sempre)', () => {
+    const cond = { id: 'c', label: 'Urgente?', componentId: 'condition', type: 'condition',
+      config: { conditionExpression: "${a.x} == 'y'" } }
+    const blockers = runBlockers([cond, out('s', 'Sim'), out('n', 'Não'), out('x', 'Terceiro')], [
+      { sourceId: 'c', targetId: 's', branch: 'true' },
+      { sourceId: 'c', targetId: 'n', branch: 'false' },
+      { sourceId: 'c', targetId: 'x' },
+    ])
+
+    expect(hasRunBlockers(blockers)).toBe(true)
+    expect(blockers.missingBranches).toEqual([{ id: 'c', label: 'Urgente?', target: 'Terceiro',
+      options: ['true', 'false'] }])
+    expect(runBlockersMessage(t, blockers)).toContain('editor.notif.runBlockedMissingBranch['
+      + 'editor.notif.missingBranchEdge[Urgente?|Terceiro|true, false]]')
+  })
+
+  it('aresta sem ramo de switch impede; da decisão, com condição à mão ou de erro, não', () => {
+    const dec = { id: 'd', label: 'Triagem', componentId: 'decision', type: 'decision', config: {} }
+    const semRamoSwitch = runBlockers([sw('defeito'), out('r', 'R')], [{ sourceId: 'sw', targetId: 'r' }])
+    expect(semRamoSwitch.missingBranches).toHaveLength(1)
+
+    const ok = runBlockers([sw('defeito'), dec, out('r', 'R')], [
+      { sourceId: 'sw', targetId: 'r', condition: "${a.x} == 'y'" },
+      { sourceId: 'sw', targetId: 'r', isErrorPath: true },
+      { sourceId: 'd', targetId: 'r' },
+    ])
+    expect(ok.missingBranches).toEqual([])
+  })
+
+  it('RCHFLW-188 (13): conexão para um passo que não existe impede o run', () => {
+    const blockers = runBlockers([out('a', 'Saída')], [{ sourceId: 'a', targetId: 'node-6' }])
+    expect(blockers.danglingConnections).toEqual([{ id: 'a', label: 'Saída', target: 'node-6' }])
+    expect(runBlockersMessage(t, blockers)).toBe('editor.notif.runBlockedDanglingConnection["Saída" → node-6]')
+  })
+
+  it('RCHFLW-188 (12): ciclo impede o run, nomeando os passos na ordem das arestas', () => {
+    const steps = [out('e', 'Entrada'), out('d', 'Decisão'), out('ap', 'Aprovação'), out('l', 'LLM Chat')]
+    const blockers = runBlockers(steps, [
+      { sourceId: 'e', targetId: 'd' }, { sourceId: 'd', targetId: 'ap' },
+      { sourceId: 'ap', targetId: 'l' }, { sourceId: 'l', targetId: 'd' },
+    ])
+    expect(blockers.cycle).toEqual(['Decisão', 'Aprovação', 'LLM Chat', 'Decisão'])
+    expect(runBlockersMessage(t, blockers))
+      .toBe('editor.notif.runBlockedCycle["Decisão" → "Aprovação" → "LLM Chat" → "Decisão"]')
+  })
+
+  it('sem as conexões, as regras das arestas não rodam (quem só tem os passos)', () => {
+    expect(runBlockers([sw('a'), out('r', 'R')])).toEqual(
+      { notExecutable: [], missing: [], invalidExpressions: [], invalidDecisions: [] })
+  })
+
+  it('as frases novas existem nos dois idiomas', () => {
+    for (const locale of [ptBR, en]) {
+      const notif = (locale as { editor: { notif: Record<string, unknown> } }).editor.notif
+      for (const k of ['runBlockedInvalidBranch', 'invalidBranchEdge', 'runBlockedDanglingConnection', 'runBlockedCycle']) {
+        expect(typeof notif[k]).toBe('string')
+      }
+    }
+  })
+})
+
+describe('runReadiness — fluxo sem passos (RCHFLW-214)', () => {
+  it('canvas vazio impede o run antes de salvar e criar a execução FAILED, e diz o que fazer', () => {
+    const blockers = runBlockers([], [])
+
+    expect(blockers.empty).toBe(true)
+    expect(hasRunBlockers(blockers)).toBe(true)
+    expect(runBlockersMessage(t, blockers)).toBe('editor.notif.runBlockedEmpty')
+  })
+
+  it('só notas no canvas também é fluxo vazio: nota não roda', () => {
+    const blockers = runBlockers([{ id: 'n', label: 'Lembrete', componentId: 'sticky-note', type: 'sticky-note', config: {} }], [])
+
+    expect(blockers.empty).toBe(true)
+    expect(hasRunBlockers(blockers)).toBe(true)
+  })
+
+  it('com um passo que roda, não é vazio', () => {
+    const blockers = runBlockers([{ id: 'a', label: 'Entrada', componentId: 'input', type: 'input', config: {} }], [])
+
+    expect(blockers.empty).toBeUndefined()
+  })
+
+  it('a mensagem existe nas duas línguas', () => {
+    expect((ptBR as any).editor.notif.runBlockedEmpty).toBeTruthy()
+    expect((en as any).editor.notif.runBlockedEmpty).toBeTruthy()
+  })
+})
