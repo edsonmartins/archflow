@@ -1435,6 +1435,8 @@ export function WorkflowEditor() {
             label={t('editor.ai.goalLabel')}
             placeholder={t('editor.ai.goalPlaceholder')}
             minRows={3}
+            // Sem teto, um objetivo longo empurrava o "Gerar" para fora da tela (QA8 CP-06): o campo rola.
+            maxRows={12}
             autosize
             autoFocus
             value={aiGoal}

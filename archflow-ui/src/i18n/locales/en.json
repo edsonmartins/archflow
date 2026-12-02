@@ -2105,7 +2105,8 @@
             "generateFailed": "Could not generate the flow",
             "runFailed": "The copilot could not reply",
             "apiKeyHint": "Configure the platform's LLM key.",
-            "unknown": "Unknown error while running the agent."
+            "unknown": "Unknown error while running the agent.",
+            "network": "No connection to the server. Check the network and try again."
         },
         "confirmRemoveNode": {
             "title": "Remove a node from your flow?",
