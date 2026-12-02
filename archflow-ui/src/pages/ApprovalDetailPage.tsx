@@ -396,6 +396,13 @@ export default function ApprovalDetailPage() {
                         description={t('approvals.detail.decisionHint')}
                     >
                         <Stack gap="md">
+                            {!canDecide && (
+                                // Os botões ficavam só desabilitados, com a permissão crua no tooltip (RCHFLW-241).
+                                <Alert color="gray" variant="light" icon={<IconInfoCircle size={16} />}
+                                       data-testid="approval-cannot-decide">
+                                    {t('approvals.detail.onlyAdminsDecide')}
+                                </Alert>
+                            )}
                             <Textarea
                                 size="sm"
                                 label={t('approvals.detail.comment')}

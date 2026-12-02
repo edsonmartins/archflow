@@ -48,7 +48,10 @@ vi.mock('../../components/VTable', () => ({
 }))
 vi.mock('../../components/PropertyPanel/useCatalog', () => ({
   useCatalog: () => ({
-    agents: [{ id: 'conversational-agent', displayName: 'Conversational Agent' }],
+    agents: [{ id: 'conversational-agent', displayName: 'Conversational Agent' },
+      { id: 'data-analysis-agent', displayName: 'Data Analysis', operations: [
+        { id: 'executeTask', name: 'executeTask', inputs: [], outputs: [] },
+        { id: 'summarize', name: 'summarize', inputs: [], outputs: [] }] }],
     assistants: [], tools: [], embeddings: [], memories: [], vectorstores: [], chains: [],
     loading: false, usingFallback: false,
   }),
@@ -307,5 +310,28 @@ describe('Ver resposta (RCHFLW-191)', () => {
     await render()
 
     expect(acoesDaLinha(tabela.records[0])).not.toContain('result')
+  })
+})
+
+describe('Operação do agente (RCHFLW-241)', () => {
+  it('agente que declara operações: o campo aparece com a primeira, e ela vai no payload como "operation"', async () => {
+    triggersMock.create.mockResolvedValue(gatilho())
+    const ui = await render()
+    await act(async () => { fireEvent.click(ui.getByTestId('trigger-new')) })
+    await waitFor(() => body().getByTestId('trigger-name'))
+    await type(body().getByTestId('trigger-name'), 'Relatório')
+    await type(body().getByTestId('trigger-cron'), '0 0 9 * * ?')
+    expect(body().queryByTestId('trigger-operation')).toBeNull()
+    await act(async () => { fireEvent.click(body().getByTestId('trigger-agent')) })
+    const option = await waitFor(() => body().getByRole('option', { name: /Data Analysis/ }))
+    await act(async () => { fireEvent.click(option) })
+
+    expect((body().getByTestId('trigger-operation') as HTMLInputElement).value).toBe('executeTask')
+    await type(body().getByTestId('trigger-payload'), '{"periodo":"mes"}')
+    await salvar()
+
+    expect(triggersMock.create).toHaveBeenCalledWith(expect.objectContaining({
+      agentId: 'data-analysis-agent', payload: { periodo: 'mes', operation: 'executeTask' },
+    }))
   })
 })

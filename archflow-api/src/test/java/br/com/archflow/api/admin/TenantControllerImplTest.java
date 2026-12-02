@@ -75,6 +75,18 @@ class TenantControllerImplTest {
     }
 
     @Test
+    @DisplayName("RCHFLW-241: id com espaço/pontuação e e-mail sem domínio são recusados (400), não gravados")
+    void recusaIdEEmailInvalidos() {
+        assertThatThrownBy(() -> controller.createTenant(new CreateTenantRequest("Loja Beta", "Loja Beta!",
+                "beta@loja.com", "Other", "starter", null, null, null)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("tenantId");
+        assertThatThrownBy(() -> controller.createTenant(new CreateTenantRequest("Loja Beta", "loja_beta",
+                "beta@", "Other", "starter", null, null, null)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("e-mail");
+        assertThat(controller.listTenants()).extracting(t -> t.id()).doesNotContain("Loja Beta!", "loja_beta");
+    }
+
+    @Test
     @DisplayName("should create trial tenant with trial status")
     void shouldCreateTrialTenant() {
         var request = new CreateTenantRequest("Trial Co", "tenant_trial", "a@b.com",

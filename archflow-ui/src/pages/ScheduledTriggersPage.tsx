@@ -159,6 +159,15 @@ export default function ScheduledTriggersPage() {
     const listTenant = approvalTenantParam(impersonating, currentRole)
     const draftTenant = acting.locked ? (acting.tenantId ?? '') : draft.tenantId
 
+    // Operação do agente (RCHFLW-241): "Disparar agora" falhava com "nenhuma operação informada e <agente> não
+    // declara uma operação padrão" e o formulário não tinha onde informá-la. Vai no payload como "operation", a chave
+    // de controle que o executor de invocações já lê (CatalogAgentInvocationExecutor).
+    const operationsOf = (agentId: string): string[] => {
+        const item = [...catalog.agents, ...catalog.assistants].find(a => a.id === agentId)
+        return (item?.operations ?? []).map(o => o.id).filter(Boolean)
+    }
+    const draftOperations = operationsOf(draft.agentId)
+
     const agentOptions = [
         ...catalog.agents.map(a => ({ value: a.id, label: `${a.displayName} (${t('triggers.agentLabel')})` })),
         ...catalog.assistants.map(a => ({ value: a.id, label: `${a.displayName} (${t('triggers.assistantLabel')})` })),
@@ -179,12 +188,14 @@ export default function ScheduledTriggersPage() {
         setEdit({} as ScheduledTrigger)
     }
     const openEdit = (trig: ScheduledTrigger) => {
+        const { operation, ...rest } = (trig.payload ?? {}) as Record<string, unknown>
         setDraft({
             name: trig.name,
             cronExpression: trig.cronExpression,
             tenantId: trig.tenantId,
             agentId: trig.agentId,
-            payloadJson: JSON.stringify(trig.payload ?? {}, null, 2),
+            operation: typeof operation === 'string' ? operation : '',
+            payloadJson: JSON.stringify(rest, null, 2),
             enabled: trig.enabled,
         })
         setEdit(trig)
@@ -209,7 +220,7 @@ export default function ScheduledTriggersPage() {
             cronExpression: draft.cronExpression,
             tenantId: draftTenant,
             agentId: draft.agentId,
-            payload: parsedPayload,
+            payload: draft.operation.trim() ? { ...parsedPayload, operation: draft.operation.trim() } : parsedPayload,
             enabled: draft.enabled,
         }
         savingRef.current = true
@@ -425,10 +436,23 @@ export default function ScheduledTriggersPage() {
                     </SimpleGrid>
                     <Select size="sm" label={t('triggers.agent')}
                             value={draft.agentId || null}
-                            onChange={v => setDraft({ ...draft, agentId: v ?? '' })}
+                            onChange={v => setDraft({
+                                ...draft, agentId: v ?? '',
+                                // Troca de agente: a operação do anterior não vale; a primeira declarada é o padrão.
+                                operation: operationsOf(v ?? '')[0] ?? '',
+                            })}
                             data={agentOptions}
                             searchable
                             data-testid="trigger-agent" />
+                    {draftOperations.length > 0 && (
+                        <Select size="sm" label={t('triggers.operation')}
+                                description={t('triggers.operationHint')}
+                                value={draft.operation || null}
+                                onChange={v => setDraft({ ...draft, operation: v ?? '' })}
+                                data={draftOperations}
+                                required
+                                data-testid="trigger-operation" />
+                    )}
                     <Textarea size="sm" label={t('triggers.payload')}
                               value={draft.payloadJson}
                               onChange={e => setDraft({ ...draft, payloadJson: e.currentTarget.value })}
@@ -442,7 +466,8 @@ export default function ScheduledTriggersPage() {
                         <Button variant="default" onClick={() => setEdit(null)}>{t('common.cancel')}</Button>
                         <Button onClick={save} data-testid="trigger-save" loading={saving}
                                 disabled={saving || !draft.name.trim() || !draft.cronExpression.trim()
-                                        || !draftTenant.trim() || !draft.agentId.trim()}>
+                                        || !draftTenant.trim() || !draft.agentId.trim()
+                                        || (draftOperations.length > 0 && !draft.operation.trim())}>
                             {t('common.save')}
                         </Button>
                     </Group>
@@ -527,11 +552,13 @@ type NewDraft = {
     cronExpression: string
     tenantId: string
     agentId: string
+    /** A operação do agente; vazia quando ele não declara nenhuma (usa a padrão). */
+    operation: string
     payloadJson: string
     enabled: boolean
 }
 
 const blankDraft: NewDraft = {
-    name: '', cronExpression: '', tenantId: '', agentId: '',
+    name: '', cronExpression: '', tenantId: '', agentId: '', operation: '',
     payloadJson: '{}', enabled: true,
 }

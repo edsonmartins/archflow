@@ -317,6 +317,32 @@ class WorkspaceUserServiceTest {
     }
 
     @Test
+    @DisplayName("RCHFLW-241: e-mail de 300 caracteres é EMAIL_INVALID (400), não 500 no banco")
+    void emailLongoDemais() {
+        String longo = "a".repeat(290) + "@acme.com";
+        assertThat(codeOf(() -> service.invite(TENANT, longo, "VIEWER")))
+                .isEqualTo(WorkspaceUserException.Code.EMAIL_INVALID);
+        String limite = "a".repeat(254 - "@acme.com".length()) + "@acme.com";
+        assertThat(service.invite(TENANT, limite, "VIEWER").user().getEmail()).hasSize(254);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-241: o estado do link sem consumi-lo — válido, usado/inválido, vencido")
+    void estadoDoLink() {
+        var convite = service.invite(TENANT, "caio@acme.com", "VIEWER");
+        assertThat(service.invitationStatus(convite.token())).isEqualTo(WorkspaceUserService.InvitationStatus.VALID);
+        // Consultar não consome: o aceite continua funcionando.
+        service.acceptInvitation(convite.token(), "senha-do-caio");
+        assertThat(service.invitationStatus(convite.token())).isEqualTo(WorkspaceUserService.InvitationStatus.INVALID);
+        assertThat(service.invitationStatus("lixo")).isEqualTo(WorkspaceUserService.InvitationStatus.INVALID);
+        assertThat(service.invitationStatus(null)).isEqualTo(WorkspaceUserService.InvitationStatus.INVALID);
+
+        var outro = service.invite(TENANT, "dora@acme.com", "VIEWER");
+        clock.advance(Duration.ofHours(73));
+        assertThat(service.invitationStatus(outro.token())).isEqualTo(WorkspaceUserService.InvitationStatus.EXPIRED);
+    }
+
+    @Test
     @DisplayName("cada recusa leva um código estável para a UI traduzir")
     void refusalsCarryAStableCode() {
         assertThat(codeOf(() -> service.invite(TENANT, "sem-arroba", "VIEWER")))

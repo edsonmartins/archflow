@@ -1,10 +1,15 @@
 {
+    "errors": {
+        "serverUnreachable": "The server did not respond. Check your connection and try again in a moment."
+    },
     "acceptInvite": {
         "title": "Accept invitation",
         "subtitle": "Set the password for your access. It must have at least {{min}} characters.",
         "password": "Password",
         "confirm": "Confirm password",
         "tooShort": "At least {{min}} characters",
+        "blank": "The password cannot be only spaces.",
+        "linkUsed": "This invitation link has already been used or is not valid. If you already activated your access, sign in; otherwise ask the administrator for a new invitation.",
         "mismatch": "Passwords do not match",
         "submit": "Activate access",
         "done": "Access activated. Sign in with the username {{username}} and the password you set.",
@@ -925,6 +930,8 @@
         }
     },
     "triggers": {
+        "operation": "Operation",
+        "operationHint": "The agent operation the trigger calls.",
         "subtitle": "Recurring agent invocations on a Quartz cron schedule.",
         "listTitle": "Triggers",
         "listHint": "Click a row to edit; use the icons to fire, edit or delete",
@@ -1372,6 +1379,13 @@
                 }
             },
             "tenantNew": {
+                "sectors": {
+                    "FoodDistribution": "Food distribution",
+                    "Legal": "Legal",
+                    "Healthcare": "Healthcare",
+                    "Fintech": "Fintech",
+                    "Other": "Other"
+                },
                 "title": "Create Tenant",
                 "subtitle": "Provision an organization with its plan limits and first administrator.",
                 "identityHint": "How the tenant is named and who administers it.",
@@ -1390,6 +1404,8 @@
                     "name": "Tenant name",
                     "id": "Tenant ID",
                     "idHint": "URL-safe slug, must be unique",
+                    "idInvalid": "Use only letters without accents, digits, _ or - (max 64).",
+                    "emailInvalid": "Invalid e-mail.",
                     "email": "Admin email",
                     "emailHint": "Invitation will be sent to this email",
                     "sector": "Sector",
@@ -2623,6 +2639,7 @@
             "proposal": "Proposal",
             "editBeforeApprove": "Edit before approve",
             "yourDecision": "Your decision",
+            "onlyAdminsDecide": "Only administrators decide approvals. You can follow the request, but not approve, edit or reject it.",
             "commentPlaceholder": "Optional comment (free-form)",
             "approve": "Approve",
             "saveAndApprove": "Save & approve",
