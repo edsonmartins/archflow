@@ -442,4 +442,82 @@ class CatalogAgentWorkerTest {
         return new ComponentMetadata("x", "x", "x", ComponentType.AGENT, "1", java.util.Set.of(), ops,
                 Map.of(), java.util.Set.of());
     }
+    // ── Agente genérico e agentes de demonstração (RCHFLW-113) ─────────────────────────────────────────
+
+    private static ComponentMetadata agentWithRole(String id, String role) {
+        Map<String, Object> props = role == null ? Map.of() : Map.of(CatalogAgentWorker.ROUTING_ROLE, role);
+        return new ComponentMetadata(id, id, id, ComponentType.AGENT, "1", java.util.Set.of(), List.of(),
+                props, java.util.Set.of());
+    }
+
+    /** Catálogo com os agentes dados; cada um responde "<id> resolveu". */
+    private void catalogWith(ComponentMetadata... agents) {
+        when(catalog.listComponents()).thenReturn(List.of(agents));
+        for (ComponentMetadata md : agents) {
+            AIAgent agent = agentDeclaring("t");
+            when(agent.executeTask(any(Task.class), any()))
+                    .thenReturn(br.com.archflow.model.ai.domain.Result.success(md.id() + " resolveu"));
+            when(catalog.getComponent(md.id())).thenReturn(Optional.of(agent));
+        }
+    }
+
+    @Test
+    void aSubtaskNoAgentMatchesGoesToTheGeneralPurposeAgent() {
+        ComponentMetadata general = agentWithRole("general-agent", CatalogAgentWorker.ROLE_FALLBACK);
+        catalogWith(general, agentWithRole("research-agent", CatalogAgentWorker.ROLE_DEMO));
+        when(router.rank(any(), eq(ComponentType.AGENT))).thenReturn(List.of());
+        Recorder rec = new Recorder();
+
+        Result<Object> result = listenedBy(rec).apply(1, "Solicitar propostas aos fornecedores");
+
+        assertThat(result.ok()).isTrue();
+        assertThat(result.value()).isEqualTo("general-agent resolveu");
+        assertThat(rec.dispatched)
+                .containsExactly("1|Solicitar propostas aos fornecedores|general-agent|0.0|true");
+    }
+
+    @Test
+    void theGeneralPurposeAgentWinsOverADemoAgentThatMatched() {
+        ComponentMetadata general = agentWithRole("general-agent", CatalogAgentWorker.ROLE_FALLBACK);
+        ComponentMetadata demo = agentWithRole("research-agent", CatalogAgentWorker.ROLE_DEMO);
+        catalogWith(general, demo);
+        when(router.rank(any(), eq(ComponentType.AGENT)))
+                .thenReturn(List.of(new ScoredComponent("research-agent", demo, 0.8)));
+
+        assertThat(worker.apply("Redigir o relatório final").value()).isEqualTo("general-agent resolveu");
+    }
+
+    @Test
+    void aSpecializedAgentThatMatchedWinsOverTheGeneralPurposeAgent() {
+        ComponentMetadata general = agentWithRole("general-agent", CatalogAgentWorker.ROLE_FALLBACK);
+        ComponentMetadata specialized = agentWithRole("freight-agent", null);
+        catalogWith(general, specialized);
+        // Mesmo com o genérico ranqueado acima (casou pela descrição), quem casou de verdade fica.
+        when(router.rank(any(), eq(ComponentType.AGENT))).thenReturn(List.of(
+                new ScoredComponent("general-agent", general, 0.9),
+                new ScoredComponent("freight-agent", specialized, 0.3)));
+
+        assertThat(worker.apply("cotar frete").value()).isEqualTo("freight-agent resolveu");
+    }
+
+    @Test
+    void withoutTheGeneralPurposeAgentADemoAgentThatMatchedStillRuns() {
+        ComponentMetadata demo = agentWithRole("research-agent", CatalogAgentWorker.ROLE_DEMO);
+        catalogWith(demo);
+        when(router.rank(any(), eq(ComponentType.AGENT)))
+                .thenReturn(List.of(new ScoredComponent("research-agent", demo, 0.8)));
+
+        assertThat(worker.apply("pesquisar fretes").value()).isEqualTo("research-agent resolveu");
+    }
+
+    @Test
+    void withoutTheGeneralPurposeAgentAnUnmatchedSubtaskIsStillNoAgentMatched() {
+        catalogWith(agentWithRole("research-agent", CatalogAgentWorker.ROLE_DEMO));
+        when(router.rank(any(), eq(ComponentType.AGENT))).thenReturn(List.of());
+
+        Result<Object> result = worker.apply("zzz qqq");
+
+        assertThat(result.ok()).isFalse();
+        assertThat(result.error()).isEqualTo("no agent matched subtask: zzz qqq");
+    }
 }

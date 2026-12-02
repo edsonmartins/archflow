@@ -144,7 +144,9 @@ public class DataAnalysisAgent implements AIAgent, ComponentPlugin {
                                 List.of(new ComponentMetadata.ParameterMetadata("response", "string", "Natural language response", true))
                         )
                 ),
-                Map.of(),
+                // Heurístico, sem LLM: na orquestração dinâmica perde para o agente genérico com LLM
+                // (CatalogAgentWorker.ROUTING_ROLE, RCHFLW-113).
+                Map.of("routingRole", "demo"),
                 Set.of("agent", "data-analysis", "sql", "visualization"),
                 // keywords — para roteamento por query em linguagem natural, em pt-BR e en (RCHFLW-109).
                 // Uma entrada por coisa que o agente faz, com as formas das duas línguas: o roteador conta a
