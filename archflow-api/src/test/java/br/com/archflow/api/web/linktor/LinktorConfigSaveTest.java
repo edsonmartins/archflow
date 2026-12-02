@@ -142,6 +142,22 @@ class LinktorConfigSaveTest {
         assertThat(controller.rawSnapshot().apiKey()).isEqualTo("nova-chave-123");
     }
 
+    @ParameterizedTest(name = "nova chave \"{0}\"")
+    @ValueSource(strings = {"abcd…wxyz", "nova…chave-com-reticencias", "***"})
+    @DisplayName("chave nova parecida com uma máscara, mas que não é a da guardada, substitui (QA8)")
+    void chaveParecidaComMascaraSubstitui(String nova) throws Exception {
+        // Antes qualquer valor com "…" (ou "***") era tratado como máscara: "salvo" na tela e a chave antiga em uso.
+        mvc = build(new LinktorConfigDto(false, "http://localhost:8081/api/v1", "qa8-chave-antiga-0001", "", "",
+                30));
+
+        ObjectNode body = getConfig();
+        assertThat(body.path("apiKey").asText()).isEqualTo("qa8-…0001");
+        body.put("apiKey", nova);
+        putConfig(body);
+
+        assertThat(controller.rawSnapshot().apiKey()).isEqualTo(nova);
+    }
+
     @Test
     @DisplayName("campo apagado (em branco) remove a chave e o token guardados — antes só um restart os tirava")
     void segredoEmBrancoRemove() throws Exception {

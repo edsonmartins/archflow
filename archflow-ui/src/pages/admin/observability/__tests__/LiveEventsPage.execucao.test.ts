@@ -213,4 +213,15 @@ describe('LiveEventsPage — escolher a execução', () => {
 
         expect(byTestId('live-rejected')?.textContent).toContain('admin.observability.live.rejected')
     })
+
+    it('QA8: o selo da conexão mostra o estado traduzido, não o valor interno (idle/open)', async () => {
+        await render()
+        expect(byTestId('live-status')?.textContent).toBe('admin.observability.live.status.idle')
+
+        await escolher('exec-aaa111')
+        await click(byTestId('live-attach'))
+        await act(async () => { streamMock.statusListener!('open') })
+
+        expect(byTestId('live-status')?.textContent).toBe('admin.observability.live.status.open')
+    })
 })

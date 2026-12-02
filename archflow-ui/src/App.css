@@ -319,8 +319,9 @@ body {
   align-items: center;
   gap: 12px;
   width: 100%;
-  height: 34px;
-  padding: 0 12px;
+  /* min-height, não height: um rótulo longo quebra em duas linhas em vez de virar "Configuração glob…" (QA8). */
+  min-height: 34px;
+  padding: 4px 12px;
   margin-bottom: 2px;
   border-radius: 9px;
   color: var(--sb-text);
@@ -349,7 +350,11 @@ body {
   border-radius: 0 3px 3px 0;
   background: var(--sb-bar);
 }
-.af-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+/* Até duas linhas (com a barra de rolagem do menu admin, em 1366 px, "Configuração global" não cabia em uma). */
+.af-nav-label {
+  flex: 1; min-width: 0; overflow: hidden; text-align: left; line-height: 1.25;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
 
 /* Recolhida: quadrados de 40 px centralizados; o ativo ganha borda, como na referência. */
 .af-sidebar[data-collapsed] .af-nav-item {

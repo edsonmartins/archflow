@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { api, ApiError } from './api'
 import { mensagemDoErro } from '../lib/errorMessage'
 
@@ -181,7 +182,33 @@ export function linktorRecusouCredenciais(e: unknown): boolean {
  * configuração. Compartilhado pelo Inbox e pela conversa (RCHFLW-188: a conversa mostrava a frase crua).
  */
 export function linktorDesligado(erro: unknown): boolean {
+    // O backend manda o código da situação (QA8); a frase só vale para um backend sem ele.
+    const codigo = codigoDoErro(erro)
+    if (codigo) return codigo === 'LINKTOR_DISABLED'
     return /disabled/i.test(mensagemDoErro(erro))
+}
+
+/** O `code` da resposta de erro do proxy do Linktor (`LINKTOR_DISABLED`, `LINKTOR_NOT_CONFIGURED`, `LINKTOR_UNREACHABLE`). */
+function codigoDoErro(erro: unknown): string | undefined {
+    const codigo = erro instanceof ApiError ? erro.details?.code : undefined
+    return typeof codigo === 'string' ? codigo : undefined
+}
+
+/**
+ * A falha do Linktor numa frase traduzida (QA8): o backend responde com a frase dele, em inglês ("Linktor
+ * /conversations?limit=25&offset=0 returned HTTP 401 — ...", "Linktor apiBaseUrl is not configured"), e as telas
+ * a mostravam crua. Pelo código e pelo status do Linktor; o que não for reconhecido cai na frase do servidor.
+ */
+export function mensagemDoErroDoLinktor(erro: unknown): string {
+    const codigo = codigoDoErro(erro)
+    if (codigo === 'LINKTOR_NOT_CONFIGURED') return i18n.t('linktor.inbox.errors.notConfigured')
+    if (codigo === 'LINKTOR_UNREACHABLE') return i18n.t('linktor.inbox.errors.unreachable')
+    const status = statusDoLinktor(erro)
+    if (status === 401) return i18n.t('linktor.inbox.errors.unauthorized')
+    if (status === 403) return i18n.t('linktor.inbox.errors.forbidden')
+    if (status === 404) return i18n.t('linktor.inbox.errors.notFound')
+    if (typeof status === 'number') return i18n.t('linktor.inbox.errors.httpStatus', { status })
+    return mensagemDoErro(erro)
 }
 
 export const linktorInboxApi = {

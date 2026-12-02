@@ -171,7 +171,10 @@ public class ObservabilityService {
                 .toList(), 0.95);
 
         List<PersonaStatDto> topPersonas = topPersonas(todayTraces, 5);
-        List<Double> spark = latencySparkline(todayTraces, 12);
+        // A tendência também só com as que terminaram (QA8): a pausada e a cancelada entravam com a duração parcial.
+        List<Double> spark = latencySparkline(todayTraces.stream()
+                .filter(t -> isStatus(t, TraceStoreRecorder.STATUS_OK) || isStatus(t, TraceStoreRecorder.STATUS_ERROR))
+                .toList(), 12);
 
         int activeStreams = 0;
         if (eventStreamRegistry != null) {
@@ -208,7 +211,8 @@ public class ObservabilityService {
                 auditCount,
                 topPersonas,
                 spark,
-                paused);
+                paused,
+                finished);
     }
 
     private static boolean isStatus(TraceSummaryDto trace, String status) {
@@ -532,18 +536,22 @@ public class ObservabilityService {
     }
 
     private static List<PersonaStatDto> topPersonas(List<TraceSummaryDto> traces, int limit) {
-        Map<String, long[]> stats = new HashMap<>(); // [count, successes]
+        // [count, successes, finished]: a taxa é sobre as que terminaram (OK + ERROR), como a da Visão geral — a
+        // pausada e a cancelada contavam como falha da persona (QA8).
+        Map<String, long[]> stats = new HashMap<>();
         for (TraceSummaryDto t : traces) {
             if (t.personaId() == null) continue;
-            long[] s = stats.computeIfAbsent(t.personaId(), k -> new long[]{0, 0});
+            long[] s = stats.computeIfAbsent(t.personaId(), k -> new long[]{0, 0, 0});
             s[0]++;
-            if ("OK".equalsIgnoreCase(t.status())) s[1]++;
+            if (isStatus(t, TraceStoreRecorder.STATUS_OK)) s[1]++;
+            if (isStatus(t, TraceStoreRecorder.STATUS_OK) || isStatus(t, TraceStoreRecorder.STATUS_ERROR)) s[2]++;
         }
         List<PersonaStatDto> out = new ArrayList<>();
         for (Map.Entry<String, long[]> e : stats.entrySet()) {
             long count = e.getValue()[0];
             long ok = e.getValue()[1];
-            double rate = count == 0 ? 0d : (double) ok / count;
+            long finished = e.getValue()[2];
+            double rate = finished == 0 ? 0d : (double) ok / finished;
             out.add(new PersonaStatDto(e.getKey(), count, rate));
         }
         out.sort(Comparator.comparingLong(PersonaStatDto::executionCount).reversed());

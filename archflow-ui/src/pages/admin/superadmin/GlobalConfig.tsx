@@ -65,15 +65,30 @@ export default function GlobalConfig() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Um salvamento de toggles por vez (QA8): o PUT leva o objeto inteiro, e dois cliques rápidos mandavam dois PUTs
+  // em paralelo — o que chegasse por último ao servidor ganhava, às vezes o mais velho. Enquanto um salva, os
+  // switches ficam desativados.
+  const [savingToggles, setSavingToggles] = useState(false)
+
   const updateToggle = async (key: keyof GlobalFeatureToggles) => {
-    if (!toggles) return
+    if (!toggles || savingToggles) return
     const next = { ...toggles, [key]: !toggles[key] }
     setToggles(next)
+    setSavingToggles(true)
     try {
       await globalConfigApi.updateToggles(next)
+      // Deu certo: o alerta de uma falha anterior não vale mais, e o salvamento é confirmado como nos modelos (QA8).
+      setError(null)
+      notifications.show({
+        title: t('admin.superadmin.globalConfig.toggleUpdated'),
+        message: t(`admin.superadmin.globalConfig.toggleLabels.${key}`),
+        color: 'teal',
+      })
     } catch (e) {
       setToggles(toggles)
       setError(e instanceof Error ? e.message : t('admin.superadmin.globalConfig.updateTogglesFailed'))
+    } finally {
+      setSavingToggles(false)
     }
   }
 
@@ -82,6 +97,7 @@ export default function GlobalConfig() {
     setModels(models.map((entry) => entry.id === model.id ? { ...entry, status: active ? 'active' : 'deprecated' } : entry))
     try {
       await globalConfigApi.toggleModel(model.id, active)
+      setError(null)
       notifications.show({ title: t('admin.superadmin.globalConfig.modelUpdated'), message: model.name, color: 'teal' })
     } catch (e) {
       setModels(previous)
@@ -114,7 +130,8 @@ export default function GlobalConfig() {
       />
 
       {error && (
-        <Alert color="red" icon={<IconAlertCircle size={16} />}>
+        <Alert color="red" icon={<IconAlertCircle size={16} />} withCloseButton onClose={() => setError(null)}
+          data-testid="global-config-error">
           {error}
         </Alert>
       )}
@@ -206,6 +223,7 @@ export default function GlobalConfig() {
                   description={t(`admin.superadmin.globalConfig.toggleEffects.${key}`)}
                   data-testid={`toggle-${key}`}
                   checked={toggles[key]}
+                  disabled={savingToggles}
                   onChange={() => updateToggle(key)}
                 />
               </Fragment>
