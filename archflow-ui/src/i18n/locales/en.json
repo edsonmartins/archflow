@@ -2157,7 +2157,9 @@
             "unknownPage": "Unknown page: {{page}}",
             "running": "Running flow {{workflowId}}…",
             "runStarted": "Workflow started",
-            "runFailed": "Run failed"
+            "runFailed": "Run failed",
+            "runUnknown": "There is no flow \"{{workflowId}}\" in your list.",
+            "runEmpty": "The flow \"{{name}}\" has no steps: open it in the editor and build it before running."
         },
         "errors": {
             "queuedConnectFailed": "Connection requested from the copilot not applied: node {{source}} or {{target}} is not in the flow.",

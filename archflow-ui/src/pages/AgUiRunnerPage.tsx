@@ -60,6 +60,14 @@ export default function AgUiRunnerPage() {
     const cancelRef = useRef<StopAgUiRun | null>(null)
     const viewportRef = useRef<HTMLDivElement>(null)
 
+    // Sair da página no meio (menu lateral, link) parava só a tela: a conexão seguia aberta e a execução terminava
+    // sem ninguém vendo nem podendo parar (QA8 CP-12). Ao desmontar, o mesmo Parar do botão.
+    useEffect(() => () => {
+        const parar = cancelRef.current
+        cancelRef.current = null
+        if (parar) void parar()
+    }, [])
+
     // Console behaviour: keep the newest event in view while the stream grows.
     useEffect(() => {
         const node = viewportRef.current
@@ -77,6 +85,8 @@ export default function AgUiRunnerPage() {
                 setEvents((prev) => [...prev, event])
                 if (event.type === 'RUN_FINISHED' || event.type === 'RUN_ERROR') {
                     setRunning(false)
+                    // Terminou: sair da página depois não tem o que cancelar.
+                    cancelRef.current = null
                 }
             },
         )

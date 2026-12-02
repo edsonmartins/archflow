@@ -2157,7 +2157,9 @@
             "unknownPage": "Página desconhecida: {{page}}",
             "running": "Executando o fluxo {{workflowId}}…",
             "runStarted": "Fluxo iniciado",
-            "runFailed": "Falha ao executar"
+            "runFailed": "Falha ao executar",
+            "runUnknown": "Não há fluxo \"{{workflowId}}\" na sua lista.",
+            "runEmpty": "O fluxo \"{{name}}\" não tem passos: abra no editor e monte antes de rodar."
         },
         "errors": {
             "queuedConnectFailed": "Conexão pedida ao copiloto não aplicada: o nó {{source}} ou {{target}} não existe no fluxo.",

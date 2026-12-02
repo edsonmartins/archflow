@@ -39,6 +39,8 @@ export default function DashboardPage() {
     // RCHFLW-199: com a API fora, a falha virava "vazio" — "Nenhuma falha — tudo certo" e "Nenhuma execução
     // ainda". Cada lista com o próprio estado (RCHFLW-266): só /executions falhando não apaga os números de fluxos.
     const workflowsUnavailable = workflowsStatus === 'failed';
+    // Ainda carregando (QA8 CP-01): o cartão mostrava "0" e "0 workflows no seu workspace", como se fosse zero.
+    const workflowsPending = workflowsStatus === 'idle' || workflowsStatus === 'loading';
     const unavailable = executionsStatus === 'failed';
     const { impersonating, currentRole } = useTenantStore();
     const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
@@ -126,10 +128,11 @@ export default function DashboardPage() {
             <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
                 <StatCard
                     label={t('dashboard.stats.workflows')}
-                    value={workflowsUnavailable ? '—' : workflows.length}
+                    value={workflowsUnavailable || workflowsPending ? '—' : workflows.length}
                     icon={IconTopologyRing}
                     accent="blue"
-                    hint={workflowsUnavailable ? t('dashboard.hints.unavailable') : t('dashboard.hints.workflows', { count: publishedWorkflows })}
+                    hint={workflowsUnavailable ? t('dashboard.hints.unavailable') : workflowsPending ? t('common.loading')
+                        : t('dashboard.hints.workflows', { count: publishedWorkflows })}
                 />
                 <StatCard
                     label={t('dashboard.stats.published')}
@@ -200,6 +203,7 @@ export default function DashboardPage() {
                         color="archBlue"
                         title={t('dashboard.shortcuts.workflows')}
                         description={workflowsUnavailable ? t('dashboard.hints.unavailable')
+                            : workflowsPending ? t('common.loading')
                             : t('dashboard.shortcuts.workflowsHint', { count: workflows.length })}
                         onClick={() => navigate('/workflows')}
                         testId="dashboard-workflows"

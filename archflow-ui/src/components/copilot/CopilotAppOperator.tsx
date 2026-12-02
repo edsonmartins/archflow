@@ -29,6 +29,9 @@ import {
 } from './nodeConfigKeys'
 import { confirmCopilotNodeRemoval } from './confirmCopilotRemoval'
 import CopilotClockContext from './CopilotClockContext'
+import { usePermissions } from '../../lib/permissions'
+import { useAuthStore } from '../../stores/auth-store'
+import { mensagemTraduzida } from '../../lib/serverMessages'
 
 /** page key -> route. Exposed to the agent so it can navigate by name. */
 const ROUTES: Record<string, string> = {
@@ -42,8 +45,49 @@ const ROUTES: Record<string, string> = {
     knowledge: '/knowledge',
     // marketplace removido — decisão 0.2 do plano de homologação (rota desativada em App.tsx)
     'dynamic-workflow': '/playground/orchestration',
+    // O Agent lab e a Voz estão no menu e faltavam aqui (QA8 CP-07): "abra o Agent lab" abria o AG-UI Runner ou o
+    // Copilot, e "abra a tela de Voz" anunciava a abertura e ficava no Início.
+    'agent-lab': '/playground/agent',
+    voice: '/playground/voice',
     'ag-ui': '/playground/ag-ui',
     copilot: '/playground/copilot',
+}
+
+/**
+ * O nome de cada página no menu, nos dois idiomas, para o agente casar o que o usuário diz ("Fluxos", "Agent lab",
+ * "Voz") com a chave. Sem isso ele respondia que "Voz" não existia e listava nomes que não são os do menu.
+ */
+const PAGE_MENU_NAMES: Record<string, string> = {
+    dashboard: 'Início / Home',
+    workflows: 'Fluxos / Workflows',
+    editor: 'Editor',
+    executions: 'Execuções / Executions',
+    conversations: 'Conversas / Conversations',
+    approvals: 'Aprovações / Approvals',
+    templates: 'Modelos / Templates',
+    knowledge: 'Conhecimento / Knowledge',
+    'dynamic-workflow': 'Workflow Dinâmico / Dynamic workflow',
+    'agent-lab': 'Agent lab',
+    voice: 'Voz / Voice',
+    'ag-ui': 'AG-UI Runner',
+    copilot: 'Copilot',
+}
+
+/** O fluxo que o agente quis dizer: o id exato, o id sem o prefixo "wf-" (QA8 CP-08) ou o nome. */
+export function resolveWorkflowRef<W extends { id: string; name: string }>(ref: string, workflows: readonly W[])
+    : W | undefined {
+    const wanted = ref.trim()
+    if (!wanted) return undefined
+    const lower = wanted.toLowerCase()
+    return workflows.find(w => w.id === wanted)
+        ?? workflows.find(w => w.id === `wf-${wanted}`)
+        ?? workflows.find(w => w.name.trim().toLowerCase() === lower)
+}
+
+/** A 1ª frase da recusa, para o toast: o resto (instrução ao modelo) ficava à vista do usuário (QA8 CP-09). */
+export function firstSentence(text: string): string {
+    const m = /^(.+?[.!?])(\s|$)/.exec(text.trim())
+    return m ? m[1] : text.trim()
 }
 
 type NavigateToParams = { page: string }
@@ -526,6 +570,12 @@ export default function CopilotAppOperator() {
      * (executeSpecificTool só devolve followUp sem erro), e o texto dele volta ao agente como resultado.
      */
     const guardEdit = (ctx: ToolContext | undefined, tool: string) => {
+        // A geração do "Gerar com IA" só monta o fluxo aberto (QA8 CP-04): se o usuário saiu do editor (descartou o
+        // fluxo gerado), o resto do lote ia para a fila e caía no PRÓXIMO fluxo que ele abrisse.
+        if (tool !== 'createFlow' && ctx?.agent?.agentId === COPILOT_GENERATE_AGENT_ID
+            && !useFlowStore.getState().canvasApi) {
+            throw new Error(`${tool} not applied: the user left the editor and the generated flow was closed. Stop`)
+        }
         const batch = batchOf(ctx)
         if (batch && batch === failedCreateBatchRef.current) {
             // O createFlow que abriria o fluxo novo falhou: sem awaitCanvasFor, estes nós iriam para o fluxo que
@@ -535,18 +585,38 @@ export default function CopilotAppOperator() {
         }
     }
 
+    /**
+     * Papel sem edição (QA8 CP-11): o editor abre somente leitura, sem canvas editável; os nós iam para a fila, o toast
+     * pedia para "abrir um fluxo" com um aberto, e o chat dizia "Adicionei o nó". Devolvida (não lançada), para o
+     * modelo ter a rodada seguinte e dizer ao usuário por quê.
+     */
+    const readOnlyRefusal = (tool: string): ToolRefusal | undefined => (canEditRef.current ? undefined : {
+        ok: false,
+        error: `${tool} not applied: the user's role cannot create or edit flows (read-only). Tell the user that, `
+            + 'and never say anything was added, connected or changed',
+    })
+
     /** Toast vermelho e a recusa que volta ao agente (ver ToolRefusal). */
     const refuse = (tool: string, error: string, extra: Omit<ToolRefusal, 'ok' | 'error'> = {}): ToolRefusal => {
-        notifications.show({ color: 'red', message: t('copilot.toasts.toolFailed', { tool, error }) })
+        notifications.show({ color: 'red', message: t('copilot.toasts.toolFailed', { tool, error: firstSentence(error) }) })
         return { ok: false, error, ...extra }
     }
+    // Sem sessão (testes, tela de login) não há papel a conferir: o servidor recusa de qualquer jeito.
+    const can = usePermissions()
+    const logged = !!useAuthStore((s) => s.token)
+    const canEditRef = useRef(true)
+    canEditRef.current = !logged || can('workflow:update')
+    const canCreate = !logged || can('workflow:create')
+    // A rota atual para o navigateTo conferir depois de navegar (o handler é de um render anterior).
+    const pathRef = useRef(location.pathname)
+    pathRef.current = location.pathname
     // Shared workflow list (deduped fetch in the store) instead of a private
     // GET /workflows on every route change.
     const storeWorkflows = useWorkflowStore((s) => s.workflows)
     const workflowsStatus = useWorkflowStore((s) => s.workflowsStatus)
     const fetchWorkflows = useWorkflowStore((s) => s.fetchWorkflows)
     const workflows = useMemo(
-        () => storeWorkflows.map((w) => ({ id: w.id, name: w.name ?? w.id })),
+        () => storeWorkflows.map((w) => ({ id: w.id, name: w.name ?? w.id, stepCount: w.stepCount })),
         [storeWorkflows])
     // Live mirror of the editor canvas (store is kept in sync from React Flow).
     const canvasNodes = useFlowStore((s) => s.nodes)
@@ -574,8 +644,10 @@ export default function CopilotAppOperator() {
 
     useAgentContext({ description: 'Current route (where the user is)', value: location.pathname })
     useAgentContext({
-        description: 'Pages you can open with navigateTo (page key)',
-        value: Object.keys(ROUTES),
+        description: 'Pages you can open with navigateTo: page key -> its name in the menu. Match what the user says '
+            + 'to the menu name; when nothing matches, call navigateTo anyway with the closest key and the app '
+            + 'answers whether it exists. Never list page names other than these menu names',
+        value: PAGE_MENU_NAMES,
     })
     // RCHFLW-221, opção (B) decidida em 30/11: o chat não lê o conteúdo de uma base (nenhum trecho vai ao modelo);
     // orienta onde o usuário vê. Buscar e trazer trechos ao chat (opção A) é governança e fica para o Edson.
@@ -589,9 +661,13 @@ export default function CopilotAppOperator() {
     })
     // O total vem pronto (RCHFLW-208): com 352 fluxos o modelo contava a lista e afirmava 256. Só com a lista
     // carregada — vazia por carregamento ou falha não é "0 fluxos" —, como as bases de conhecimento abaixo.
+    // QA8 CP-01: com a lista carregando, o modelo ignorava o "not loaded" do valor e inventava 0, 1, 2, 3 fluxos. A
+    // regra vai também na descrição, que é o que ele lê como título do bloco (fixa: a chave do contexto é ela).
     useAgentContext({
         description: "The user's workflows: `total` is how many there are (answer \"how many\" with it, never by "
-            + 'counting the list) and `workflows` lists each id and name',
+            + 'counting the list) and `workflows` lists each id, name and stepCount. When the value is "not loaded" '
+            + 'you do NOT know how many there are: say the list is still loading and to ask again in a moment — '
+            + 'never state a number, not even 0',
         value: workflowsStatus === 'loaded'
             ? { total: workflows.length, workflows }
             : 'not loaded: do not state how many workflows there are nor that a workflow does not exist',
@@ -651,13 +727,24 @@ export default function CopilotAppOperator() {
             + 'reply (RCHFLW-221).',
         parameters: z.object({ page: z.string().describe('the page key to open') }),
         handler: async ({ page }: NavigateToParams) => {
-            const path = ROUTES[page] ?? (page.startsWith('/') ? page : undefined)
+            const path = ROUTES[page] ?? (page.startsWith('/') && Object.values(ROUTES).includes(page) ? page : undefined)
             if (!path) {
                 notifications.show({ color: 'red', message: t('copilot.tools.unknownPage', { page }) })
-                return { ok: false, error: `unknown page: ${page}` }
+                return { ok: false, error: `unknown page: ${page}. The pages are: ${Object.keys(ROUTES).join(', ')}` }
             }
-            notifications.show({ message: t('copilot.tools.opening', { page }) })
+            notifications.show({ message: t('copilot.tools.opening', { page: PAGE_MENU_NAMES[page] ?? page }) })
             navigate(path)
+            // A troca pode ser segurada pelo aviso de alterações não salvas do editor (QA8 CP-07): o chat dizia "abri a
+            // página" com o usuário ainda no editor. Só conta como aberta se a rota mudou.
+            await new Promise(r => setTimeout(r, 150))
+            const now = pathRef.current
+            if (now !== path && !(path === '/editor' && now.startsWith('/editor'))) {
+                return {
+                    ok: false,
+                    error: 'not opened yet: the editor has unsaved changes and the user was asked to save or discard '
+                        + 'them. Do not say the page was opened',
+                }
+            }
             return { ok: true, opened: page }
         },
         render: NavigationInChat,
@@ -666,12 +753,28 @@ export default function CopilotAppOperator() {
     useFrontendTool({
         name: 'runWorkflow',
         description: 'Execute a workflow by its id, then open the executions page. '
-            + 'Use the workflow ids from the context.',
+            + 'Use the workflow ids from the context, exactly as listed (with the "wf-" prefix). Call it once per '
+            + 'request, every time the user asks — even to run the same flow again — and only say a flow ran when '
+            + 'this tool returned ok:true with an executionId in THIS turn.',
         parameters: z.object({ workflowId: z.string().describe('the id of the workflow to run') }),
-        handler: async ({ workflowId }: RunWorkflowParams) => {
+        handler: async ({ workflowId: ref }: RunWorkflowParams) => {
+            // O modelo mandava o id sem o "wf-" (3 de 4 conversas): 404 cru com o fluxo existindo (QA8 CP-08).
+            const found = resolveWorkflowRef(ref, workflows)
+            if (workflowsStatus === 'loaded' && !found) {
+                notifications.show({ color: 'red', title: t('copilot.tools.runFailed'),
+                    message: t('copilot.tools.runUnknown', { workflowId: ref }) })
+                return { ok: false, error: `there is no workflow "${ref}" in the list; use an id from the context` }
+            }
+            // Fluxo sem passos: o servidor aceitava e a execução falhava na validação, sob o toast verde.
+            if (found && found.stepCount === 0) {
+                notifications.show({ color: 'orange', title: t('copilot.tools.runFailed'),
+                    message: t('copilot.tools.runEmpty', { name: found.name }) })
+                return { ok: false, error: `workflow ${found.id} has no steps: it cannot run. Tell the user` }
+            }
+            const workflowId = found?.id ?? ref
             try {
                 const res = await api.post<{ executionId: string; status: string }>(
-                    `/workflows/${workflowId}/execute`, {})
+                    `/workflows/${encodeURIComponent(workflowId)}/execute`, {})
                 notifications.show({
                     color: 'teal',
                     title: t('copilot.tools.runStarted'),
@@ -681,7 +784,8 @@ export default function CopilotAppOperator() {
                 return { ok: true, executionId: res.executionId, status: res.status }
             } catch (e) {
                 const message = e instanceof Error ? e.message : String(e)
-                notifications.show({ color: 'red', title: t('copilot.tools.runFailed'), message })
+                notifications.show({ color: 'red', title: t('copilot.tools.runFailed'),
+                    message: mensagemTraduzida(e, t, message) })
                 return { ok: false, error: message }
             }
         },
@@ -734,6 +838,14 @@ export default function CopilotAppOperator() {
             + 'Call this before addNode when no flow is open. Returns {workflowId, name}.',
         parameters: z.object({ name: z.string().optional().describe('optional name for the flow') }),
         handler: async ({ name }: CreateFlowParams, ctx?: ToolContext): Promise<CreateFlowResult> => {
+            // Sem permissão de criar (QA8 CP-11): a recusa 403 aparecia crua, em inglês, e o chat ficava sem resposta.
+            if (!canCreate) {
+                return {
+                    ok: false,
+                    error: "createFlow not applied: the user's role cannot create flows. Tell the user, in their "
+                        + 'language, that their role does not allow creating flows',
+                }
+            }
             guardEdit(ctx, 'createFlow')
             // O "Gerar com IA" é disparado do editor de UM fluxo e monta aquele fluxo. Criar outro ali deixava o
             // fluxo que o usuário abriu vazio e levava tudo para um novo (RCHFLW-95). Recusar devolve o motivo ao
@@ -764,7 +876,8 @@ export default function CopilotAppOperator() {
                 navigate(`/editor/${wf.id}`)
                 return { workflowId: wf.id, name: wf.metadata?.name ?? name ?? wf.id }
             } catch (e) {
-                notifications.show({ color: 'red', message: t('copilot.toasts.createFailed', { error: String(e) }) })
+                notifications.show({ color: 'red', message: t('copilot.toasts.createFailed',
+                    { error: mensagemTraduzida(e, t, String(e)) }) })
                 // Relançar sozinho não encerra o laço: o CopilotKit pede a rodada seguinte se QUALQUER
                 // ferramenta do lote der certo com followUp, e o modelo costuma mandar createFlow + addNode no
                 // mesmo lote. Por isso o lote é marcado, e o guardEdit recusa o addNode/connectNodes dele — sem
@@ -799,6 +912,8 @@ export default function CopilotAppOperator() {
         }),
         handler: async ({ nodeType, label, config, insertBefore }: AddNodeParams, ctx?: ToolContext)
             : Promise<AddNodeResult> => {
+            const semEdicao = readOnlyRefusal('addNode')
+            if (semEdicao) return semEdicao
             guardEdit(ctx, 'addNode')
             // Um tipo fora da paleta virava, calado, um nó da categoria 'tool' (toast "Added") que o motor
             // não sabe executar: o fluxo parecia pronto e falhava com "component not found".
@@ -889,6 +1004,8 @@ export default function CopilotAppOperator() {
         }),
         handler: async ({ sourceId, targetId, branch: rawBranch }: ConnectNodesParams, ctx?: ToolContext)
             : Promise<ConnectNodesResult> => {
+            const semEdicao = readOnlyRefusal('connectNodes')
+            if (semEdicao) return semEdicao
             guardEdit(ctx, 'connectNodes')
             const branch = typeof rawBranch === 'string' && rawBranch.trim() ? rawBranch.trim() : undefined
             const store = useFlowStore.getState()
@@ -970,6 +1087,8 @@ export default function CopilotAppOperator() {
         }),
         handler: async ({ nodeId, config, label }: ConfigureNodeParams, ctx?: ToolContext)
             : Promise<ConfigureNodeResult> => {
+            const semEdicao = readOnlyRefusal('configureNode')
+            if (semEdicao) return semEdicao
             guardEdit(ctx, 'configureNode')
             const tool = 'Configure node'
             const parsed = parseConfigArg(config)
@@ -1039,6 +1158,8 @@ export default function CopilotAppOperator() {
             + 'and do not ask again. Returns {ok:true, removedEdges} or {ok:false, error, nodes} for an unknown id.',
         parameters: z.object({ nodeId: z.string().describe('id of the node to remove') }),
         handler: async ({ nodeId }: RemoveNodeParams, ctx?: ToolContext): Promise<RemoveNodeResult> => {
+            const semEdicao = readOnlyRefusal('removeNode')
+            if (semEdicao) return semEdicao
             guardEdit(ctx, 'removeNode')
             const tool = 'Remove node'
             const canvas = useFlowStore.getState().canvasApi
@@ -1102,6 +1223,8 @@ export default function CopilotAppOperator() {
         }),
         handler: async ({ sourceId, targetId, branch: rawBranch }: RemoveEdgeParams, ctx?: ToolContext)
             : Promise<RemoveEdgeResult> => {
+            const semEdicao = readOnlyRefusal('removeEdge')
+            if (semEdicao) return semEdicao
             guardEdit(ctx, 'removeEdge')
             const tool = 'Remove edge'
             const branch = typeof rawBranch === 'string' && rawBranch.trim() ? rawBranch.trim() : undefined
