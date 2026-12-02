@@ -56,6 +56,15 @@ public record LinktorConfigDto(
         return v != null && (v.equals(SHORT_SECRET_MASK) || v.contains(MASK_ELLIPSIS));
     }
 
+    /**
+     * {@code true} quando {@code v} é exatamente a máscara que o GET devolveu para {@code secret}. Mais
+     * estreito que {@link #isMasked}: uma chave nova que contenha "…" (ou que seja "***" quando a guardada
+     * é longa) não é a máscara da guardada, e antes era descartada em silêncio, com "salvo" na tela (QA8).
+     */
+    public static boolean isMaskOf(String v, String secret) {
+        return v != null && secret != null && !secret.isBlank() && v.equals(mask(secret));
+    }
+
     public LinktorConfigDto withMaskedSecrets() {
         return new LinktorConfigDto(enabled, apiBaseUrl, mask(apiKey), mask(accessToken),
                 mcpCommand, timeoutSeconds);

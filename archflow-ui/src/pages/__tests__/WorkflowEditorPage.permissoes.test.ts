@@ -98,14 +98,14 @@ afterEach(async () => {
   container?.remove()
 })
 
-async function renderEditor() {
+async function renderEditor(entry = '/editor/wf-1') {
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
   await act(async () => {
     root!.render(
       h(MantineProvider, null,
-        h(MemoryDataRouter, { initialEntries: ['/editor/wf-1'] },
+        h(MemoryDataRouter, { initialEntries: [entry] },
           h(Routes, null, h(Route, { path: '/editor/:id', element: h(WorkflowEditor) })))),
     )
   })
@@ -167,5 +167,23 @@ describe('WorkflowEditor — ações por papel (RCHFLW-74)', () => {
     expect(ui.getByTestId('editor-title').tagName).toBe('BUTTON')
     await act(async () => { fireEvent.click(ui.getByTestId('editor-tab-code')) })
     await waitFor(() => expect(ui.getByTestId('yaml-editor').getAttribute('data-readonly')).toBe('false'))
+  })
+})
+
+describe('?ai=1 sem permissão de editar (QA8)', () => {
+  // O Textarea autosize do Mantine escuta document.fonts, que o jsdom não tem (sem isto o modal derruba a página e
+  // o teste do VIEWER passaria sem provar nada).
+  beforeEach(() => { ;(document as any).fonts ??= { addEventListener() {}, removeEventListener() {} } })
+
+  it('VIEWER: o link com ?ai=1 não abre o modal "Gerar com IA" (o Gerar ficaria morto, sem explicação)', async () => {
+    entrarComo('VIEWER')
+    await renderEditor('/editor/wf-1?ai=1')
+    expect(within(document.body).queryByTestId('editor-ai-generate')).toBeNull()
+  })
+
+  it('DESIGNER: o mesmo link abre o modal', async () => {
+    entrarComo('DESIGNER')
+    await renderEditor('/editor/wf-1?ai=1')
+    await waitFor(() => expect(within(document.body).getByTestId('editor-ai-generate')).toBeTruthy())
   })
 })

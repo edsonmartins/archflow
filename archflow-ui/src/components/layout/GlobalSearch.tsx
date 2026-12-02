@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Spotlight, type SpotlightActionGroupData } from '@mantine/spotlight';
+import { Spotlight, type SpotlightActionData, type SpotlightActionGroupData } from '@mantine/spotlight';
 import { IconMessageCircle, IconPlayerPlay, IconSearch, IconTemplate, IconTopologyRing } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { executionApi, type ExecutionSummary } from '../../services/api';
 import { conversationApi, type Conversation } from '../../services/conversation-api';
 import { templateApi } from '../../services/template-api';
 import type { WorkflowTemplate } from '../../data/templates';
+import { textosDoModelo } from '../templates/categoria';
 import { useWorkflowStore } from '../../stores/workflow-store';
 import { useTenantStore } from '../../stores/useTenantStore';
 
@@ -128,7 +129,9 @@ export default function GlobalSearch({ pageActions }: GlobalSearchProps) {
                 id: `search-exec-${e.id}`,
                 label: e.id,
                 description: e.workflowName || e.workflowId,
-                keywords: [e.workflowId, e.workflowName, e.status].filter(Boolean),
+                // O status também pelo rótulo da tela ("Falhou", "Cancelada"), não só pelo código (QA8 CP-19).
+                keywords: [e.workflowId, e.workflowName, e.status,
+                    e.status ? t(`executions.statuses.${e.status}`, { defaultValue: '' }) : ''].filter(Boolean),
                 onClick: () => navigate(`/executions/${e.id}`),
                 leftSection: <IconPlayerPlay size={18} />,
             })),
@@ -152,9 +155,10 @@ export default function GlobalSearch({ pageActions }: GlobalSearchProps) {
             group: t('nav.templates'),
             actions: templates.map((tpl) => ({
                 id: `search-tpl-${tpl.id}`,
-                label: tpl.name,
-                description: tpl.summary || undefined,
-                keywords: [tpl.id, ...(tpl.tags ?? [])],
+                // O nome que a galeria mostra (pt-BR); o original fica nas palavras-chave (QA8 RCHFLW-254).
+                label: textosDoModelo(tpl, t).nome,
+                description: textosDoModelo(tpl, t).resumo || undefined,
+                keywords: [tpl.id, tpl.name, ...(tpl.tags ?? [])],
                 onClick: () => navigate(`/templates/${tpl.id}`),
                 leftSection: <IconTemplate size={18} />,
             })),
@@ -170,11 +174,53 @@ export default function GlobalSearch({ pageActions }: GlobalSearchProps) {
             onSpotlightOpen={loadOnOpen}
             shortcut="mod + k"
             highlightQuery
+            filter={filtroSemAcento}
             searchProps={{
                 leftSection: <IconSearch size={18} />,
                 placeholder: t('nav.searchPlaceholder'),
+                // Resultado que chega depois de digitar (as conversas vêm do servidor) não fica selecionado: o Enter
+                // não fazia nada (QA8 CP-19). Sem seleção, o Enter abre o primeiro resultado.
+                onKeyDown: (event) => {
+                    if (event.key !== 'Enter') return;
+                    const lista = (event.currentTarget as HTMLElement).closest('.mantine-Spotlight-content')
+                        ?? document;
+                    if (lista.querySelector('.mantine-Spotlight-action[data-selected="true"]')) return;
+                    (lista.querySelector('.mantine-Spotlight-action') as HTMLElement | null)?.click();
+                },
             }}
             nothingFound={t('nav.searchNothing')}
         />
     );
 }
+
+/** Sem acento e sem caixa: "acao" acha "Ação" (QA8 CP-19). */
+export function semAcento(texto: string): string {
+    return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+
+type SpotlightActions = SpotlightActionData | SpotlightActionGroupData;
+type Acao = SpotlightActionData & { group?: string };
+
+/** O filtro padrão do Spotlight (rótulo antes; descrição e palavras-chave depois), sem diferenciar acentos. */
+export const filtroSemAcento = (consulta: string, dados: SpotlightActions[]): SpotlightActions[] => {
+    const q = semAcento(consulta);
+    const planos: Acao[] = dados.flatMap((item) => ('actions' in item
+        ? item.actions.map((a: SpotlightActionData) => ({ ...a, group: item.group }))
+        : [item as Acao]));
+    const primeiro: Acao[] = [];
+    const segundo: Acao[] = [];
+    for (const a of planos) {
+        const chaves = Array.isArray(a.keywords) ? a.keywords.join(',') : (a.keywords ?? '');
+        if (semAcento(String(a.label ?? '')).includes(q)) primeiro.push(a);
+        else if (semAcento(String(a.description ?? '')).includes(q) || semAcento(chaves).includes(q)) segundo.push(a);
+    }
+    const grupos = new Map<string, SpotlightActionGroupData>();
+    const saida: SpotlightActions[] = [];
+    for (const a of [...primeiro, ...segundo]) {
+        if (!a.group) { saida.push(a); continue; }
+        let g = grupos.get(a.group);
+        if (!g) { g = { group: a.group, actions: [] }; grupos.set(a.group, g); saida.push(g); }
+        g.actions.push(a);
+    }
+    return saida;
+};

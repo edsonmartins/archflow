@@ -10,6 +10,7 @@ import br.com.archflow.model.tenant.DefaultTenant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -78,7 +79,8 @@ public class LinktorFlowPublisher implements FlowLifecycleListener {
         try {
             // O tenant da execução, não o da thread: o motor roda fora de requisição, e a configuração
             // do Linktor é por tenant.
-            client.sendMessageForTenant(DefaultTenant.orDefault(context.getTenantId()), conversationId, text);
+            client.sendMessageForTenant(DefaultTenant.orDefault(context.getTenantId()), conversationId, text,
+                    Map.of(LinktorHttpClient.METADATA_ORIGEM, LinktorHttpClient.ORIGEM_FLUXO));
             log.info("Published flow output to Linktor conversation={} chars={}",
                     conversationId, text.length());
         } catch (Exception e) {

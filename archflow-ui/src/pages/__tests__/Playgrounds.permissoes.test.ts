@@ -107,7 +107,13 @@ const TELAS: { nome: string; page: () => ReactElement; botao: string; preparar?:
       await act(async () => { fireEvent.change(botao('dw-goal'), { target: { value: 'Resumir o pedido' } }) })
     },
   },
-  { nome: 'AG-UI runner', page: () => h(AgUiRunnerPage), botao: 'agui-run' },
+  {
+    // O ID do fluxo começa vazio (QA8): sem ele o Executar fica desabilitado para qualquer papel.
+    nome: 'AG-UI runner', page: () => h(AgUiRunnerPage), botao: 'agui-run',
+    preparar: async () => {
+      await act(async () => { fireEvent.change(botao('agui-workflow-id'), { target: { value: 'wf-1' } }) })
+    },
+  },
   { nome: 'Conversas (nova)', page: () => h(ConversationsListPage), botao: 'conversation-new' },
   { nome: 'Voz (microfone)', page: () => h(VoicePlaygroundPage), botao: 'mic-button' },
 ]
@@ -145,5 +151,21 @@ describe('Telas que acionam agente — exigem workflow:execute (QA2 RCHFLW-158)'
 
     expect(botao('pg-message-btn').disabled).toBe(true)
     expect(falta('pg-message-btn')).toBe('workflow:execute')
+  })
+})
+
+describe('Nova conversa — duplo clique (RCHFLW-236)', () => {
+  it('dois cliques criam uma conversa só', async () => {
+    conversationMock.createConversation.mockReturnValue(new Promise(() => {}))
+    entrarComo('EXECUTOR')
+    await render(() => h(ConversationsListPage))
+    await waitFor(() => botao('conversation-new'))
+
+    await act(async () => {
+      fireEvent.click(botao('conversation-new'))
+      fireEvent.click(botao('conversation-new'))
+    })
+
+    expect(conversationMock.createConversation).toHaveBeenCalledTimes(1)
   })
 })

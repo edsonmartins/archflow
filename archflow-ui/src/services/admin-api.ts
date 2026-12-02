@@ -1,5 +1,7 @@
 import type { TenantInfo, TenantLimits, TenantUsage, PlanType } from '../stores/useTenantStore'
+import { fetchOuFalhaDeRede } from '../lib/networkError'
 import { mensagemDoCorpoDeErro } from '../lib/errorMessage'
+import { jsonBody } from '../lib/jsonBody'
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 
@@ -43,14 +45,13 @@ async function errorFrom(res: Response): Promise<AdminApiError> {
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetchOuFalhaDeRede(`${API_BASE}${path}`, {
     method,
     headers: getHeaders(),
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!res.ok) throw await errorFrom(res)
-  if (res.status === 204) return undefined as T
-  return res.json()
+  return jsonBody<T>(res)
 }
 
 // ── Tenants (superadmin) ────────────────────────────────────────
@@ -151,8 +152,16 @@ export function invitationLink(token: string, origin: string = window.location.o
  * Aceite do convite (rota pública): sem token de sessão e sem o redirecionamento do 401 — quem aceita
  * ainda não tem login.
  */
+/** Se o link de convite ainda serve, sem consumi-lo (RCHFLW-241). Rota pública, como o aceite. */
+export async function invitationStatus(token: string): Promise<'VALID' | 'INVALID' | 'EXPIRED'> {
+  const res = await fetchOuFalhaDeRede(`${API_BASE}/auth/invitations/status?token=${encodeURIComponent(token)}`)
+  if (!res.ok) throw await errorFrom(res)
+  const body = await res.json() as { status?: string }
+  return body.status === 'VALID' || body.status === 'EXPIRED' ? body.status : 'INVALID'
+}
+
 export async function acceptInvitation(token: string, password: string): Promise<{ username: string }> {
-  const res = await fetch(`${API_BASE}/auth/invitations/accept`, {
+  const res = await fetchOuFalhaDeRede(`${API_BASE}/auth/invitations/accept`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token, password }),

@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { api, ApiError } from './api'
 import { mensagemDoErro } from '../lib/errorMessage'
 
@@ -26,6 +27,7 @@ export type ConversaDoInbox = {
     contato: string | null
     /** `last_message.content`: o Linktor manda a mais recente na listagem; no detalhe não manda. */
     ultimaMensagem: string | null
+    canalId: string | null
     canalTipo: string | null
     canalNome: string | null
     atualizadaEm: string | null
@@ -33,7 +35,10 @@ export type ConversaDoInbox = {
 }
 
 /** Quem escreveu, pelo `sender_type` do Linktor (`contact`, `user`, `bot`, `system`). */
-export type RemetenteDoLinktor = 'contato' | 'operador' | 'bot' | 'sistema' | 'desconhecido'
+export type RemetenteDoLinktor = 'contato' | 'operador' | 'fluxo' | 'bot' | 'sistema' | 'desconhecido'
+
+/** Um anexo da mensagem (`attachments` do Linktor): a foto que o cliente mandou, um documento… */
+export type AnexoDaMensagem = { tipo: string; nome: string | null; url: string | null }
 
 export type MensagemDoInbox = {
     id: string
@@ -45,6 +50,11 @@ export type MensagemDoInbox = {
      * (ex.: o WhatsApp pelo bridge) é quem confirma entregue/lida. Valor fora dessa lista fica `null`.
      */
     entrega: EntregaDaMensagem | null
+    /** `content_type` do Linktor (text, image, audio, video, document, location…). */
+    tipoDeConteudo: string
+    anexos: AnexoDaMensagem[]
+    /** O motivo da falha de entrega (`error_message`), quando o Linktor diz. */
+    erro: string | null
 }
 
 export type EntregaDaMensagem = 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
@@ -94,6 +104,7 @@ export function conversaDoLinktor(raw: LinktorConversation): ConversaDoInbox {
         atribuidaA: texto(raw.assigned_user_id),
         contato: texto(contato.name),
         ultimaMensagem: texto(ultima.content),
+        canalId: texto(raw.channel_id) ?? texto(canal.id),
         canalTipo: texto(canal.type),
         canalNome: texto(canal.name),
         atualizadaEm: texto(raw.updated_at),
@@ -105,13 +116,29 @@ const REMETENTES: Record<string, RemetenteDoLinktor> = {
     contact: 'contato', user: 'operador', bot: 'bot', system: 'sistema',
 }
 
+/**
+ * A marca que o archflow põe na resposta escrita por um fluxo (`LinktorHttpClient.METADATA_ORIGEM`). O Linktor grava
+ * operador e chave de API como `sender_type=user`; sem a marca, a resposta automática aparecia como "Operador"
+ * (RCHFLW-249).
+ */
+const ORIGEM = 'archflow_origem'
+
 export function mensagemDoLinktor(raw: LinktorMessage): MensagemDoInbox {
+    const metadata = objeto(raw.metadata)
+    const remetente = REMETENTES[String(raw.sender_type ?? '')] ?? 'desconhecido'
+    const anexos = Array.isArray(raw.attachments) ? raw.attachments.map(a => {
+        const anexo = objeto(a)
+        return { tipo: String(anexo.type ?? ''), nome: texto(anexo.filename), url: texto(anexo.url) }
+    }) : []
     return {
         id: String(raw.id ?? ''),
-        remetente: REMETENTES[String(raw.sender_type ?? '')] ?? 'desconhecido',
+        remetente: remetente === 'operador' && metadata[ORIGEM] === 'fluxo' ? 'fluxo' : remetente,
         conteudo: typeof raw.content === 'string' ? raw.content : '',
         criadaEm: texto(raw.created_at),
         entrega: ENTREGAS.has(String(raw.status)) ? raw.status as EntregaDaMensagem : null,
+        tipoDeConteudo: String(raw.content_type ?? 'text') || 'text',
+        anexos,
+        erro: texto(raw.error_message),
     }
 }
 
@@ -181,7 +208,33 @@ export function linktorRecusouCredenciais(e: unknown): boolean {
  * configuração. Compartilhado pelo Inbox e pela conversa (RCHFLW-188: a conversa mostrava a frase crua).
  */
 export function linktorDesligado(erro: unknown): boolean {
+    // O backend manda o código da situação (QA8); a frase só vale para um backend sem ele.
+    const codigo = codigoDoErro(erro)
+    if (codigo) return codigo === 'LINKTOR_DISABLED'
     return /disabled/i.test(mensagemDoErro(erro))
+}
+
+/** O `code` da resposta de erro do proxy do Linktor (`LINKTOR_DISABLED`, `LINKTOR_NOT_CONFIGURED`, `LINKTOR_UNREACHABLE`). */
+function codigoDoErro(erro: unknown): string | undefined {
+    const codigo = erro instanceof ApiError ? erro.details?.code : undefined
+    return typeof codigo === 'string' ? codigo : undefined
+}
+
+/**
+ * A falha do Linktor numa frase traduzida (QA8): o backend responde com a frase dele, em inglês ("Linktor
+ * /conversations?limit=25&offset=0 returned HTTP 401 — ...", "Linktor apiBaseUrl is not configured"), e as telas
+ * a mostravam crua. Pelo código e pelo status do Linktor; o que não for reconhecido cai na frase do servidor.
+ */
+export function mensagemDoErroDoLinktor(erro: unknown): string {
+    const codigo = codigoDoErro(erro)
+    if (codigo === 'LINKTOR_NOT_CONFIGURED') return i18n.t('linktor.inbox.errors.notConfigured')
+    if (codigo === 'LINKTOR_UNREACHABLE') return i18n.t('linktor.inbox.errors.unreachable')
+    const status = statusDoLinktor(erro)
+    if (status === 401) return i18n.t('linktor.inbox.errors.unauthorized')
+    if (status === 403) return i18n.t('linktor.inbox.errors.forbidden')
+    if (status === 404) return i18n.t('linktor.inbox.errors.notFound')
+    if (typeof status === 'number') return i18n.t('linktor.inbox.errors.httpStatus', { status })
+    return mensagemDoErro(erro)
 }
 
 export const linktorInboxApi = {

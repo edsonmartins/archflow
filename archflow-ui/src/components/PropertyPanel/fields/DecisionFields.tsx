@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useId, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NumberInput, Select, Text, TextInput, Textarea } from '@mantine/core'
 import { FIELD_STYLES, MONO_INPUT } from '../fieldStyles'
 import { getConfig, storedChoice, storedNumber } from './helpers'
 import type { FieldProps } from './FieldProps'
+import { limparRascunhoInvalido, marcarRascunhoInvalido } from '../../../lib/invalidDrafts'
 
 /**
  * Um campo cujo valor é JSON. Guarda o texto digitado à parte e só grava na config quando ele
@@ -33,6 +34,13 @@ function JsonField({
     : textTemplate && typeof value === 'string' ? value : JSON.stringify(value, null, 2)
   const [draft, setDraft] = useState(external)
   const [error, setError] = useState<string | null>(null)
+  // Enquanto o texto é inválido, o Salvar do editor recusa (QA8 ED-19) — ver lib/invalidDrafts.
+  const chave = useId()
+  useEffect(() => {
+    if (error) marcarRascunhoInvalido(chave, typeof label === 'string' ? label : chave)
+    else limparRascunhoInvalido(chave)
+  }, [error, chave, label])
+  useEffect(() => () => limparRascunhoInvalido(chave), [chave])
 
   // Se o valor mudar por fora (undo, outro nó selecionado), o texto acompanha.
   useEffect(() => { setDraft(external); setError(null) }, [external])

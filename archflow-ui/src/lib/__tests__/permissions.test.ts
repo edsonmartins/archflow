@@ -43,3 +43,13 @@ describe('permissões por papel', () => {
     expect(rolesFromToken(e2eAccessToken(['VIEWER']))).toEqual(['VIEWER'])
   })
 })
+
+describe('papéis atuais (QA8 AU-12)', () => {
+  it('rebaixado: o /auth/me (papéis atuais) vale sobre o token do login; sem ele, o token', async () => {
+    const { papeisAtuais } = await import('../permissions')
+    const token = tokenComPapeis(['DESIGNER'])
+    expect(rolesGrant(papeisAtuais(token, undefined), 'workflow:update')).toBe(true)
+    expect(rolesGrant(papeisAtuais(token, []), 'workflow:update')).toBe(true)
+    expect(rolesGrant(papeisAtuais(token, ['VIEWER']), 'workflow:update')).toBe(false)
+  })
+})

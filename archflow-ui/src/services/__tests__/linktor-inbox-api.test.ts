@@ -53,6 +53,7 @@ describe('conversa do Linktor → linha do Inbox', () => {
             atribuidaA: null,
             contato: 'Maria Souza',
             ultimaMensagem: 'Meu pedido não chegou',
+            canalId: 'ch-1',
             canalTipo: 'webchat',
             canalNome: 'Site',
             atualizadaEm: '2026-11-25T09:00:00.5Z',
@@ -166,5 +167,24 @@ describe('operadores e canais', () => {
 
     it('resolved e closed encerram a conversa; open e pending não', () => {
         expect(['open', 'pending', 'resolved', 'closed'].map(conversaEncerrada)).toEqual([false, false, true, true])
+    })
+})
+
+describe('mensagens do Linktor — RCHFLW-249', () => {
+    it('a resposta do fluxo (marcada em metadata) não é do "operador"', () => {
+        const doFluxo = { ...mensagem('m', 'user', '2026-11-25T09:00:00Z'), metadata: { archflow_origem: 'fluxo' } }
+        expect(mensagemDoLinktor(doFluxo).remetente).toBe('fluxo')
+        expect(mensagemDoLinktor(mensagem('m', 'user', '2026-11-25T09:00:00Z')).remetente).toBe('operador')
+        // A marca só vale do nosso lado: um contato não vira fluxo por mandar o mesmo metadado.
+        expect(mensagemDoLinktor({ ...doFluxo, sender_type: 'contact' }).remetente).toBe('contato')
+    })
+
+    it('foto do cliente: tipo de conteúdo e anexos chegam à tela', () => {
+        const foto = mensagemDoLinktor({
+            ...mensagem('m', 'contact', '2026-11-25T09:00:00Z', ''), content_type: 'image',
+            attachments: [{ id: 'a', message_id: 'm', type: 'image', filename: 'foto.jpg', url: 'https://l/foto.jpg' }],
+        })
+        expect(foto.tipoDeConteudo).toBe('image')
+        expect(foto.anexos).toEqual([{ tipo: 'image', nome: 'foto.jpg', url: 'https://l/foto.jpg' }])
     })
 })

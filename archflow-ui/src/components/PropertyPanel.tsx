@@ -26,6 +26,7 @@ import { ServerConnectionField, VectorStoreFields } from './PropertyPanel/fields
 import { ApprovalFields } from './PropertyPanel/fields/ApprovalFields'
 import { ExecutionLogs, OutputPreview } from './PropertyPanel/fields/ExecutionPanels'
 import { NodeIdField, UpstreamRefs } from './PropertyPanel/fields/NodeReferences'
+import { IoSchemaField } from './PropertyPanel/fields/IoSchemaField'
 
 // ── Embedding model catalog (tiny, kept local) ──────────────────
 const EMBEDDING_MODELS = [
@@ -1039,14 +1040,12 @@ function NodeFields({ nodeId, nodeData, readOnly }: { nodeId: string; nodeData: 
             size="xs"
             styles={FIELD_STYLES}
           />
-          <Textarea
+          <IoSchemaField
             label={f('jsonSchema')}
             value={storedText(nodeData, 'ioSchema')}
-            onChange={e => update('ioSchema', e.currentTarget.value)}
-            autosize minRows={3}
-            size="xs"
-            styles={MONO_INPUT}
+            onChange={text => update('ioSchema', text)}
             description={f('jsonSchemaHint')}
+            invalidMessage={f('jsonSchemaInvalid')}
           />
           {isInput && (
             <Switch

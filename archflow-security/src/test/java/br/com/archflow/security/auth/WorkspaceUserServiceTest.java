@@ -126,6 +126,18 @@ class WorkspaceUserServiceTest {
     }
 
     @Test
+    @DisplayName("senha acima do limite do BCrypt é recusada com código próprio, e o link continua valendo (QA8)")
+    void passwordTooLongIsRefusedAndTheLinkSurvives() {
+        var invitation = service.invite(TENANT, "ana@acme.com", "VIEWER");
+
+        assertThatThrownBy(() -> service.acceptInvitation(invitation.token(), "a".repeat(80)))
+                .isInstanceOfSatisfying(WorkspaceUserException.class,
+                        e -> assertThat(e.code()).isEqualTo(WorkspaceUserException.Code.PASSWORD_TOO_LONG));
+        assertThat(service.acceptInvitation(invitation.token(), "senha-nova-123").getId())
+                .isEqualTo(invitation.user().getId());
+    }
+
+    @Test
     @DisplayName("segredo errado, token malformado e convite vencido são recusados com frase clara")
     void rejectsWrongExpiredAndMalformedTokens() {
         var invitation = service.invite(TENANT, "ana@acme.com", "VIEWER");
@@ -314,6 +326,32 @@ class WorkspaceUserServiceTest {
                 });
         assertThat(blindCheck.findByUsername("ana@acme.com")).map(User::getId).contains(first.user().getId());
         assertThat(blindCheck.count()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-241: e-mail de 300 caracteres é EMAIL_INVALID (400), não 500 no banco")
+    void emailLongoDemais() {
+        String longo = "a".repeat(290) + "@acme.com";
+        assertThat(codeOf(() -> service.invite(TENANT, longo, "VIEWER")))
+                .isEqualTo(WorkspaceUserException.Code.EMAIL_INVALID);
+        String limite = "a".repeat(254 - "@acme.com".length()) + "@acme.com";
+        assertThat(service.invite(TENANT, limite, "VIEWER").user().getEmail()).hasSize(254);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-241: o estado do link sem consumi-lo — válido, usado/inválido, vencido")
+    void estadoDoLink() {
+        var convite = service.invite(TENANT, "caio@acme.com", "VIEWER");
+        assertThat(service.invitationStatus(convite.token())).isEqualTo(WorkspaceUserService.InvitationStatus.VALID);
+        // Consultar não consome: o aceite continua funcionando.
+        service.acceptInvitation(convite.token(), "senha-do-caio");
+        assertThat(service.invitationStatus(convite.token())).isEqualTo(WorkspaceUserService.InvitationStatus.INVALID);
+        assertThat(service.invitationStatus("lixo")).isEqualTo(WorkspaceUserService.InvitationStatus.INVALID);
+        assertThat(service.invitationStatus(null)).isEqualTo(WorkspaceUserService.InvitationStatus.INVALID);
+
+        var outro = service.invite(TENANT, "dora@acme.com", "VIEWER");
+        clock.advance(Duration.ofHours(73));
+        assertThat(service.invitationStatus(outro.token())).isEqualTo(WorkspaceUserService.InvitationStatus.EXPIRED);
     }
 
     @Test

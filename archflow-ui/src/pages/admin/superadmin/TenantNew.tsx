@@ -1,3 +1,4 @@
+import { mensagemTraduzida } from '../../../lib/serverMessages'
 import {
   TextInput, Select, NumberInput, Button, Stack, Group, Divider, Text, Alert, SimpleGrid, Grid,
 } from '@mantine/core'
@@ -10,6 +11,7 @@ import { globalConfigApi, tenantApi, type PlanDefaults } from '../../../services
 import { PageHeader } from '../../../components/PageHeader'
 import { SectionCard } from '../../../components/SectionCard'
 import { AllowedModelsInput } from './AllowedModelsInput'
+import { emailValido, idDoTenantValido, sugerirIdDoTenant } from '../../../lib/tenantForm'
 
 export default function TenantNew() {
   const navigate = useNavigate()
@@ -74,7 +76,7 @@ export default function TenantNew() {
   }
 
   const handleCreate = async () => {
-    if (!plan || !sector) return
+    if (!plan || !sector || !idDoTenantValido(tenantId) || !emailValido(email)) return
     setLoading(true)
     setError(null)
     try {
@@ -96,7 +98,7 @@ export default function TenantNew() {
       notifications.show({ title: t('admin.superadmin.tenantNew.created'), message: t('admin.superadmin.tenantNew.createdMsg', { name }), color: 'teal' })
       navigate('/admin/tenants')
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('admin.superadmin.tenantNew.createFailed'))
+      setError(mensagemTraduzida(e, t, t('admin.superadmin.tenantNew.createFailed')))
     } finally {
       setLoading(false)
     }
@@ -148,15 +150,22 @@ export default function TenantNew() {
               <Stack gap="sm">
                 <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                   <TextInput size="sm" label={t('admin.superadmin.tenantNew.form.name')} required value={name}
-                    onChange={e => { setName(e.currentTarget.value); setTenantId(e.currentTarget.value.toLowerCase().trim().replace(/\s+/g, '_')) }} />
+                    onChange={e => { setName(e.currentTarget.value); setTenantId(sugerirIdDoTenant(e.currentTarget.value)) }} />
                   <TextInput size="sm" label={t('admin.superadmin.tenantNew.form.id')} required value={tenantId} onChange={e => setTenantId(e.currentTarget.value)}
-                    description={t('admin.superadmin.tenantNew.form.idHint')} />
+                    description={t('admin.superadmin.tenantNew.form.idHint')}
+                    error={tenantId && !idDoTenantValido(tenantId) ? t('admin.superadmin.tenantNew.form.idInvalid') : undefined}
+                    data-testid="tenant-new-id" />
                 </SimpleGrid>
                 <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                   <TextInput size="sm" label={t('admin.superadmin.tenantNew.form.email')} required value={email} onChange={e => setEmail(e.currentTarget.value)}
-                    description={t('admin.superadmin.tenantNew.form.emailHint')} />
-                  <Select size="sm" label={t('admin.superadmin.tenantNew.form.sector')} data={['Food Distribution', 'Legal', 'Healthcare', 'Fintech', 'Other']}
-                    value={sector} onChange={setSector} />
+                    description={t('admin.superadmin.tenantNew.form.emailHint')}
+                    error={email && !emailValido(email) ? t('admin.superadmin.tenantNew.form.emailInvalid') : undefined}
+                    data-testid="tenant-new-email" />
+                  {/* Obrigatório como os outros (RCHFLW-241): sem a marca, o botão ficava cinza sem dizer por quê. O valor
+                      gravado continua o de antes; só o rótulo é traduzido. */}
+                  <Select size="sm" label={t('admin.superadmin.tenantNew.form.sector')} required
+                    data={SETORES.map(v => ({ value: v, label: t(`admin.superadmin.tenantNew.sectors.${v.replace(/\s+/g, '')}`, { defaultValue: v }) }))}
+                    value={sector} onChange={setSector} data-testid="tenant-new-sector" />
                 </SimpleGrid>
               </Stack>
             </SectionCard>
@@ -208,7 +217,8 @@ export default function TenantNew() {
             <Group justify="flex-end" gap="xs" mt="lg">
               <Button variant="default" onClick={() => navigate('/admin/tenants')}>{t('common.cancel')}</Button>
               <Button leftSection={<IconCheck size={16} />} onClick={handleCreate}
-                disabled={!name || !email || !sector || !plan} loading={loading}>
+                disabled={!name || !email || !sector || !plan || !idDoTenantValido(tenantId) || !emailValido(email)}
+                loading={loading} data-testid="tenant-new-create">
                 {t('admin.superadmin.tenantNew.createBtn')}
               </Button>
             </Group>
@@ -227,3 +237,7 @@ function SummaryRow({ label, value, mono }: { label: string; value: string; mono
     </Group>
   )
 }
+
+/** Os setores do cadastro, como o servidor os grava; o rótulo vem de `tenantNew.sectors`. */
+const SETORES = ['Food Distribution', 'Legal', 'Healthcare', 'Fintech', 'Other']
+

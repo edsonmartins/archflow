@@ -32,11 +32,32 @@ import { PermissionTooltip } from '../components/PermissionTooltip';
  * {@code /workflow/personas} is unreachable.
  */
 const FALLBACK_PERSONAS = [
-    { value: 'order_tracking', label: '🚚 Order tracking' },
-    { value: 'complaint',      label: '🛡️ Complaint handler' },
-    { value: 'sales',          label: '💼 Sales assistant' },
-    { value: 'general',        label: '🤖 General assistant' },
+    { value: 'order_tracking', icon: '🚚' },
+    { value: 'complaint',      icon: '🛡️' },
+    { value: 'sales',          icon: '💼' },
+    { value: 'general',        icon: '🤖' },
 ];
+
+/**
+ * Os erros do RealtimeClient e do navegador chegavam em inglês ao alerta ("Microphone permission denied",
+ * "WebSocket error") — QA8. Os conhecidos ganham texto traduzido; o resto (mensagem do servidor) passa como veio.
+ */
+export function voiceErrorText(raw: unknown, t: (key: string) => string): string {
+    if (raw instanceof Error && (raw.name === 'NotAllowedError' || raw.name === 'SecurityError')) {
+        return t('voicePlayground.errors.micDenied');
+    }
+    if (raw instanceof Error && (raw.name === 'NotFoundError' || raw.name === 'OverconstrainedError')) {
+        return t('voicePlayground.errors.micNotFound');
+    }
+    const message = raw instanceof Error ? raw.message : typeof raw === 'string' ? raw : '';
+    switch (message) {
+        case 'Microphone permission denied': return t('voicePlayground.errors.micDenied');
+        case 'WebSocket connect timeout': return t('voicePlayground.errors.connectTimeout');
+        case 'WebSocket error': return t('voicePlayground.errors.connectFailed');
+        case '': return t('voicePlayground.startFailed');
+        default: return message;
+    }
+}
 
 /**
  * Voice / Realtime playground.
@@ -52,7 +73,11 @@ export default function VoicePlaygroundPage() {
     // A sessão de voz põe o agente da persona para responder: o handshake do WebSocket exige
     // workflow:execute, como o POST /ag-ui/agent (QA2 RCHFLW-158).
     const canRun = usePermissions()('workflow:execute');
-    const [personas, setPersonas] = useState(FALLBACK_PERSONAS);
+    // null = a lista do servidor ainda não veio (ou falhou): vale a de reserva, com os nomes no idioma da interface.
+    const [serverPersonas, setPersonas] = useState<{ value: string; label: string }[] | null>(null);
+    const personas = serverPersonas ?? FALLBACK_PERSONAS.map(p => ({
+        value: p.value, label: `${p.icon} ${t(`voicePlayground.fallbackPersonas.${p.value}`)}`,
+    }));
     const [persona, setPersona]   = useState<string>(FALLBACK_PERSONAS[0].value);
     const [status, setStatus]     = useState<RealtimeStatus>('idle');
     const [turns, setTurns]       = useState<TranscriptTurn[]>([]);
@@ -105,7 +130,7 @@ export default function VoicePlaygroundPage() {
             if (m.type === 'transcript') {
                 setTurns((prev) => mergeTurn(prev, m.data));
             } else if (m.type === 'error') {
-                setError(m.data.message);
+                setError(voiceErrorText(m.data.message, t));
             }
         });
         listenerOffRef.current = () => {
@@ -115,7 +140,7 @@ export default function VoicePlaygroundPage() {
 
         clientRef.current = client;
         return client;
-    }, [persona]);
+    }, [persona, t]);
 
     const handleStart = async () => {
         setError(null);
@@ -123,7 +148,7 @@ export default function VoicePlaygroundPage() {
         try {
             await client.start();
         } catch (e) {
-            setError(e instanceof Error ? e.message : t('voicePlayground.startFailed'));
+            setError(voiceErrorText(e, t));
         }
     };
 
@@ -131,6 +156,12 @@ export default function VoicePlaygroundPage() {
         const client = clientRef.current;
         if (!client) return;
         await client.stop();
+        // O cliente parado não é reaproveitado (RCHFLW-242): ele guarda a persona com que foi criado, e a próxima
+        // sessão abria /realtime/{tenant}/{persona antiga} mesmo com outra escolhida no select. O transcrito fica.
+        if (clientRef.current === client) {
+            disposeListeners();
+            clientRef.current = null;
+        }
     };
 
     const handleReset = useCallback(() => {
@@ -147,7 +178,14 @@ export default function VoicePlaygroundPage() {
 
     // Reset client when persona changes mid-session
     useEffect(() => {
-        if (status === 'idle' || status === 'closed') return;
+        if (status === 'idle' || status === 'closed') {
+            // Sem sessão ativa: só descarta o cliente da persona anterior (se sobrou algum), sem apagar o transcrito.
+            if (clientRef.current) {
+                disposeListeners();
+                clientRef.current = null;
+            }
+            return;
+        }
         handleReset();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [persona]);

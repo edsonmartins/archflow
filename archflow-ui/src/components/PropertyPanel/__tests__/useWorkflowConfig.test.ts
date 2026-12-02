@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { fetchProviders, resetWorkflowConfigCache } from '../useWorkflowConfig'
+import { fetchProviders, resetWorkflowConfigCache, PROVIDERS_TTL_MS } from '../useWorkflowConfig'
 import { useTenantStore } from '../../../stores/useTenantStore'
 import { workflowConfigApi } from '../../../services/workflow-config-api'
 
@@ -151,5 +151,30 @@ describe('useWorkflowConfig cache contract', () => {
     useTenantStore.getState().exitImpersonation()
     await fetchProviders()
     expect(getProviders).toHaveBeenCalledTimes(3)
+  })
+
+  // QA8 RCHFLW-254: o superadmin desligava um modelo e o editor seguia oferecendo-o até recarregar a página.
+  it('a lista de modelos vence: depois do prazo, abrir o editor busca de novo', async () => {
+    resetWorkflowConfigCache()
+    const getProviders = vi.spyOn(workflowConfigApi, 'getProviders').mockResolvedValue([])
+
+    await fetchProviders(1_000)
+    await fetchProviders(1_000 + PROVIDERS_TTL_MS)
+    expect(getProviders).toHaveBeenCalledTimes(1)
+
+    await fetchProviders(2_000 + PROVIDERS_TTL_MS)
+    expect(getProviders).toHaveBeenCalledTimes(2)
+  })
+
+  it('a lista de reserva de uma falha não fica guardada', async () => {
+    resetWorkflowConfigCache()
+    const getProviders = vi.spyOn(workflowConfigApi, 'getProviders')
+      .mockRejectedValueOnce(new Error('fora do ar'))
+      .mockResolvedValueOnce([])
+
+    const reserva = await fetchProviders(1_000)
+    expect(reserva.length).toBeGreaterThan(0)
+    expect(await fetchProviders(1_001)).toEqual([])
+    expect(getProviders).toHaveBeenCalledTimes(2)
   })
 })

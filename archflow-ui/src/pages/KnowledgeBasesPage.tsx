@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
     ActionIcon, Alert, Badge, Button, Divider, FileButton, Grid, Group, Modal,
     Paper, SimpleGrid, Skeleton, Stack, Tabs, Text,
@@ -10,6 +11,7 @@ import {
     IconFileText, IconHistory, IconPlus, IconPuzzle, IconRefresh, IconSearch,
 } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
+import i18n from 'i18next'
 import { PageHeader } from '../components/PageHeader'
 import { SectionCard } from '../components/SectionCard'
 import { StatCard } from '../components/admin/StatCard'
@@ -41,8 +43,10 @@ const statusColor = (status: string) => ({
     NOT_IN_ACTIVE_INDEX: 'orange',
 }[status] ?? 'gray')
 
-const formatDate = (value: string | null) =>
-    value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+// No idioma da interface, não no do navegador: com a tela em inglês as datas saíam "2 de dez. de 2026" (QA8
+// RCHFLW-254).
+export const formatDate = (value: string | null, locale: string | undefined = i18n.resolvedLanguage ?? i18n.language) =>
+    value ? new Intl.DateTimeFormat(locale || undefined, { dateStyle: 'medium', timeStyle: 'short' })
         .format(new Date(value)) : '—'
 
 const formatBytes = (value?: number) => {
@@ -59,7 +63,17 @@ export default function KnowledgeBasesPage() {
     const canUpdate = usePermissions()('workflow:update')
     const missing = canUpdate ? null : 'workflow:update' as const
     const [bases, setBases] = useState<KnowledgeBase[]>([])
-    const [selectedId, setSelectedId] = useState<string | null>(null)
+    // A base aberta fica na URL (QA8 KN-13): F5 ou Voltar no meio de uma indexação reabriam a primeira base da lista.
+    const [searchParams, setSearchParams] = useSearchParams()
+    const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get('base'))
+    const selectedRef = useRef<string | null>(selectedId)
+    selectedRef.current = selectedId
+    useEffect(() => {
+        if (!selectedId || searchParams.get('base') === selectedId) return
+        const next = new URLSearchParams(searchParams)
+        next.set('base', selectedId)
+        setSearchParams(next, { replace: true })
+    }, [selectedId, searchParams, setSearchParams])
     const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
     const [files, setFiles] = useState<Record<string, StoredFile>>({})
     const [versions, setVersions] = useState<IndexVersion[]>([])
@@ -77,6 +91,9 @@ export default function KnowledgeBasesPage() {
     const [newName, setNewName] = useState('')
     const [creating, setCreating] = useState(false)
     const completedJobs = useRef(new Set<string>())
+    // Limpa o input do arquivo depois de cada escolha (RCHFLW-239): sem isso, escolher o MESMO arquivo de novo (o
+    // reenvio de um documento que falhou) não disparava change e nada acontecia, sem aviso.
+    const resetUploadRef = useRef<() => void>(null)
 
     const selected = bases.find(base => base.id === selectedId)
 
@@ -96,6 +113,11 @@ export default function KnowledgeBasesPage() {
         }
     }, [])
 
+    // A base aberta agora. Uma resposta que chega depois de trocar de base é de outra base e não entra na tela
+    // (QA8 RCHFLW-254): com a rede lenta, alternar entre A e B podia deixar os documentos da A dentro da B, e o
+    // recarregar do fim de um envio feito na A também.
+    const baseAberta = useRef(selectedId)
+    baseAberta.current = selectedId
     const loadDetail = useCallback(async (baseId: string, quiet = false) => {
         if (!quiet) setDetailLoading(true)
         try {
@@ -103,31 +125,48 @@ export default function KnowledgeBasesPage() {
                 knowledgeApi.listDocuments(baseId),
                 knowledgeApi.versions(baseId),
             ])
+            if (baseAberta.current !== baseId) return
             setDocuments(docs)
             setVersions(indexVersions)
             const metadata = await Promise.all(docs.map(document =>
                 knowledgeApi.getFile(document.fileId).catch(() => null)))
+            if (baseAberta.current !== baseId) return
             setFiles(Object.fromEntries(metadata.filter(Boolean)
                 .map(file => [(file as StoredFile).id, file as StoredFile])))
         } catch (failure) {
+            if (baseAberta.current !== baseId) return
             notifications.show({
                 color: 'red',
                 title: t('knowledge.loadFailed'),
                 message: failure instanceof Error ? failure.message : String(failure),
             })
         } finally {
-            if (!quiet) setDetailLoading(false)
+            if (!quiet && baseAberta.current === baseId) setDetailLoading(false)
         }
     }, [t])
 
     useEffect(() => { void loadBases() }, [loadBases])
     useEffect(() => {
+        // Trocar de base zera o que era da anterior (RCHFLW-239): a aba Buscar mostrava os trechos, o texto e a versão
+        // do índice da base A dentro da B, e a busca seguinte mandava a versão da A — que a B não tem, lista vazia.
+        setHits([])
+        setQuery('')
+        setSearchVersion(undefined)
+        setDocuments([])
+        setVersions([])
         if (selectedId) void loadDetail(selectedId)
-        else {
-            setDocuments([])
-            setVersions([])
-        }
     }, [selectedId, loadDetail])
+
+    // Documento ainda na fila ou processando sem um job conhecido nesta sessão (depois de um F5, ou enviado em outra
+    // aba): o polling dos jobs não o alcança, e a linha ficava parada em "Na fila" para sempre (RCHFLW-239). Recarrega
+    // a lista quieta até ele sair desses status.
+    const pendingWithoutJob = documents.some(document =>
+        (document.status === 'QUEUED' || document.status === 'PROCESSING') && !documentJobs[document.id])
+    useEffect(() => {
+        if (!selectedId || !pendingWithoutJob) return
+        const timer = window.setInterval(() => { void loadDetail(selectedId, true) }, 3000)
+        return () => window.clearInterval(timer)
+    }, [selectedId, pendingWithoutJob, loadDetail])
 
     useEffect(() => {
         const active = Object.values(jobs).filter(job =>
@@ -150,15 +189,19 @@ export default function KnowledgeBasesPage() {
                     color: job.status === 'SUCCEEDED' ? 'green' : 'red',
                     title: t(job.status === 'SUCCEEDED'
                         ? 'knowledge.ingestionComplete' : 'knowledge.ingestionFailed'),
-                    message: job.error || job.message || undefined,
+                    message: job.error ? erroDoDocumento(job.error, t) : job.message || undefined,
                 }))
             }
         }, 1500)
         return () => window.clearInterval(timer)
     }, [jobs, selectedId, loadDetail, t])
 
+    // Trava síncrona (RCHFLW-236): nome + Enter, Enter criava duas bases com o mesmo nome — o estado `creating`
+    // só desabilita o botão no próximo render, e o Enter do campo não passa pelo botão.
+    const creatingRef = useRef(false)
     const createBase = async () => {
-        if (!newName.trim()) return
+        if (!newName.trim() || creatingRef.current) return
+        creatingRef.current = true
         setCreating(true)
         try {
             const base = await knowledgeApi.createBase(newName.trim())
@@ -167,14 +210,20 @@ export default function KnowledgeBasesPage() {
             setNewName('')
             setCreateOpen(false)
         } catch (failure) {
+            // Nome repetido (409) ou longo demais (400) — QA8 KN-12: vinham como "Internal Server Error".
+            const status = (failure as { status?: number })?.status
             notifications.show({ color: 'red', title: t('knowledge.createFailed'),
-                message: failure instanceof Error ? failure.message : String(failure) })
+                message: status === 409 ? t('knowledge.nameExists')
+                    : status === 400 && newName.trim().length > 255 ? t('knowledge.nameTooLong', { max: 255 })
+                    : failure instanceof Error ? failure.message : String(failure) })
         } finally {
+            creatingRef.current = false
             setCreating(false)
         }
     }
 
     const upload = async (file: File | null) => {
+        resetUploadRef.current?.()
         if (!file || !selectedId) return
         // A mesma regra do servidor (FileStorageService): arquivo de 0 byte não é enviado. Antes o toast
         // mostrava o JSON cru da recusa, em inglês (RCHFLW-194).
@@ -190,12 +239,21 @@ export default function KnowledgeBasesPage() {
                 message: t('knowledge.unsupportedType', { name: file.name }) })
             return
         }
+        // O limite do servidor (QA8 KN-14): acima dele o Tomcat recusava e a tela mostrava a exceção Java crua.
+        if (file.size > MAX_UPLOAD_BYTES) {
+            notifications.show({ color: 'red', title: t('knowledge.uploadFailed'),
+                message: t('knowledge.fileTooLarge', { name: file.name, max: '25 MB' }) })
+            return
+        }
+        // A base do envio, não a que estiver aberta quando ele terminar (QA8 KN-13): trocando de base com o botão
+        // ainda girando, o documento aparecia na lista da outra base.
+        const baseDoEnvio = selectedId
         setUploading(true)
         try {
             const stored = await knowledgeApi.upload(file)
-            const submission = await knowledgeApi.ingest(selectedId, stored.id)
+            const submission = await knowledgeApi.ingest(baseDoEnvio, stored.id)
             setFiles(current => ({ ...current, [stored.id]: stored }))
-            setDocuments(current => [submission.document,
+            if (selectedRef.current === baseDoEnvio) setDocuments(current => [submission.document,
                 ...current.filter(document => document.id !== submission.document.id)])
             setJobs(current => ({ ...current, [submission.job.id]: submission.job }))
             setDocumentJobs(current => ({
@@ -225,11 +283,15 @@ export default function KnowledgeBasesPage() {
         }
     }
 
+    // O que foi buscado por último (base + pergunta): "Nenhum trecho encontrado" é a resposta a uma busca, não ao que
+    // ainda está sendo digitado — aparecia na primeira letra, antes de clicar em Buscar (QA8 RCHFLW-254).
+    const [buscaFeita, setBuscaFeita] = useState<string | null>(null)
     const search = async () => {
         if (!selectedId || !query.trim()) return
         setSearching(true)
         try {
             setHits(await knowledgeApi.search(selectedId, query.trim(), searchVersion))
+            setBuscaFeita(chaveDaBusca(selectedId, query))
         } catch (failure) {
             notifications.show({ color: 'red', title: t('knowledge.searchFailed'),
                 message: failure instanceof Error ? failure.message : String(failure) })
@@ -291,7 +353,10 @@ export default function KnowledgeBasesPage() {
             updatedAt: document.updatedAt,
         }
     })
-    const totalChunks = documents.reduce((n, document) => n + (document.chunkCount ?? 0), 0)
+    // Só o que a busca alcança, como o cartão de documentos prontos: um documento fora da versão ativa do índice
+    // (NOT_IN_ACTIVE_INDEX, depois de restaurar uma anterior) mantém o chunkCount, mas a busca não o vê (QA8 RCHFLW-254).
+    const totalChunks = documents.reduce((n, document) =>
+        n + (document.status === 'READY' ? document.chunkCount ?? 0 : 0), 0)
     const readyDocuments = documents.filter(document => document.status === 'READY').length
     const activeVersion = versions.find(version => version.status === 'ACTIVE')
 
@@ -366,7 +431,7 @@ export default function KnowledgeBasesPage() {
                         description={t('knowledge.basesHint')}
                         actions={
                             <Tooltip label={t('common.refresh')}>
-                                <ActionIcon variant="subtle" color="gray" onClick={() => void loadBases()}
+                                <ActionIcon variant="subtle" color="gray" onClick={() => { void loadBases(); if (selectedId) void loadDetail(selectedId) }}
                                             aria-label={t('common.refresh')}>
                                     <IconRefresh size={15} />
                                 </ActionIcon>
@@ -380,7 +445,10 @@ export default function KnowledgeBasesPage() {
                         ) : bases.length === 0 ? (
                             <EmptyState compact icon={<IconBook2 />} accent="teal"
                                         title={t('knowledge.emptyTitle')} description={t('knowledge.empty')}
-                                        actionLabel={t('knowledge.newBase')} onAction={() => setCreateOpen(true)} />
+                                        // Sem workflow:update, o atalho não aparece (QA8 KN-10: abria o modal e o
+                                        // servidor recusava com a frase em inglês).
+                                        actionLabel={canUpdate ? t('knowledge.newBase') : undefined}
+                                        onAction={canUpdate ? () => setCreateOpen(true) : undefined} />
                         ) : (
                             <Stack gap={4} p="xs">
                                 {bases.map(base => {
@@ -428,7 +496,7 @@ export default function KnowledgeBasesPage() {
                             description={selected.id}
                             actions={
                                 <PermissionTooltip missing={missing}>
-                                    <FileButton onChange={upload} disabled={!canUpdate}
+                                    <FileButton onChange={upload} disabled={!canUpdate} resetRef={resetUploadRef}
                                         accept=".txt,.md,.markdown,.pdf,.docx,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
                                         {props => <Button {...props} size="sm" loading={uploading}
                                             disabled={!canUpdate} data-testid="knowledge-upload"
@@ -529,7 +597,8 @@ export default function KnowledgeBasesPage() {
                                                     </Text>
                                                 </Paper>
                                             ))}
-                                            {!searching && query && hits.length === 0 &&
+                                            {!searching && hits.length === 0
+                                                && buscaFeita === chaveDaBusca(selectedId, query) &&
                                                 <EmptyState compact icon={<IconDatabaseSearch />} accent="teal"
                                                             title={t('knowledge.noResults')}
                                                             description={t('knowledge.noResultsHint')} />}
@@ -559,17 +628,17 @@ export default function KnowledgeBasesPage() {
                 </Grid.Col>
             </Grid>
 
-            <Modal opened={createOpen} onClose={() => setCreateOpen(false)}
+            <Modal opened={createOpen} onClose={() => { setCreateOpen(false); setNewName('') }}
                 title={t('knowledge.createBase')}>
                 <Stack>
                     <TextInput label={t('knowledge.name')} value={newName}
                         onChange={event => setNewName(event.currentTarget.value)}
                         onKeyDown={event => {
                             if (event.key === 'Enter') void createBase()
-                        }} data-autofocus />
+                        }} data-autofocus data-testid="knowledge-new-base-name" />
                     <Divider />
                     <Group justify="flex-end">
-                        <Button variant="default" onClick={() => setCreateOpen(false)}>
+                        <Button variant="default" onClick={() => { setCreateOpen(false); setNewName('') }}>
                             {t('common.cancel')}
                         </Button>
                         <Button loading={creating} disabled={!newName.trim()}
@@ -610,8 +679,14 @@ export default function KnowledgeBasesPage() {
 }
 
 /** Os tipos que os extratores do servidor leem (PlainText/Pdf/Docx DocumentExtractor), pela mesma regra. */
+/** A busca feita: a base e a pergunta como foi enviada. */
+const chaveDaBusca = (baseId: string | null, pergunta: string) => `${baseId ?? ''}\u0000${pergunta.trim()}`
+
 const EXTENSOES_SUPORTADAS = ['.txt', '.md', '.markdown', '.pdf', '.docx']
 const TIPOS_SUPORTADOS = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+
+/** O limite de upload do servidor (archflow.storage.max-file-size, 25 MB). */
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 export function tipoSuportado(file: { name: string; type: string }): boolean {
     const nome = file.name.trim().toLowerCase()
@@ -621,10 +696,26 @@ export function tipoSuportado(file: { name: string; type: string }): boolean {
 }
 
 /**
- * O erro gravado no documento vem do servidor, em inglês. O caso que o usuário provoca (tipo não suportado, de
- * documentos enviados antes da recusa no envio) ganha a frase traduzida; o resto aparece como veio.
+ * O erro gravado no documento vem do servidor, em inglês. Os que os extratores produzem (tipo não suportado, texto
+ * fora de UTF-8, PDF protegido ou ilegível, DOCX ilegível, sem texto, grande demais) ganham a frase traduzida
+ * (RCHFLW-239); qualquer outro aparece como veio.
  */
 export function erroDoDocumento(erro: string, t: (k: string, o?: Record<string, unknown>) => string): string {
-    const tipo = /^Unsupported document type: (.*)$/.exec(erro.trim())
-    return tipo ? t('knowledge.unsupportedTypeOf', { type: tipo[1] }) : erro
+    const texto = erro.trim()
+    const tipo = /^Unsupported document type: (.*)$/.exec(texto)
+    if (tipo) return t('knowledge.unsupportedTypeOf', { type: tipo[1] })
+    const caracteres = /^Extracted document exceeds (\d+) characters$/.exec(texto)
+    if (caracteres) return t('knowledge.docErrors.tooManyCharacters', { max: Number(caracteres[1]).toLocaleString() })
+    const paginas = /^PDF exceeds the limit of (\d+) pages$/.exec(texto)
+    if (paginas) return t('knowledge.docErrors.tooManyPages', { max: paginas[1] })
+    const fixo = ERROS_FIXOS[texto]
+    return fixo ? t(`knowledge.docErrors.${fixo}`) : erro
+}
+
+const ERROS_FIXOS: Record<string, string> = {
+    'Text document is not valid UTF-8': 'notUtf8',
+    'Encrypted PDF documents are not supported': 'encryptedPdf',
+    'Could not extract text from PDF': 'pdfUnreadable',
+    'Could not extract text from DOCX': 'docxUnreadable',
+    'Document contains no text': 'noText',
 }

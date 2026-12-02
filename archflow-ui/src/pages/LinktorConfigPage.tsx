@@ -93,6 +93,8 @@ export default function LinktorConfigPage() {
 
     const installSegments = t('linktor.config.installHint').split(/<code>|<\/code>/)
 
+    const timeoutInvalido = !Number.isFinite(cfg.timeoutSeconds) || cfg.timeoutSeconds < 5 || cfg.timeoutSeconds > 300
+
     return (
         <Stack gap="lg" p="md" data-testid="linktor-config">
             <PageHeader
@@ -207,9 +209,14 @@ export default function LinktorConfigPage() {
                                 <NumberInput
                                     size="sm"
                                     label={t('linktor.config.timeout')}
+                                    // Campo apagado virava 0 e o NumberInput o levava a 5 em silêncio; "2" ou "9999"
+                                    // também eram trocados sem aviso (QA8 OB-17). Vazio = padrão (30); fora da faixa,
+                                    // o campo diz e o Salvar espera.
                                     value={cfg.timeoutSeconds}
-                                    onChange={v => setCfg({ ...cfg, timeoutSeconds: Number(v) })}
-                                    min={5} max={300}
+                                    onChange={v => setCfg({ ...cfg, timeoutSeconds: v === '' ? 30 : Number(v) })}
+                                    min={5} max={300} clampBehavior="none" allowDecimal={false}
+                                    error={timeoutInvalido ? t('linktor.config.timeoutRange', { min: 5, max: 300 }) : undefined}
+                                    data-testid="linktor-timeout"
                                 />
                             </SimpleGrid>
                             <Paper p="sm" radius="md" style={{ background: 'var(--mantine-color-default-hover)' }}>
@@ -234,7 +241,7 @@ export default function LinktorConfigPage() {
                     <Group justify="flex-end">
                         <PermissionTooltip missing={isAdmin ? null : 'ADMIN'}>
                             <Button onClick={save} loading={saving} leftSection={<IconDeviceFloppy size={16} />}
-                                    disabled={!isAdmin || loadFailed} data-testid="linktor-save">
+                                    disabled={!isAdmin || loadFailed || timeoutInvalido} data-testid="linktor-save">
                                 {t('common.save')}
                             </Button>
                         </PermissionTooltip>

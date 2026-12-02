@@ -97,18 +97,17 @@ class RamoNaoDeclaradoNaValidacaoTest {
     }
 
     @Test
-    @DisplayName("ramo com apóstrofo: comparado sem ele, como a BranchCondition — e o designer dá a mesma resposta")
+    @DisplayName("QA8 ED-18: ramo com apóstrofo é comparado como está (aspas duplas na condição), como no designer")
     void apostrofoComoNaBranchCondition() {
-        // A aresta "d'água" vira `== 'dágua'`, que o caso "d'água" nunca satisfaz; o caso "dágua" a alcança.
-        Flow morta = fluxo("d'água", List.of(aresta("resposta", "d'água"), aresta("defeito", "default"),
+        // A aresta "d'água" vira `== "d'água"`: o caso "d'água" a alcança; "dágua" é outro caso.
+        Flow viva = fluxo("d'água", List.of(aresta("resposta", "d'água"), aresta("defeito", "default"),
                 aresta("outro", "default")));
-        Flow viva = fluxo("dágua", List.of(aresta("resposta", "d'água"), aresta("defeito", "default"),
+        Flow morta = fluxo("dágua", List.of(aresta("resposta", "d'água"), aresta("defeito", "default"),
                 aresta("outro", "default")));
 
-        assertThat(ExecutableNodesValidator.undeclaredBranches(morta)).singleElement()
-                .satisfies(e -> assertThat(e.message())
-                        .contains("está no ramo «d'água» (o ramo é comparado sem apóstrofos, como «dágua»)"));
         assertThat(ExecutableNodesValidator.undeclaredBranches(viva)).isEmpty();
+        assertThat(ExecutableNodesValidator.undeclaredBranches(morta)).singleElement()
+                .satisfies(e -> assertThat(e.message()).contains("está no ramo «d'água», que o nó não declara"));
     }
 
     @Test

@@ -28,9 +28,11 @@ export interface AgUiRunInput {
  *   servidor cancela ao notar a desconexão (no próximo batimento do AgUiController ou evento), só
  *   que mais tarde. Dizer "pode continuar rodando" seria alarme falso e esconderia a causa real;
  * - `failed`: o servidor recusou por outro motivo ou não respondeu — a execução pode continuar
- *   rodando, e quem chamou precisa dizer isso ao usuário.
+ *   rodando, e quem chamou precisa dizer isso ao usuário;
+ * - `unconfirmed`: o Parar veio antes do RUN_STARTED e o id da execução não chegou a tempo (QA8 ED-06). Só fechar
+ *   a conexão não garante nada — com a rede lenta a execução seguiu até o fim e a tela dizia "cancelada".
  */
-export type StopOutcome = 'stopped' | 'byDisconnect' | 'failed'
+export type StopOutcome = 'stopped' | 'byDisconnect' | 'failed' | 'unconfirmed'
 
 /**
  * Para o run: fecha o stream e, se o RUN_STARTED já trouxe o id da execução e o run ainda não
@@ -42,6 +44,9 @@ export type StopAgUiRun = () => Promise<StopOutcome>
  * Runs a workflow over AG-UI, invoking `onEvent` for each event. Returns a
  * function that stops the run (see {@link StopAgUiRun}).
  */
+/** Quanto o Parar espera pelo id da execução quando foi clicado antes do RUN_STARTED. */
+export const STOP_WAIT_FOR_ID_MS = 10_000
+
 export function runAgUiWorkflow(
     workflowId: string,
     input: AgUiRunInput,
@@ -53,10 +58,20 @@ export function runAgUiWorkflow(
     // Por isso o Parar também cancela pelo id que o RUN_STARTED trouxe.
     let runId: string | null = null
     let terminado = false
+    // Parar pedido: os eventos seguintes não chegam mais à tela (que já saiu do "executando"); o stream só segue
+    // aberto para o RUN_STARTED trazer o id que o cancelamento precisa.
+    let parando = false
+    let avisarId: (() => void) | null = null
     const dispatch = (event: AgUiEvent) => {
-        if (event.type === 'RUN_STARTED' && typeof event.runId === 'string') runId = event.runId
-        if (event.type === 'RUN_FINISHED' || event.type === 'RUN_ERROR') terminado = true
-        onEvent(event)
+        if (event.type === 'RUN_STARTED' && typeof event.runId === 'string') {
+            runId = event.runId
+            avisarId?.()
+        }
+        if (event.type === 'RUN_FINISHED' || event.type === 'RUN_ERROR') {
+            terminado = true
+            avisarId?.()
+        }
+        if (!parando) onEvent(event)
     }
 
     void (async () => {
@@ -119,8 +134,18 @@ export function runAgUiWorkflow(
     })
 
     return async () => {
+        parando = true
+        if (!runId && !terminado) {
+            // Parar antes do RUN_STARTED (QA8 ED-06): espera o id um pouco, com o stream aberto, para cancelar pelo
+            // id. Fechar já e dizer "cancelada" deixava a execução rodar até o fim (custo de LLM incluído).
+            await new Promise<void>((resolve) => {
+                avisarId = resolve
+                setTimeout(resolve, STOP_WAIT_FOR_ID_MS)
+            })
+        }
         controller.abort()
-        if (!runId || terminado) return 'stopped'
+        if (terminado) return 'stopped'
+        if (!runId) return 'unconfirmed'
         const id = runId
         terminado = true
         try {

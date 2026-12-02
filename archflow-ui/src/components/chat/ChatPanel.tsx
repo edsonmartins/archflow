@@ -408,6 +408,40 @@ export default function ChatPanel({ conversationId, workflowId, onConversationCh
         scrollToBottom();
     }, [messages, pending, suspendedForm, scrollToBottom]);
 
+    // ── Resposta perdida no stream (RCHFLW-242) ─────────────────────
+    // O SSE não repõe eventos perdidos: se a rede cai e o chat/end passa enquanto ele está fora, o "digitando" ficava
+    // para sempre e o campo, travado — só o F5 mostrava a resposta, que já estava gravada no servidor. Enquanto houver
+    // uma resposta esperada, o histórico é relido quando o stream volta (ou desiste) e, por garantia, a cada 15 s;
+    // se a última fala já é do assistente (ou do sistema, numa falha), a espera acabou.
+    const sendingRef = useRef(false);
+    sendingRef.current = sending;
+    const resyncFromHistory = useCallback(async () => {
+        if (!conversationId || !sendingRef.current) return;
+        try {
+            const msgs = await conversationApi.getMessages(conversationId);
+            const last = msgs[msgs.length - 1];
+            if (sendingRef.current && last && (last.role === 'assistant' || last.role === 'system')) {
+                setMessages(msgs);
+                setPending(null);
+                setSending(false);
+            }
+        } catch {
+            // Sem rede ainda: a próxima tentativa decide.
+        }
+    }, [conversationId]);
+    const previousStreamStatus = useRef<StreamStatus>('idle');
+    useEffect(() => {
+        const before = previousStreamStatus.current;
+        previousStreamStatus.current = streamStatus;
+        const reopened = streamStatus === 'open' && (before === 'reconnecting' || before === 'error');
+        if (reopened || streamStatus === 'error') void resyncFromHistory();
+    }, [streamStatus, resyncFromHistory]);
+    useEffect(() => {
+        if (!sending) return;
+        const timer = window.setInterval(() => { void resyncFromHistory(); }, 15_000);
+        return () => window.clearInterval(timer);
+    }, [sending, resyncFromHistory]);
+
     const handleSend = useCallback(async () => {
         const text = input.trim();
         // O Enter também chega aqui: sem workflow:execute o servidor recusaria a mensagem (403).
@@ -438,6 +472,8 @@ export default function ChatPanel({ conversationId, workflowId, onConversationCh
         } catch (err) {
             console.error('Failed to send message:', err);
             optimisticUser.current.delete(userMessage.id);
+            // O texto volta para o campo (QA8 EX-15): na falha ele era apagado, e "tente novamente" pedia redigitar.
+            setInput((atual) => (atual.trim() === '' ? text : atual));
             setMessages((prev) => [
                 ...prev,
                 {

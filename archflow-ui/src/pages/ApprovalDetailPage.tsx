@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -36,6 +36,7 @@ import { PageHeader } from '../components/PageHeader';
 import { SectionCard } from '../components/SectionCard';
 import { PermissionTooltip } from '../components/PermissionTooltip';
 import { usePermissions } from '../lib/permissions';
+import { quemDecidiu } from '../lib/decider';
 
 /** O texto do campo de edição: a própria proposta quando ela é texto; senão, o JSON dela. */
 function editableProposal(proposal: unknown): string {
@@ -62,6 +63,9 @@ export default function ApprovalDetailPage() {
     const [approval, setApproval] = useState<ApprovalResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    // Trava síncrona da decisão (QA8, RCHFLW-253): o duplo clique no confirmar do diálogo chamava onConfirm duas
+    // vezes antes do `submitting` chegar ao botão, e saíam dois POSTs.
+    const submittingRef = useRef(false);
     // Falha ao CARREGAR: sem pedido não há tela, só o aviso e o caminho de volta.
     const [error, setError] = useState<string | null>(null);
     // Falha ao DECIDIR (prazo vencido, corrida, rede): fica junto dos botões. Antes ia para `error` e
@@ -114,7 +118,8 @@ export default function ApprovalDetailPage() {
     }, [approval]);
 
     const decide = async (decision: 'APPROVED' | 'REJECTED' | 'EDITED', parsedPayload?: unknown) => {
-        if (!id || !approval) return;
+        if (!id || !approval || submittingRef.current) return;
+        submittingRef.current = true;
         setSubmitting(true);
         setSubmitError(null);
         try {
@@ -130,7 +135,7 @@ export default function ApprovalDetailPage() {
             notifications.show({
                 title: t('approvals.detail.decisionSubmitted'),
                 message: result.decidedBy
-                    ? t('approvals.detail.decidedMsg', { decision: decisionLabel, who: result.decidedBy })
+                    ? t('approvals.detail.decidedMsg', { decision: decisionLabel, who: quemDecidiu(result.decidedBy, t) })
                     : `${decisionLabel} · ${result.requestId.slice(0, 12)}`,
                 color:
                     decision === 'APPROVED'
@@ -153,13 +158,14 @@ export default function ApprovalDetailPage() {
                     setEditMode(false);
                     setSubmitError(t('approvals.detail.alreadyDecided', {
                         status: t(`approvals.status.${atual.status}`, { defaultValue: atual.status }),
-                        who: atual.decidedBy ?? '—',
+                        who: quemDecidiu(atual.decidedBy, t),
                     }));
                     return;
                 }
             }
             setSubmitError(e instanceof Error ? e.message : t('approvals.detail.submitFailed'));
         } finally {
+            submittingRef.current = false;
             setSubmitting(false);
         }
     };
@@ -178,6 +184,12 @@ export default function ApprovalDetailPage() {
             } catch (e) {
                 const detail = e instanceof Error ? e.message : '';
                 setPayloadError(detail ? `${t('approvals.detail.invalidJson')}: ${detail}` : t('approvals.detail.invalidJson'));
+                return;
+            }
+            // Proposta vazia ("null" ou texto em branco): o servidor recusa EDITED sem proposta, mas só depois da
+            // confirmação, com a frase técnica dele (QA8, RCHFLW-253). Aqui o aviso fica junto do campo.
+            if (parsedPayload == null || (typeof parsedPayload === 'string' && parsedPayload.trim() === '')) {
+                setPayloadError(t('approvals.detail.emptyEdit'));
                 return;
             }
         }
@@ -314,7 +326,7 @@ export default function ApprovalDetailPage() {
                 >
                     <Stack gap="md">
                         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
-                            <Meta label={t('approvals.detail.decidedBy')} value={approval.decidedBy ?? '—'} />
+                            <Meta label={t('approvals.detail.decidedBy')} value={quemDecidiu(approval.decidedBy, t)} />
                             <Meta label={t('approvals.detail.decidedAt')}
                                   value={formatInstant(approval.decidedAt ?? null, locale)} />
                         </SimpleGrid>
@@ -352,7 +364,10 @@ export default function ApprovalDetailPage() {
                         icon={IconBraces}
                         accent="blue"
                         title={t('approvals.detail.proposal')}
-                        description={editMode ? t('approvals.detail.proposalEditHint') : t('approvals.detail.proposalHint')}
+                        // Proposta em texto edita-se como texto: a dica não manda "editar o JSON" (QA8, RCHFLW-253).
+                        description={!editMode ? t('approvals.detail.proposalHint')
+                            : typeof approval.proposal === 'string' ? t('approvals.detail.proposalEditTextHint')
+                            : t('approvals.detail.proposalEditHint')}
                         actions={
                             !editMode && !expired && (
                                 <PermissionTooltip missing={missing}>
@@ -396,6 +411,13 @@ export default function ApprovalDetailPage() {
                         description={t('approvals.detail.decisionHint')}
                     >
                         <Stack gap="md">
+                            {!canDecide && (
+                                // Os botões ficavam só desabilitados, com a permissão crua no tooltip (RCHFLW-241).
+                                <Alert color="gray" variant="light" icon={<IconInfoCircle size={16} />}
+                                       data-testid="approval-cannot-decide">
+                                    {t('approvals.detail.onlyAdminsDecide')}
+                                </Alert>
+                            )}
                             <Textarea
                                 size="sm"
                                 label={t('approvals.detail.comment')}

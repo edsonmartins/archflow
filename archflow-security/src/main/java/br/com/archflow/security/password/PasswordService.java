@@ -4,6 +4,8 @@ import at.favre.lib.crypto.bcrypt.BCrypt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.charset.StandardCharsets;
+
 /**
  * Service for password hashing and verification using BCrypt.
  *
@@ -20,6 +22,13 @@ public class PasswordService {
      * 12 is a good balance for most applications (approx 300ms per hash).
      */
     private static final int DEFAULT_COST = 12;
+
+    /**
+     * O maior tamanho de senha, em bytes UTF-8, que o {@link #hash} aceita: o BCrypt só usa 72 bytes, e o
+     * {@code withDefaults} recusa o que passa disso com uma frase técnica em inglês. Quem recebe senha do
+     * usuário confere antes (QA8, RCHFLW-251).
+     */
+    public static final int MAX_PASSWORD_BYTES = 72;
 
     private final int cost;
 
@@ -54,6 +63,12 @@ public class PasswordService {
         }
         // Use the bcrypt library with the specified cost
         return BCrypt.withDefaults().hashToString(cost, plainPassword.toCharArray());
+    }
+
+    /** Se a senha cabe no BCrypt ({@link #MAX_PASSWORD_BYTES} bytes UTF-8). */
+    public static boolean fitsMaxLength(String plainPassword) {
+        return plainPassword == null
+                || plainPassword.getBytes(StandardCharsets.UTF_8).length <= MAX_PASSWORD_BYTES;
     }
 
     /**

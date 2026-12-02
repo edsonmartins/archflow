@@ -61,8 +61,16 @@ async function type(text: string) {
   await act(async () => { fireEvent.change(inputField(), { target: { value: text } }) })
 }
 
+// O ID começa vazio (QA8: o antigo 'wf-demo-001' não existe num banco novo).
+async function typeWorkflowId(id = 'wf-1') {
+  const el = within(container).getByTestId('agui-workflow-id')
+  const field = (el.tagName === 'INPUT' ? el : el.querySelector('input')) as HTMLInputElement
+  await act(async () => { fireEvent.change(field, { target: { value: id } }) })
+}
+
 async function runWith(text: string | null) {
   await render()
+  await typeWorkflowId()
   if (text !== null) await type(text)
   await act(async () => { fireEvent.click(within(container).getByTestId('agui-run')) })
   await waitFor(() => expect(runMock).toHaveBeenCalledTimes(1))
@@ -100,5 +108,43 @@ describe('AgUiRunnerPage — Parar', () => {
     await waitFor(() => expect(within(container).getByTestId('agui-stop-by-disconnect').textContent)
       .toBe('agui.stopByDisconnect'))
     expect(within(container).queryByTestId('agui-stop-error')).toBeNull()
+  })
+})
+
+describe('AgUiRunnerPage — polimento QA8', () => {
+  it('Parar bem-sucedido diz que a execução foi parada', async () => {
+    await runWith(null)
+
+    await act(async () => { fireEvent.click(within(container).getByTestId('agui-stop')) })
+
+    await waitFor(() => expect(within(container).getByTestId('agui-stopped').textContent).toBe('agui.stopped'))
+  })
+
+  it('duplo clique em Executar não cai no Parar: o segundo clique é no Executar em carregamento', async () => {
+    await runWith(null)
+    const runButton = within(container).getByTestId('agui-run') as HTMLButtonElement
+    expect(runButton.disabled).toBe(true)
+
+    await act(async () => { fireEvent.click(runButton) })
+
+    expect(runMock).toHaveBeenCalledTimes(1)
+    expect(stopMock).not.toHaveBeenCalled()
+    expect(within(container).getByTestId('agui-stop')).toBeTruthy()
+  })
+
+  it('o ID do fluxo começa vazio e Executar fica desabilitado', async () => {
+    await render()
+    expect((within(container).getByTestId('agui-run') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('Ctrl+Enter sem workflow:execute não dispara a execução', async () => {
+    entrarComo('VIEWER')
+    await render()
+    await typeWorkflowId()
+    await type('oi')
+
+    await act(async () => { fireEvent.keyDown(inputField(), { key: 'Enter', ctrlKey: true }) })
+
+    expect(runMock).not.toHaveBeenCalled()
   })
 })

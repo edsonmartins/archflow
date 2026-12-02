@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
-    IconAlertTriangle, IconCircleCheck, IconFilter, IconHistory, IconLoader2, IconPlayerPlay,
+    IconAlertTriangle, IconCircleCheck, IconFilter, IconHistory, IconLoader2, IconPlayerPlay, IconRefresh,
 } from '@tabler/icons-react';
 import { useWorkflowStore } from '../stores/workflow-store';
 import { PageHeader } from '../components/PageHeader';
@@ -11,8 +11,13 @@ import { SectionCard } from '../components/SectionCard';
 import { StatCard } from '../components/admin/StatCard';
 import { VxTable, colunaApagada, colunaStatus, type Registro, type VxColumn } from '../components/VTable';
 import { selo } from '../components/VTable/tokens';
-import { EXECUTION_STATUS_COLOR } from '../lib/executionStatus';
+import { EXECUTION_STATUS_COLOR, executionSuccessRate } from '../lib/executionStatus';
 import { formatDuration, formatInstant } from '../lib/format';
+import { executionPollIntervalMs } from '../lib/executionStatus';
+import { executionApi } from '../services/api';
+
+/** Ritmo da releitura da lista enquanto há execução viva — o mesmo do detalhe de uma pausada. */
+export const LIST_POLL_MS = 5000;
 
 export default function ExecutionHistoryPage() {
     const { t, i18n } = useTranslation();
@@ -45,6 +50,25 @@ export default function ExecutionHistoryPage() {
     // separate effects used to fire).
     useEffect(() => { fetchExecutions(filterWorkflow || undefined); }, [filterWorkflow, fetchExecutions]);
 
+    // Enquanto houver execução viva (rodando ou pausada em aprovação) a lista se relê sozinha, sem o carregando
+    // da tabela: antes a linha ficava "Em execução" e o card "Rodando" em 1 até um F5 (QA8, RCHFLW-253).
+    // Uma falha aqui não troca a lista por erro: a próxima leitura tenta de novo, e quem diz o erro é o Atualizar.
+    const hasLive = executions.some((e) => executionPollIntervalMs(e.status) != null);
+    useEffect(() => {
+        if (!hasLive) return;
+        // `cancelled`: trocar o filtro (ou a lista acabar de viver) descarta a leitura em voo do filtro anterior.
+        let cancelled = false;
+        const timer = setInterval(() => {
+            executionApi.list({ workflowId: filterWorkflow || undefined })
+                .then((rows) => { if (!cancelled) useWorkflowStore.setState({ executions: rows }); })
+                .catch(() => { /* a próxima leitura tenta de novo */ });
+        }, LIST_POLL_MS);
+        return () => {
+            cancelled = true;
+            clearInterval(timer);
+        };
+    }, [hasLive, filterWorkflow]);
+
     const counts = useMemo(() => ({
         completed: executions.filter((e) => e.status === 'COMPLETED').length,
         failed: executions.filter((e) => e.status === 'FAILED').length,
@@ -71,6 +95,7 @@ export default function ExecutionHistoryPage() {
     ], [t, locale]);
 
     const total = executions.length;
+    const successRate = executionSuccessRate(executions.map((e) => e.status));
 
     return (
         <Stack gap="lg" p="md">
@@ -79,6 +104,13 @@ export default function ExecutionHistoryPage() {
                 accent="violet"
                 title={t('executions.title')}
                 subtitle={t('executions.subtitle')}
+                actions={
+                    <Button variant="default" leftSection={<IconRefresh size={16} />}
+                            onClick={() => fetchExecutions(filterWorkflow || undefined)}
+                            data-testid="executions-refresh">
+                        {t('common.refresh')}
+                    </Button>
+                }
             />
 
             <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
@@ -86,9 +118,9 @@ export default function ExecutionHistoryPage() {
                           hint={filterWorkflow ? t('executions.hints.filtered') : t('executions.hints.total')} />
                 <StatCard label={t('executions.stats.completed')} value={counts.completed} icon={IconCircleCheck}
                           accent="teal"
-                          hint={total > 0
-                              ? t('executions.hints.successRate', { pct: Math.round((counts.completed / total) * 100) })
-                              : t('executions.hints.none')} />
+                          hint={successRate != null
+                              ? t('executions.hints.successRate', { pct: Math.round(successRate * 100) })
+                              : total > 0 ? t('executions.hints.noneFinished') : t('executions.hints.none')} />
                 <StatCard label={t('executions.stats.failed')} value={counts.failed} icon={IconAlertTriangle}
                           accent="rose" color={counts.failed > 0 ? 'red' : undefined}
                           hint={counts.failed > 0 ? t('executions.hints.failed') : t('executions.hints.failedNone')} />

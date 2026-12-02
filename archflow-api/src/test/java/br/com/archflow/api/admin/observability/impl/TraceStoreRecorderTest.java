@@ -306,6 +306,19 @@ class TraceStoreRecorderTest {
     }
 
     @Test
+    @DisplayName("RCHFLW-238: recusa fecha a pausa como REJECTED; anotada antes da pausa, ela chega REJECTED")
+    void recusaViraRejected() {
+        recorder.onFlowEnd("exec-1", "tenant-1", mockResult(ExecutionStatus.PAUSED, List.of()), 14L);
+        recorder.encerrarPausa("tenant-1", "exec-1", "Recusado por bob", TraceStoreRecorder.STATUS_REJECTED);
+        recorder.encerrarPausa("tenant-1", "exec-2", "Recusado antes", TraceStoreRecorder.STATUS_REJECTED);
+        recorder.onFlowEnd("exec-2", "tenant-1", mockResult(ExecutionStatus.PAUSED, List.of()), 9L);
+
+        assertThat(store.query("tenant-1", null, null, null, null, null))
+                .extracting(br.com.archflow.api.admin.observability.ObservabilityDtos.TraceSummaryDto::status)
+                .containsExactly("REJECTED", "REJECTED");
+    }
+
+    @Test
     @DisplayName("aprovada enquanto a suspensão desenrolava: a retomada termina antes e a pausa atrasada "
             + "entra no mesmo trace, que continua OK")
     void suspensaoAtrasada() {

@@ -1,9 +1,9 @@
 import { PasswordInput, Button, Stack, Text, Alert, Title, Anchor } from '@mantine/core'
 import { IconAlertCircle, IconCircleCheck, IconArrowRight } from '@tabler/icons-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { acceptInvitation } from '../services/admin-api'
+import { acceptInvitation, invitationStatus } from '../services/admin-api'
 import { MIN_INVITE_PASSWORD, mensagemDeUsuarioDoWorkspace } from '../lib/workspaceUserError'
 import LanguageSwitcher from '../components/layout/LanguageSwitcher'
 import brandMark from '../assets/brand/mark.png'
@@ -28,12 +28,28 @@ export default function AcceptInvitePage() {
     const [error, setError] = useState<string | null>(null)
     const [username, setUsername] = useState<string | null>(null)
 
+    // O link é conferido ao abrir (RCHFLW-241): já usado ou vencido, a página diz logo, em vez de mostrar o
+    // formulário e só recusar no envio. Falha na consulta (rede): segue com o formulário, e o envio decide.
+    const [linkStatus, setLinkStatus] = useState<'VALID' | 'INVALID' | 'EXPIRED' | null>(null)
+    useEffect(() => {
+        if (!token) return
+        let cancelled = false
+        invitationStatus(token)
+            .then((status) => { if (!cancelled) setLinkStatus(status) })
+            .catch(() => { if (!cancelled) setLinkStatus('VALID') })
+        return () => { cancelled = true }
+    }, [token])
+
     const mismatch = confirm.length > 0 && password !== confirm
-    const tooShort = password.length > 0 && password.length < MIN_PASSWORD
+    // A mesma regra do servidor: pelo menos MIN caracteres e não só espaços (8 espaços eram aceitos pela tela e
+    // recusados pelo servidor, RCHFLW-241).
+    const blank = password.length > 0 && password.trim() === ''
+    const tooShort = password.length > 0 && (password.length < MIN_PASSWORD || blank)
+    const passwordOk = password.length >= MIN_PASSWORD && !blank
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault()
-        if (!token || mismatch || password.length < MIN_PASSWORD) return
+        if (!token || mismatch || !passwordOk) return
         setSaving(true)
         setError(null)
         try {
@@ -64,6 +80,17 @@ export default function AcceptInvitePage() {
                                 {t('acceptInvite.goToLogin')}
                             </Button>
                         </Stack>
+                    ) : token && (linkStatus === 'INVALID' || linkStatus === 'EXPIRED') ? (
+                        <Stack gap="md">
+                            <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}
+                                   data-testid="accept-invite-error">
+                                {t(linkStatus === 'EXPIRED' ? 'workspaceUserErrors.INVITATION_EXPIRED'
+                                    : 'acceptInvite.linkUsed')}
+                            </Alert>
+                            <Anchor component={Link} to="/login" size="sm" data-testid="accept-invite-login">
+                                {t('acceptInvite.backToLogin')}
+                            </Anchor>
+                        </Stack>
                     ) : !token ? (
                         // Sem token não há o que fazer aqui: o caminho de volta ao login, que faltava.
                         <Stack gap="md">
@@ -89,14 +116,15 @@ export default function AcceptInvitePage() {
                                 )}
                                 <PasswordInput label={t('acceptInvite.password')} value={password} required
                                                autoComplete="new-password"
-                                               error={tooShort ? t('acceptInvite.tooShort', { min: MIN_PASSWORD }) : undefined}
+                                               error={blank ? t('acceptInvite.blank')
+                                                   : tooShort ? t('acceptInvite.tooShort', { min: MIN_PASSWORD }) : undefined}
                                                onChange={(e) => setPassword(e.currentTarget.value)} />
                                 <PasswordInput label={t('acceptInvite.confirm')} value={confirm} required
                                                autoComplete="new-password"
                                                error={mismatch ? t('acceptInvite.mismatch') : undefined}
                                                onChange={(e) => setConfirm(e.currentTarget.value)} />
                                 <Button type="submit" loading={saving}
-                                        disabled={password.length < MIN_PASSWORD || password !== confirm}>
+                                        disabled={!passwordOk || password !== confirm}>
                                     {t('acceptInvite.submit')}
                                 </Button>
                                 <Anchor component={Link} to="/login" size="sm">{t('acceptInvite.haveAccount')}</Anchor>

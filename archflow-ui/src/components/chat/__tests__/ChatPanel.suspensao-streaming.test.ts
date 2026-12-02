@@ -26,7 +26,7 @@ const apiMock = vi.hoisted(() => ({
 }))
 
 /** Stream falso: guarda o listener para o teste empurrar eventos como o SSE faria. */
-const streams = vi.hoisted(() => [] as { emit: (evt: unknown) => void }[])
+const streams = vi.hoisted(() => [] as { emit: (evt: unknown) => void; status: (s: string) => void }[])
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),
@@ -36,8 +36,14 @@ vi.mock('../../../services/event-stream', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../services/event-stream')>()
   class FakeStream {
     private listeners: ((evt: unknown) => void)[] = []
-    constructor() { streams.push({ emit: (evt) => this.listeners.forEach((l) => l(evt)) }) }
-    onStatus() { return () => {} }
+    private statusListeners: ((s: string) => void)[] = []
+    constructor() {
+      streams.push({
+        emit: (evt) => this.listeners.forEach((l) => l(evt)),
+        status: (st) => this.statusListeners.forEach((l) => l(st)),
+      })
+    }
+    onStatus(l: (s: string) => void) { this.statusListeners.push(l); return () => {} }
     onEvent(l: (evt: unknown) => void) { this.listeners.push(l); return () => {} }
     open() {}
     close() {}
@@ -365,4 +371,27 @@ describe('ChatPanel — conversa cancelada não aceita novos turnos (RCHFLW-194)
       expect(ui.queryByText('Submit Ticket')).toBeNull()
       expect(messageInput().placeholder).toBe('chat.cancelledPlaceholder')
     })
+})
+
+describe('ChatPanel — resposta perdida no stream (RCHFLW-242)', () => {
+  it('a rede cai durante a resposta: ao reconectar, o histórico traz a resposta e o campo destrava', async () => {
+    apiMock.getConversation.mockResolvedValue(record('ACTIVE'))
+    await render()
+    await act(async () => { fireEvent.change(messageInput(), { target: { value: 'Quantas falharam?' } }) })
+    await act(async () => { fireEvent.keyDown(messageInput(), { key: 'Enter' }) })
+    await emit(event('chat', 'start'))
+    expect(messageInput().disabled).toBe(true)
+
+    // O chat/end passou enquanto o stream estava fora; a resposta já está gravada no servidor.
+    apiMock.getMessages.mockResolvedValue([
+      { id: 'm1', role: 'system', content: 'Conversa iniciada', timestamp: '2026-11-24T10:00:00Z' },
+      { id: 'm2', role: 'user', content: 'Quantas falharam?', timestamp: '2026-11-24T10:00:01Z' },
+      { id: 'm3', role: 'assistant', content: 'Duas falharam hoje.', timestamp: '2026-11-24T10:00:05Z' },
+    ])
+    await act(async () => { streams[streams.length - 1].status('reconnecting') })
+    await act(async () => { streams[streams.length - 1].status('open') })
+
+    await waitFor(() => expect(within(container).getByText('Duas falharam hoje.')).toBeTruthy())
+    expect(messageInput().disabled).toBe(false)
+  })
 })

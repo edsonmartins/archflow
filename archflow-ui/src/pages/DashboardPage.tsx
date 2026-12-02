@@ -34,12 +34,17 @@ export default function DashboardPage() {
     const canCreate = usePermissions()('workflow:create');
     const { t, i18n } = useTranslation();
     const locale = i18n.resolvedLanguage ?? i18n.language;
-    const { workflows, executions, loading, error, fetchWorkflows, fetchExecutions } = useWorkflowStore();
+    const { workflows, executions, loading, workflowsStatus, executionsStatus, fetchWorkflows, fetchExecutions }
+        = useWorkflowStore();
     // RCHFLW-199: com a API fora, a falha virava "vazio" — "Nenhuma falha — tudo certo" e "Nenhuma execução
-    // ainda". O erro do store (o mesmo que a lista de fluxos mostra) troca os números por "—" e avisa.
-    const unavailable = error != null;
+    // ainda". Cada lista com o próprio estado (RCHFLW-266): só /executions falhando não apaga os números de fluxos.
+    const workflowsUnavailable = workflowsStatus === 'failed';
+    // Ainda carregando (QA8 CP-01): o cartão mostrava "0" e "0 workflows no seu workspace", como se fosse zero.
+    const workflowsPending = workflowsStatus === 'idle' || workflowsStatus === 'loading';
+    const unavailable = executionsStatus === 'failed';
     const { impersonating, currentRole } = useTenantStore();
-    const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
+    // undefined = carregando; null = a contagem falhou. O atalho dizia "0 solicitações" nos dois casos (QA8).
+    const [pendingApprovals, setPendingApprovals] = useState<number | null | undefined>(undefined);
 
     useEffect(() => {
         fetchWorkflows();
@@ -114,7 +119,7 @@ export default function DashboardPage() {
                 }
             />
 
-            {unavailable && (
+            {(unavailable || workflowsUnavailable) && (
                 <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}
                        title={t('dashboard.loadFailedTitle')} data-testid="dashboard-load-failed">
                     {t('dashboard.loadFailed')}
@@ -124,14 +129,15 @@ export default function DashboardPage() {
             <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
                 <StatCard
                     label={t('dashboard.stats.workflows')}
-                    value={unavailable ? '—' : workflows.length}
+                    value={workflowsUnavailable || workflowsPending ? '—' : workflows.length}
                     icon={IconTopologyRing}
                     accent="blue"
-                    hint={unavailable ? t('dashboard.hints.unavailable') : t('dashboard.hints.workflows', { count: publishedWorkflows })}
+                    hint={workflowsUnavailable ? t('dashboard.hints.unavailable') : workflowsPending ? t('common.loading')
+                        : t('dashboard.hints.workflows', { count: publishedWorkflows })}
                 />
                 <StatCard
                     label={t('dashboard.stats.published')}
-                    value={unavailable ? '—' : publishedWorkflows}
+                    value={workflowsUnavailable ? '—' : publishedWorkflows}
                     icon={IconBolt}
                     accent="teal"
                     hint={t('dashboard.hints.published')}
@@ -152,7 +158,7 @@ export default function DashboardPage() {
                     color={pendingApprovals ? 'orange' : undefined}
                     icon={IconShieldCheck}
                     accent="amber"
-                    hint={t('dashboard.hints.pendingApprovals')}
+                    hint={pendingApprovals === null ? t('dashboard.hints.unavailable') : t('dashboard.hints.pendingApprovals')}
                 />
             </SimpleGrid>
 
@@ -197,7 +203,8 @@ export default function DashboardPage() {
                         icon={<IconTopologyRing size={20} />}
                         color="archBlue"
                         title={t('dashboard.shortcuts.workflows')}
-                        description={unavailable ? t('dashboard.hints.unavailable')
+                        description={workflowsUnavailable ? t('dashboard.hints.unavailable')
+                            : workflowsPending ? t('common.loading')
                             : t('dashboard.shortcuts.workflowsHint', { count: workflows.length })}
                         onClick={() => navigate('/workflows')}
                         testId="dashboard-workflows"
@@ -206,7 +213,9 @@ export default function DashboardPage() {
                         icon={<IconShieldCheck size={20} />}
                         color="orange"
                         title={t('dashboard.shortcuts.approvals')}
-                        description={t('dashboard.shortcuts.approvalsHint', { count: pendingApprovals ?? 0 })}
+                        description={pendingApprovals === null ? t('dashboard.hints.unavailable')
+                            : pendingApprovals === undefined ? t('common.loading')
+                            : t('dashboard.shortcuts.approvalsHint', { count: pendingApprovals })}
                         onClick={() => navigate('/approvals')}
                         testId="dashboard-approvals"
                     />

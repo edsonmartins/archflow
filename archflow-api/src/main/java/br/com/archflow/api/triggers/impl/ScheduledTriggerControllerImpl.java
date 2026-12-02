@@ -177,6 +177,7 @@ public class ScheduledTriggerControllerImpl implements ScheduledTriggerControlle
             id = "trg-" + UUID.randomUUID().toString().substring(0, 8);
         }
         validar(incoming.name(), incoming.cronExpression(), incoming.agentId(), true, true);
+        conferirTamanho("tenantId", incoming.tenantId(), MAX_TENANT_LENGTH);
 
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         ScheduledTriggerDto stored = new ScheduledTriggerDto(
@@ -217,6 +218,7 @@ public class ScheduledTriggerControllerImpl implements ScheduledTriggerControlle
         validar(name, incoming.cronExpression(), incoming.agentId(),
                 !pausado || !Objects.equals(incoming.cronExpression(), existing.cronExpression()),
                 !pausado || !Objects.equals(incoming.agentId(), existing.agentId()));
+        conferirTamanho("tenantId", incoming.tenantId(), MAX_TENANT_LENGTH);
 
         ScheduledTriggerDto config = new ScheduledTriggerDto(
                 id, name, incoming.cronExpression(), incoming.tenantId(), incoming.agentId(), incoming.payload(),
@@ -340,6 +342,21 @@ public class ScheduledTriggerControllerImpl implements ScheduledTriggerControlle
 
     // ── Internals ────────────────────────────────────────────────────
 
+    /** As colunas de {@code scheduled_triggers} (V6_15): nome, cron e agente VARCHAR(255); tenant VARCHAR(128). */
+    static final int MAX_TEXT_LENGTH = 255;
+    static final int MAX_TENANT_LENGTH = 128;
+
+    /**
+     * Recusa (400, com código) o campo maior que a coluna. Sem isto, só o store JDBC recusava, no INSERT, com a
+     * mensagem do banco em inglês — e o store em memória aceitava (QA8, RCHFLW-253).
+     */
+    private static void conferirTamanho(String campo, String valor, int maximo) {
+        if (valor != null && valor.length() > maximo) {
+            throw new TriggerRejectedException(TriggerRejectedException.FIELD_TOO_LONG,
+                    campo + " is too long: " + valor.length() + " characters (max " + maximo + ")");
+        }
+    }
+
     private static IllegalArgumentException naoEncontrado(String id) {
         return new IllegalArgumentException("Trigger not found: " + id);
     }
@@ -359,6 +376,9 @@ public class ScheduledTriggerControllerImpl implements ScheduledTriggerControlle
         if (name == null || name.isBlank()) {
             throw new TriggerRejectedException(TriggerRejectedException.NAME_REQUIRED, "name is required");
         }
+        conferirTamanho("name", name, MAX_TEXT_LENGTH);
+        conferirTamanho("cronExpression", cron, MAX_TEXT_LENGTH);
+        conferirTamanho("agentId", agentId, MAX_TEXT_LENGTH);
         if (cron == null || cron.isBlank()) {
             throw new TriggerRejectedException(TriggerRejectedException.CRON_INVALID, "cronExpression is required");
         }

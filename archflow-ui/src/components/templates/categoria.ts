@@ -82,6 +82,26 @@ function semAcento(texto: string): string {
 }
 
 /**
+ * Nome, resumo e descrição do modelo no idioma da tela. Os do pacote e os do servidor (SPI) vêm em inglês e a galeria
+ * em português os mostrava assim (QA8 RCHFLW-254). A tradução é por id (`templates.catalogo.<id>`); um modelo sem
+ * tradução segue com o texto como veio. Os do servidor não têm descrição própria — ela é o resumo.
+ */
+export function textosDoModelo(tpl: WorkflowTemplate, t: TFunction): { nome: string; resumo: string; descricao: string } {
+    const traduz = (campo: string): string | undefined => {
+        const chave = `templates.catalogo.${tpl.id}.${campo}`
+        const texto = t(chave, { defaultValue: '' })
+        return texto && texto !== chave ? texto : undefined
+    }
+    const resumo = traduz('summary') ?? tpl.summary ?? ''
+    return {
+        nome: traduz('name') ?? tpl.name,
+        resumo,
+        descricao: traduz('description')
+            ?? (tpl.description && tpl.description !== tpl.summary ? tpl.description : resumo),
+    }
+}
+
+/**
  * O card corresponde à busca? Além de nome, resumo e tags, compara os rótulos que o card mostra — a
  * categoria e a complexidade, no idioma da tela. Antes "atendimento", "pesquisa" ou "Código" davam "nenhum
  * modelo corresponde" para cards que exibiam exatamente esse rótulo (RCHFLW-195 item 14).
@@ -89,9 +109,13 @@ function semAcento(texto: string): string {
 export function templateCombinaComBusca(tpl: WorkflowTemplate, busca: string, t: TFunction): boolean {
     const q = semAcento(busca.trim())
     if (!q) return true
+    const traduzidos = textosDoModelo(tpl, t)
     const textos = [
         tpl.name ?? '',
         tpl.summary ?? '',
+        // O que o card mostra (pt-BR) e o original: quem busca "support" ainda acha o SAC.
+        traduzidos.nome,
+        traduzidos.resumo,
         ...(tpl.tags ?? []),
         categoriaVisivel(tpl.category, t).rotulo,
         rotuloDaComplexidade(tpl.complexity, t),

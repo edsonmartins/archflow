@@ -139,12 +139,28 @@ public class TenantControllerImpl implements TenantController {
         return new TenantStatsDto((int) active, (int) trial, execToday, tokensMonth, impersonationEnabled);
     }
 
+    private static final java.util.regex.Pattern TENANT_ID =
+            java.util.regex.Pattern.compile("[A-Za-z0-9_][A-Za-z0-9_-]{0,63}");
+    /** A mesma forma mínima do convite (WorkspaceUserService): algo@algo.algo, sem espaços, até 254. */
+    private static final java.util.regex.Pattern EMAIL =
+            java.util.regex.Pattern.compile("(?=.{3,254}$)[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+
     @Override
     public TenantDto createTenant(CreateTenantRequest request) {
         // Sem id não há chave no cadastro: o put no ConcurrentHashMap lançava NPE e a resposta era um 500
         // sem explicação (RCHFLW-193). IllegalArgumentException é o 400 do GlobalExceptionHandler.
         if (request == null || request.tenantId() == null || request.tenantId().isBlank()) {
             throw new IllegalArgumentException("tenantId is required");
+        }
+        // O id vira cabeçalho, chave de cache, prefixo de dados e parâmetro de URL: "Loja Beta!" era aceito
+        // (RCHFLW-241). Letras sem acento, dígitos, _ e -, até 64.
+        if (!TENANT_ID.matcher(request.tenantId()).matches()) {
+            throw new IllegalArgumentException("tenantId must use only letters, digits, '_' or '-' (max 64): "
+                    + request.tenantId());
+        }
+        if (request.adminEmail() != null && !request.adminEmail().isBlank()
+                && !EMAIL.matcher(request.adminEmail().trim()).matches()) {
+            throw new IllegalArgumentException("Invalid admin e-mail: " + request.adminEmail().trim());
         }
         log.info("Creating tenant: {} ({})", request.name(), request.tenantId());
         var limits = request.limits() != null ? request.limits() : planDefaults.apply(request.plan())

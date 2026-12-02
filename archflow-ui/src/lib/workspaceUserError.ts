@@ -12,12 +12,14 @@ import { mensagemDoErro } from './errorMessage'
 
 /** O mesmo mínimo que o backend confere (`WorkspaceUserService.MIN_PASSWORD_LENGTH`). */
 export const MIN_INVITE_PASSWORD = 8
+/** O máximo, em bytes UTF-8, que o backend aceita (`PasswordService.MAX_PASSWORD_BYTES`, limite do BCrypt). */
+export const MAX_INVITE_PASSWORD_BYTES = 72
 
 /** Os códigos de `WorkspaceUserException.Code` — os que têm frase traduzida. */
 const CODES = new Set([
   'BODY_REQUIRED', 'EMAIL_INVALID', 'ROLE_UNKNOWN', 'USER_EXISTS', 'USER_NOT_FOUND', 'SELF_ROLE_CHANGE',
   'SELF_REMOVE', 'INVITATION_PENDING', 'INVITATION_ALREADY_ACCEPTED', 'INVITATION_INVALID',
-  'INVITATION_EXPIRED', 'PASSWORD_TOO_SHORT', 'INVITATION_ALREADY_SENT',
+  'INVITATION_EXPIRED', 'PASSWORD_TOO_SHORT', 'INVITATION_ALREADY_SENT', 'PASSWORD_TOO_LONG',
 ])
 
 type Traduzir = (chave: string, opcoes?: Record<string, unknown>) => string
@@ -30,6 +32,6 @@ export function codigoDoErro(erro: unknown): string | null {
 
 export function mensagemDeUsuarioDoWorkspace(erro: unknown, t: Traduzir, fallback = ''): string {
   const code = codigoDoErro(erro)
-  if (code && CODES.has(code)) return t(`workspaceUserErrors.${code}`, { min: MIN_INVITE_PASSWORD })
+  if (code && CODES.has(code)) return t(`workspaceUserErrors.${code}`, { min: MIN_INVITE_PASSWORD, max: MAX_INVITE_PASSWORD_BYTES })
   return mensagemDoErro(erro, fallback)
 }

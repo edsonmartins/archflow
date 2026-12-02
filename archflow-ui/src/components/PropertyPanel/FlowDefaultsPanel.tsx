@@ -156,6 +156,7 @@ export function FlowDefaultsPanel({ readOnly = false }: { readOnly?: boolean } =
             placeholder={f('modelDefault')}
             onChange={patchNumber('maxTokens')}
             min={1}
+            allowDecimal={false} /* tokens são inteiros (QA8 ED-19: "12,7" gravava 12.7) */
             step={256}
             size="xs"
             styles={FIELD_STYLES}

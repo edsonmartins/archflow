@@ -1,0 +1,36 @@
+/**
+ * As recusas do servidor que chegam em inglês às telas em português (RCHFLW-266, sobra do RCHFLW-213): o backend
+ * responde a frase pronta para clientes de API, e as telas de tenants, do workspace e do laboratório a mostravam
+ * como veio. Aqui as frases conhecidas viram a do idioma da UI; qualquer outra segue como chegou.
+ */
+type Traduzir = (chave: string, opcoes?: Record<string, unknown>) => string
+
+const REGRAS: { padrao: RegExp; chave: string; campos?: string[] }[] = [
+    { padrao: /^Tenant not found: (.+)$/, chave: 'serverErrors.tenantNotFound', campos: ['id'] },
+    { padrao: /^The default tenant \((.+)\) cannot be suspended$/, chave: 'serverErrors.defaultNotSuspendable',
+      campos: ['id'] },
+    { padrao: /^tenantId is required$/, chave: 'serverErrors.tenantIdRequired' },
+    { padrao: /^Tenant (.+) is suspended$/, chave: 'serverErrors.tenantSuspended', campos: ['id'] },
+    { padrao: /^Administration endpoints require the ADMIN role$/, chave: 'serverErrors.adminOnly' },
+    // O 503 do login com o banco de usuários fora (JwtAuthenticationFilter).
+    { padrao: /^Authentication is temporarily unavailable/, chave: 'serverErrors.authUnavailable' },
+    { padrao: /^This action requires the permission (\S+), which the current roles/, chave:
+        'serverErrors.requiresPermission', campos: ['permission'] },
+]
+
+export function traduzirRecusa(mensagem: string, t: Traduzir): string {
+    const texto = mensagem.trim()
+    for (const regra of REGRAS) {
+        const m = regra.padrao.exec(texto)
+        if (!m) continue
+        const opcoes = Object.fromEntries((regra.campos ?? []).map((campo, i) => [campo, m[i + 1]]))
+        return t(regra.chave, opcoes)
+    }
+    return mensagem
+}
+
+/** A frase de um erro qualquer, traduzida quando é uma recusa conhecida; sem frase, o `fallback`. */
+export function mensagemTraduzida(erro: unknown, t: Traduzir, fallback: string): string {
+    if (erro instanceof Error && erro.message) return traduzirRecusa(erro.message, t)
+    return fallback
+}

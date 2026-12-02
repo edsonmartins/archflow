@@ -1,0 +1,30 @@
+/** RCHFLW-266: recusas do servidor em inglês nas telas em português. */
+import { describe, it, expect } from 'vitest'
+import { traduzirRecusa, mensagemTraduzida } from '../serverMessages'
+import ptBR from '../../i18n/locales/pt-BR.json'
+
+const t = (k: string, o?: Record<string, unknown>) => `${k}${o && Object.keys(o).length ? JSON.stringify(o) : ''}`
+
+describe('traduzirRecusa', () => {
+  it('as frases conhecidas viram chaves, com os valores', () => {
+    expect(traduzirRecusa('Tenant not found: nao-existe', t)).toBe('serverErrors.tenantNotFound{"id":"nao-existe"}')
+    expect(traduzirRecusa('The default tenant (default) cannot be suspended', t))
+      .toBe('serverErrors.defaultNotSuspendable{"id":"default"}')
+    expect(traduzirRecusa('Administration endpoints require the ADMIN role', t)).toBe('serverErrors.adminOnly')
+    expect(traduzirRecusa('This action requires the permission workflow:execute, which the current roles [VIEWER] '
+      + 'do not grant', t)).toBe('serverErrors.requiresPermission{"permission":"workflow:execute"}')
+    expect(traduzirRecusa('Authentication is temporarily unavailable', t)).toBe('serverErrors.authUnavailable')
+  })
+
+  it('o resto segue como veio; sem frase, o fallback', () => {
+    expect(traduzirRecusa('disk full', t)).toBe('disk full')
+    expect(mensagemTraduzida({}, t, 'falhou')).toBe('falhou')
+  })
+
+  it('toda chave existe no pt-BR', () => {
+    for (const k of ['tenantNotFound', 'defaultNotSuspendable', 'tenantIdRequired', 'tenantSuspended', 'adminOnly',
+      'requiresPermission', 'authUnavailable']) {
+      expect((ptBR as any).serverErrors[k], k).toBeTruthy()
+    }
+  })
+})

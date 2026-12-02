@@ -1,12 +1,17 @@
 package br.com.archflow.api.web.linktor;
 
 import br.com.archflow.api.linktor.LinktorFalso;
+import br.com.archflow.api.linktor.LinktorHttpClient;
+import br.com.archflow.api.linktor.dto.LinktorConfigDto;
+import br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -99,5 +104,20 @@ class SpringLinktorInboxControllerTest {
         JsonNode corpo = json.readTree(r.getResponse().getContentAsString());
         assertThat(corpo.get("linktorStatus").asInt()).isEqualTo(403);
         assertThat(corpo.get("error").asText()).contains("/users").contains("403");
+    }
+
+    /** A tela traduz pelo código, em vez de procurar "disabled" na frase em inglês (QA8). */
+    @ParameterizedTest(name = "ligada={0}, url=\"{1}\" → {2}")
+    @CsvSource({"false,http://localhost:9/api/v1,LINKTOR_DISABLED", "true,'',LINKTOR_NOT_CONFIGURED"})
+    @DisplayName("integração desligada ou sem URL: 503 com o código da situação")
+    void indisponivelTemCodigo(boolean ligada, String url, String codigo) throws Exception {
+        MockMvc semLinktor = MockMvcBuilders.standaloneSetup(new SpringLinktorInboxController(new LinktorHttpClient(
+                new LinktorConfigControllerImpl(new LinktorConfigDto(ligada, url, "k", "", "", 5))))).build();
+
+        MvcResult r = semLinktor.perform(get("/api/admin/linktor/inbox/conversations")).andReturn();
+
+        assertThat(r.getResponse().getStatus()).isEqualTo(503);
+        assertThat(json.readTree(r.getResponse().getContentAsString()).path("code").asText()).isEqualTo(codigo);
+        assertThat(linktor.recebidas()).isEmpty();
     }
 }

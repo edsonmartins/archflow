@@ -69,7 +69,8 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
         // MCP cair fora da allow-list, o StdioClientTransport rejeitaria mais
         // tarde com SecurityException e o fluxo morreria em runtime sem o
         // operador saber por quê.
-        if (incoming.enabled() && incoming.mcpCommand() != null && !incoming.mcpCommand().isBlank()) {
+        // Também com a integração desligada (QA8 OB-18): o comando proibido era guardado e só recusado ao religar.
+        if (incoming.mcpCommand() != null && !incoming.mcpCommand().isBlank()) {
             String[] argv = incoming.mcpCommand().trim().split("\\s+");
             try {
                 McpCommandPolicy.validateCommand(argv);
@@ -82,6 +83,7 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
                 throw new IllegalArgumentException(e.getMessage(), e);
             }
         }
+        validarUrlBase(incoming.enabled(), incoming.apiBaseUrl());
         String tenantId = TenantContext.currentTenantId();
         LinktorConfigDto next = byTenant.compute(tenantId, (k, prev) -> {
             LinktorConfigDto previous = prev != null ? prev : initial;
@@ -131,7 +133,35 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
     private static String preserveIfMasked(String incoming, String previous) {
         if (incoming == null) return previous;
         if (incoming.isBlank()) return "";
-        if (LinktorConfigDto.isMasked(incoming)) return previous;
+        if (LinktorConfigDto.isMaskOf(incoming, previous)) return previous;
         return incoming;
+    }
+
+    /**
+     * A URL base do Linktor (QA8 OB-17/18): "localhost:8081/api/v1" (sem esquema), com espaço ou com 2000 caracteres
+     * era gravada sem aviso e só falhava no Inbox, com "invalid URI scheme localhost" ou um 500. Ligada, a integração
+     * exige http(s)://host; desligada, uma URL vazia é aceita (é o "ainda não configurei").
+     */
+    static void validarUrlBase(boolean ligada, String url) {
+        if (url == null || url.isBlank()) {
+            if (ligada) {
+                throw new IllegalArgumentException("Linktor base URL is required when the integration is enabled");
+            }
+            return;
+        }
+        String valor = url.trim();
+        if (valor.length() > 2048) {
+            throw new IllegalArgumentException("Linktor base URL is too long (max 2048 characters)");
+        }
+        try {
+            java.net.URI uri = new java.net.URI(valor);
+            String esquema = uri.getScheme();
+            if (esquema == null || !(esquema.equalsIgnoreCase("http") || esquema.equalsIgnoreCase("https"))
+                    || uri.getHost() == null) {
+                throw new IllegalArgumentException("Linktor base URL must be http(s)://host[:port]/path: " + valor);
+            }
+        } catch (java.net.URISyntaxException e) {
+            throw new IllegalArgumentException("Linktor base URL is not a valid URL: " + valor, e);
+        }
     }
 }

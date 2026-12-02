@@ -53,10 +53,24 @@ public class KnowledgeService {
         this.extractors = extractors;
     }
 
+    /** O tamanho da coluna {@code knowledge_bases.name}. */
+    public static final int MAX_BASE_NAME = 255;
+
     public KnowledgeBase createBase(String tenantId, String workspaceId, String name) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("name cannot be blank");
+        String nome = name.trim();
+        // QA8 KN-12: 300 caracteres estouravam a coluna (500); e o mesmo nome (sem diferenciar maiúsculas) gerava
+        // bases indistinguíveis na lista e no seletor dos nós e dos modelos.
+        if (nome.length() > MAX_BASE_NAME) {
+            throw new IllegalArgumentException("name must have at most " + MAX_BASE_NAME + " characters");
+        }
+        boolean repetido = repository.listBases(tenantId).stream()
+                .anyMatch(b -> b.name() != null && b.name().trim().equalsIgnoreCase(nome));
+        if (repetido) {
+            throw new IllegalStateException("A knowledge base named '" + nome + "' already exists");
+        }
         return repository.saveBase(new KnowledgeBase(
-                "kb-" + UUID.randomUUID(), tenantId, workspaceId, name.trim(), Instant.now()));
+                "kb-" + UUID.randomUUID(), tenantId, workspaceId, nome, Instant.now()));
     }
 
     public List<KnowledgeBase> bases(String tenantId) {

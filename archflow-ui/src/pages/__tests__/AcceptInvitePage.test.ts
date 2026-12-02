@@ -12,6 +12,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { MantineProvider } from '@mantine/core'
 
 const acceptMock = vi.hoisted(() => vi.fn())
+const statusMock = vi.hoisted(() => vi.fn(async () => 'VALID'))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -19,7 +20,7 @@ vi.mock('react-i18next', () => ({
     i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' },
   }),
 }))
-vi.mock('../../services/admin-api', () => ({ acceptInvitation: acceptMock }))
+vi.mock('../../services/admin-api', () => ({ acceptInvitation: acceptMock, invitationStatus: statusMock }))
 vi.mock('../../components/layout/LanguageSwitcher', () => ({ default: () => null }))
 
 import AcceptInvitePage from '../AcceptInvitePage'
@@ -29,6 +30,7 @@ let container: HTMLDivElement
 
 beforeEach(() => {
   vi.clearAllMocks()
+  statusMock.mockResolvedValue('VALID')
   ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
   window.matchMedia ??= ((q: string) => ({
     matches: false, media: q, onchange: null,
@@ -129,5 +131,28 @@ describe('AcceptInvitePage', () => {
     await render('/accept-invite?token=abc')
 
     expect(byTestId('accept-invite-page')!.classList.contains('af-login--single')).toBe(true)
+  })
+})
+
+describe('AcceptInvitePage — RCHFLW-241', () => {
+  it('link já usado: avisa ao abrir, sem mostrar o formulário de senha', async () => {
+    statusMock.mockResolvedValue('INVALID')
+    await render('/accept-invite?token=u-1.segredo')
+    await act(async () => { await Promise.resolve() })
+
+    expect(byTestId('accept-invite-error')!.textContent).toBe('acceptInvite.linkUsed')
+    expect(document.body.querySelector('input[type="password"]')).toBeNull()
+    expect(statusMock).toHaveBeenCalledWith('u-1.segredo')
+  })
+
+  it('senha só de espaços: o botão fica desabilitado e diz por quê', async () => {
+    await render('/accept-invite?token=u-1.segredo')
+    const [pw, conf] = Array.from(document.body.querySelectorAll('input[type="password"]')) as HTMLInputElement[]
+    await type(pw, '        ')
+    await type(conf, '        ')
+
+    const botao = Array.from(document.body.querySelectorAll('button[type="submit"]'))[0] as HTMLButtonElement
+    expect(botao.disabled).toBe(true)
+    expect(document.body.textContent).toContain('acceptInvite.blank')
   })
 })

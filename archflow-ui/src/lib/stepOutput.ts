@@ -38,6 +38,11 @@ export const NOT_EXECUTED = 'NOT_EXECUTED'
 /** Linha do detalhe da execução: o registro, o nome do nó e se ele de fato rodou. */
 export interface StepRow extends StepRecord {
   label?: string
+  /**
+   * O tipo do nó no documento, em minúsculas ("llm-chat", "approval") — o que o canvas mostra. O `type` do
+   * registro é o StepType do motor (CUSTOM, TOOL…), que não diz nada a quem lê (QA8, RCHFLW-253).
+   */
+  nodeType?: string
   notExecuted?: boolean
 }
 
@@ -98,6 +103,14 @@ function labelOf(step: RawWorkflowStep): string | undefined {
   return undefined
 }
 
+/** O tipo do nó como o canvas o conhece: componentId, senão o type (o designer grava o type em maiúsculas). */
+function nodeTypeOf(step: RawWorkflowStep): string | undefined {
+  for (const candidate of [step.componentId, step.type]) {
+    if (typeof candidate === 'string' && candidate.trim() !== '') return candidate.trim().toLowerCase()
+  }
+  return undefined
+}
+
 /**
  * Junta os registros da execução com os passos do documento: cada registro ganha o nome do nó, e
  * (quando `includeNotExecuted`) os passos do fluxo sem registro entram no fim como "Não executado" —
@@ -112,15 +125,19 @@ export function buildStepRows(
 ): StepRow[] {
   const docSteps = Array.isArray(workflowSteps) ? (workflowSteps as RawWorkflowStep[]) : []
   const labels = new Map<string, string>()
+  const nodeTypes = new Map<string, string>()
   for (const step of docSteps) {
-    const label = step && typeof step.id === 'string' ? labelOf(step) : undefined
-    if (label) labels.set(step.id as string, label)
+    if (!step || typeof step.id !== 'string') continue
+    const label = labelOf(step)
+    if (label) labels.set(step.id, label)
+    const nodeType = nodeTypeOf(step)
+    if (nodeType) nodeTypes.set(step.id, nodeType)
   }
 
   const rows: StepRow[] = records
     .slice()
     .sort((a, b) => (a.stepIndex ?? 0) - (b.stepIndex ?? 0))
-    .map((record) => ({ ...record, label: labels.get(record.stepId) }))
+    .map((record) => ({ ...record, label: labels.get(record.stepId), nodeType: nodeTypes.get(record.stepId) }))
 
   if (includeNotExecuted) {
     const recorded = new Set(records.map((r) => r.stepId))
@@ -128,7 +145,8 @@ export function buildStepRows(
       if (!step || typeof step.id !== 'string' || recorded.has(step.id)) continue
       // Nota, quadro e separador não são passos: o motor nem os vê, então não "deixaram de executar".
       if (isAnnotationStep(step)) continue
-      rows.push({ stepId: step.id, status: NOT_EXECUTED, label: labels.get(step.id), notExecuted: true })
+      rows.push({ stepId: step.id, status: NOT_EXECUTED, label: labels.get(step.id),
+        nodeType: nodeTypes.get(step.id), notExecuted: true })
     }
   }
   return rows

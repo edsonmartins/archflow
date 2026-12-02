@@ -66,6 +66,28 @@ class ScheduledTriggerControllerImplTest {
     }
 
     @Test
+    @DisplayName("nome, cron, agente ou tenant maior que a coluna é recusado com código (QA8, RCHFLW-253)")
+    void rejectsTooLongFields() {
+        String longo = "n".repeat(256);
+        assertThatThrownBy(() -> controller.create(new ScheduledTriggerDto(
+                null, longo, "0 0 2 * * ?", "t", "a", null, true, null, null, null, null)))
+                .isInstanceOfSatisfying(ScheduledTriggerController.TriggerRejectedException.class, e ->
+                        assertThat(e.code()).isEqualTo(
+                                ScheduledTriggerController.TriggerRejectedException.FIELD_TOO_LONG))
+                .hasMessageContaining("name");
+        assertThatThrownBy(() -> controller.create(new ScheduledTriggerDto(
+                null, "ok", "0 0 2 * * ?", "t".repeat(129), "a", null, true, null, null, null, null)))
+                .isInstanceOf(ScheduledTriggerController.TriggerRejectedException.class)
+                .hasMessageContaining("tenantId");
+        assertThat(controller.list()).isEmpty();
+
+        // No limite passa.
+        assertThat(controller.create(new ScheduledTriggerDto(
+                null, "n".repeat(255), "0 0 2 * * ?", "t".repeat(128), "a", null, true, null, null, null, null))
+                .name()).hasSize(255);
+    }
+
+    @Test
     @DisplayName("update preserves createdAt and re-schedules")
     void updateReschedules() {
         ScheduledTriggerDto orig = controller.create(new ScheduledTriggerDto(
