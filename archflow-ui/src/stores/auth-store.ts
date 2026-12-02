@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { authApi } from '../services/api';
+import { TOKEN_REFRESHED_EVENT } from '../lib/sessionEvents';
 import { useTenantStore, type UserRole } from './useTenantStore';
 import { onSessionEnded } from './workflow-store';
 
@@ -39,6 +40,20 @@ interface AuthState {
     isAuthenticated: () => boolean;
 }
 
+/**
+ * Token renovado (services/api): relê o `/auth/me`, para o papel trocado por um admin valer no menu e nas rotas
+ * de Administração sem F5 — o papel da UI só era lido no login e quando faltava o usuário (QA8, RCHFLW-251).
+ * Registrado antes do store; o callback só roda depois, numa renovação.
+ */
+if (typeof window !== 'undefined') {
+    window.addEventListener(TOKEN_REFRESHED_EVENT, () => {
+        const token = sessionStorage.getItem('archflow_token');
+        if (!token || !useAuthStore.getState().token) return;
+        useAuthStore.setState({ token });
+        void useAuthStore.getState().loadUser();
+    });
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
     user: null,
     token: sessionStorage.getItem('archflow_token'),
@@ -48,6 +63,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     login: async (username, password) => {
         set({ loading: true, error: null, errorCode: null });
+        // Entrar com outra conta encerra a anterior, como o Sair (QA8, RCHFLW-251): a sessão no servidor, a
+        // personificação, o papel e os fluxos em memória. Antes só os tokens eram trocados.
+        if (sessionStorage.getItem('archflow_token')) {
+            try {
+                await authApi.logout();
+            } catch {
+                // sessão anterior já vencida: nada a encerrar no servidor
+            }
+        }
+        sessionStorage.removeItem('archflow_token');
+        sessionStorage.removeItem('archflow_refresh_token');
+        useTenantStore.getState().exitImpersonation();
+        useTenantStore.getState().setRole('viewer');
+        sessionStorage.removeItem('archflow_role');
+        onSessionEnded();
+        set({ user: null, token: null });
         try {
             const { token, refreshToken } = await authApi.login(username, password);
             sessionStorage.setItem('archflow_token', token);

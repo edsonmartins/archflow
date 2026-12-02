@@ -1,12 +1,21 @@
 import { Text, Button } from '@mantine/core'
 import { IconFlag } from '@tabler/icons-react'
 import { Trans, useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { useTenantStore } from '../../stores/useTenantStore'
 
 export function ImpersonationBanner() {
   const { t } = useTranslation()
   const { impersonating, exitImpersonation } = useTenantStore()
+  const navigate = useNavigate()
   if (!impersonating) return null
+
+  // Sair só do estado deixava na tela os dados do tenant personificado, já sem a faixa (as telas carregam uma
+  // vez, ao abrir). De volta à lista de tenants, nada do tenant anterior fica à vista (QA8, RCHFLW-251).
+  const voltar = () => {
+    exitImpersonation()
+    navigate('/admin/tenants')
+  }
 
   return (
     <div
@@ -33,7 +42,8 @@ export function ImpersonationBanner() {
         size="xs"
         variant="subtle"
         color="orange"
-        onClick={() => exitImpersonation()}
+        onClick={voltar}
+        data-testid="impersonation-exit"
       >
         {t('admin.impersonation.back')}
       </Button>

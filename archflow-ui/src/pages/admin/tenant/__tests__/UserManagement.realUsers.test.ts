@@ -136,9 +136,9 @@ describe('UserManagement — usuários reais do workspace', () => {
   it('convidar envia o papel do backend e mostra o link de aceite uma vez', async () => {
     userApiMock.invite.mockResolvedValue({
       user: { id: 'user-2', name: 'viewer.teste@example.com', email: 'viewer.teste@example.com', role: 'VIEWER',
-        status: 'invited', lastAccessAt: null, invitationExpiresAt: '2026-11-28T12:00:00Z' },
+        status: 'invited', lastAccessAt: null, invitationExpiresAt: '2099-11-28T12:00:00Z' },
       invitationToken: 'user-2.SEGREDO',
-      expiresAt: '2026-11-28T12:00:00Z',
+      expiresAt: '2099-11-28T12:00:00Z',
     })
     await render()
     await fillInvite('viewer.teste@example.com', 'admin.tenant.users.roles.VIEWER')

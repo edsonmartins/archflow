@@ -5,9 +5,10 @@ import {
     IconAlertCircle, IconInfoCircle, IconArrowRight, IconSchema, IconShieldCheck, IconCoffee,
 } from '@tabler/icons-react';
 import { useEffect, useRef, useState, type FormEvent, type ComponentType } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../stores/auth-store';
+import { hasValidToken } from '../lib/sessaoAtiva';
 import LanguageSwitcher from '../components/layout/LanguageSwitcher';
 import brandLogo from '../assets/brand/logo-dark-bg.png';
 import brandMark from '../assets/brand/mark.png';
@@ -50,10 +51,20 @@ export default function LoginPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [logoutRequested]);
 
+    // Quem já tem sessão e abre o /login (favorito, "Ir para o login" do aceite de convite) vai para dentro, como
+    // o ProtectedRoute deixaria — antes via o formulário e, entrando com outra conta, trocava só os tokens
+    // (QA8, RCHFLW-251). Para entrar com outra conta, o Sair. Nunca durante a saída nem durante um login.
+    const sessaoAtiva = useAuthStore((s) => s.isAuthenticated()) && hasValidToken();
+    const [entrando, setEntrando] = useState(false);
+    if (sessaoAtiva && !logoutRequested && !saindo && !entrando) {
+        return <Navigate to={safeReturnTarget(searchParams.get(LOGIN_FROM_PARAM))} replace />;
+    }
+
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
         // O Enter num campo (ou o preenchimento automático) também submete; o botão desabilitado não basta.
         if (saindo) return;
+        setEntrando(true);
         try {
             await login(username, password);
             // De volta à página pedida antes do login (RCHFLW-188): o ProtectedRoute e o 401 da API mandam
@@ -61,6 +72,8 @@ export default function LoginPage() {
             navigate(safeReturnTarget(searchParams.get(LOGIN_FROM_PARAM)), { replace: true });
         } catch {
             // error is set in store
+        } finally {
+            setEntrando(false);
         }
     };
 

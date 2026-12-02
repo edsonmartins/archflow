@@ -221,4 +221,18 @@ class PasswordServiceTest {
 
         assertEquals(6, service.getCost());
     }
+
+    // QA8 (RCHFLW-251): o limite anunciado é o que o hash aceita de fato — nem um byte a mais, nem a menos.
+    @Test
+    void maxLength_isWhatHashAccepts() {
+        String noLimite = "a".repeat(PasswordService.MAX_PASSWORD_BYTES);
+        String acima = noLimite + "a";
+
+        assertTrue(PasswordService.fitsMaxLength(noLimite));
+        assertNotNull(passwordService.hash(noLimite));
+        assertFalse(PasswordService.fitsMaxLength(acima));
+        assertThrows(IllegalArgumentException.class, () -> passwordService.hash(acima));
+        // Conta bytes, não caracteres: "ç" ocupa dois.
+        assertFalse(PasswordService.fitsMaxLength("ç".repeat(37)));
+    }
 }

@@ -27,6 +27,7 @@
         "INVITATION_INVALID": "This invitation link is invalid or has already been used.",
         "INVITATION_EXPIRED": "This invitation has expired; ask the administrator for a new one.",
         "PASSWORD_TOO_SHORT": "The password must have at least {{min}} characters.",
+        "PASSWORD_TOO_LONG": "The password can have at most {{max}} bytes — about {{max}} unaccented characters (accented letters count as two).",
         "INVITATION_ALREADY_SENT": "This e-mail already has an invitation in this workspace (pending or expired). Revoke it in the list to generate a new link."
     },
     "usage": {
@@ -87,7 +88,8 @@
         "appName": "Archflow",
         "notFoundTitle": "Page not found",
         "notFoundHint": "This address does not exist or the page is no longer in the app. Check the link or go back to the start.",
-        "backHome": "Back to start"
+        "backHome": "Back to start",
+        "forbiddenRoute": "You do not have permission to open {{path}}. Ask an administrator for access."
     },
     "nav": {
         "workflows": "Workflows",
@@ -1569,6 +1571,7 @@
             },
             "users": {
                 "inviteExpires": "Invitation valid until {{when}}",
+                "inviteExpired": "Invitation expired on {{when}}",
                 "inviteCreated": "Invitation created for {{email}}",
                 "inviteLinkHint": "Send this link to the invited person. It is shown only now, works once and until {{when}}.",
                 "inviteNoEmail": "archflow does not send e-mail: after inviting, copy the acceptance link and send it to the person.",
@@ -1638,7 +1641,8 @@
                 "status": {
                     "disabled": "Disabled",
                     "active": "Active",
-                    "invited": "Invite pending"
+                    "invited": "Invite pending",
+                    "expired": "Invitation expired"
                 },
                 "form": {
                     "email": "Email",
@@ -1861,7 +1865,7 @@
         "credsCard": "Need credentials? Run BrainSentry locally: <code>docker compose -f brain-sentry/docker-compose.dev.yml up</code>"
     },
     "login": {
-        "errors": {"INVALID_CREDENTIALS": "Invalid username or password."},
+        "errors": {"INVALID_CREDENTIALS": "Invalid username or password. If you were invited and have not set a password yet, open the invitation link first."},
         "tagline": "Agent orchestration platform",
         "username": "Username",
         "usernamePlaceholder": "your-username",
