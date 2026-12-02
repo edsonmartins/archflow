@@ -34,10 +34,12 @@ export default function DashboardPage() {
     const canCreate = usePermissions()('workflow:create');
     const { t, i18n } = useTranslation();
     const locale = i18n.resolvedLanguage ?? i18n.language;
-    const { workflows, executions, loading, error, fetchWorkflows, fetchExecutions } = useWorkflowStore();
+    const { workflows, executions, loading, workflowsStatus, executionsStatus, fetchWorkflows, fetchExecutions }
+        = useWorkflowStore();
     // RCHFLW-199: com a API fora, a falha virava "vazio" — "Nenhuma falha — tudo certo" e "Nenhuma execução
-    // ainda". O erro do store (o mesmo que a lista de fluxos mostra) troca os números por "—" e avisa.
-    const unavailable = error != null;
+    // ainda". Cada lista com o próprio estado (RCHFLW-266): só /executions falhando não apaga os números de fluxos.
+    const workflowsUnavailable = workflowsStatus === 'failed';
+    const unavailable = executionsStatus === 'failed';
     const { impersonating, currentRole } = useTenantStore();
     const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
 
@@ -114,7 +116,7 @@ export default function DashboardPage() {
                 }
             />
 
-            {unavailable && (
+            {(unavailable || workflowsUnavailable) && (
                 <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}
                        title={t('dashboard.loadFailedTitle')} data-testid="dashboard-load-failed">
                     {t('dashboard.loadFailed')}
@@ -124,14 +126,14 @@ export default function DashboardPage() {
             <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
                 <StatCard
                     label={t('dashboard.stats.workflows')}
-                    value={unavailable ? '—' : workflows.length}
+                    value={workflowsUnavailable ? '—' : workflows.length}
                     icon={IconTopologyRing}
                     accent="blue"
-                    hint={unavailable ? t('dashboard.hints.unavailable') : t('dashboard.hints.workflows', { count: publishedWorkflows })}
+                    hint={workflowsUnavailable ? t('dashboard.hints.unavailable') : t('dashboard.hints.workflows', { count: publishedWorkflows })}
                 />
                 <StatCard
                     label={t('dashboard.stats.published')}
-                    value={unavailable ? '—' : publishedWorkflows}
+                    value={workflowsUnavailable ? '—' : publishedWorkflows}
                     icon={IconBolt}
                     accent="teal"
                     hint={t('dashboard.hints.published')}
@@ -197,7 +199,7 @@ export default function DashboardPage() {
                         icon={<IconTopologyRing size={20} />}
                         color="archBlue"
                         title={t('dashboard.shortcuts.workflows')}
-                        description={unavailable ? t('dashboard.hints.unavailable')
+                        description={workflowsUnavailable ? t('dashboard.hints.unavailable')
                             : t('dashboard.shortcuts.workflowsHint', { count: workflows.length })}
                         onClick={() => navigate('/workflows')}
                         testId="dashboard-workflows"

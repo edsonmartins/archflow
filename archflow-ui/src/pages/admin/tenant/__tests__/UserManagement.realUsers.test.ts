@@ -179,7 +179,8 @@ describe('UserManagement — usuários reais do workspace', () => {
     userApiMock.list.mockRejectedValue(new Error('Administration endpoints require the ADMIN role'))
     await render()
 
-    expect(byTestId('users-error')!.textContent).toContain('require the ADMIN role')
+    // A recusa conhecida do servidor vem traduzida, não em inglês (RCHFLW-266).
+    expect(byTestId('users-error')!.textContent).toContain('serverErrors.adminOnly')
     expect(byTestId('user-list')!.querySelectorAll('tbody tr')).toHaveLength(0)
   })
 })
