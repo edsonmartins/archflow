@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-    Alert, Badge, Box, Button, Group, NativeSelect, Paper, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput,
+    Alert, Anchor, Badge, Box, Button, Group, NativeSelect, Paper, SimpleGrid, Skeleton, Stack, Text, Textarea, TextInput,
     ThemeIcon,
 } from '@mantine/core'
 import {
     IconAlertTriangle, IconArrowLeft, IconCheck, IconChecks, IconCircleCheck, IconClock, IconHeadset, IconInfoCircle,
-    IconMessages, IconPlugConnectedX, IconSend, IconUser, IconUserShare,
+    IconMessages, IconPlugConnectedX, IconRobot, IconSend, IconUser, IconUserShare,
 } from '@tabler/icons-react'
 import { notifications } from '@mantine/notifications'
 import {
@@ -65,6 +65,17 @@ export default function LinktorConversationPage() {
     // 'recusado' = a chave autentica mas não tem papel admin/owner (403); 'credenciais' = o Linktor não
     // aceitou a chave (401). Outra string é a mensagem de uma falha qualquer.
     const [operadoresFalha, setOperadoresFalha] = useState<'recusado' | 'credenciais' | string | null>(null)
+    // Estado de conexão dos canais (RCHFLW-249): com a ponte do WhatsApp parada, a tela aceitava a resposta e a deixava
+    // "Enviando" para sempre, sem dizer que o canal estava fora. Falha ao ler os canais: sem aviso (não inventa).
+    const [conexoes, setConexoes] = useState<Record<string, string | null>>({})
+    useEffect(() => {
+        linktorInboxApi.listChannels()
+            .then(cs => setConexoes(Object.fromEntries(cs.map(c => [c.id, c.conexao]))))
+            .catch(() => {})
+    }, [])
+    // Agora, para medir há quanto tempo uma mensagem está pendente; atualiza com a releitura da conversa.
+    const [agora, setAgora] = useState(() => Date.now())
+    useEffect(() => { setAgora(Date.now()) }, [messages])
 
     const load = async () => {
         setLoading(true); setError(null)
@@ -107,15 +118,20 @@ export default function LinktorConversationPage() {
             })
     }, [])
 
-    const status = useMemo(() => conv ? conv.status : 'open', [conv])
+    // Sem a conversa carregada (não existe, ou o Linktor fora do ar) não há status: antes caía em "aberta", com
+    // resposta e Resolver habilitados para uma conversa que não existe (RCHFLW-249).
+    const status = useMemo(() => conv ? conv.status : null, [conv])
+    const carregada = conv !== null
+    const conexaoDoCanal = conv?.canalId ? conexoes[conv.canalId] ?? null : null
+    const canalFora = conexaoDoCanal !== null && conexaoDoCanal !== 'connected'
     const escolhido = operadores?.find(o => o.id === assignee) ?? null
 
-    const send = async () => {
-        if (!draft.trim()) return
+    const send = async (texto = draft.trim(), limparRascunho = true) => {
+        if (!texto || busy || !carregada) return
         setBusy(true)
         try {
-            await linktorInboxApi.sendMessage(id, draft.trim())
-            setDraft('')
+            await linktorInboxApi.sendMessage(id, texto)
+            if (limparRascunho) setDraft('')
             await load()
         } catch (e) {
             notifications.show({ color: 'red', title: t('linktor.conversation.sendFailed'),
@@ -159,7 +175,7 @@ export default function LinktorConversationPage() {
     }
 
     // `closed` também encerra: é o que a lista do Inbox conta como encerrada.
-    const resolved = conversaEncerrada(status)
+    const resolved = status !== null && conversaEncerrada(status)
     const channel = conv?.canalNome ?? conv?.canalTipo ?? ''
     const canal = canalDoLinktor(conv?.canalTipo)
     const CanalIcon = canal.icon
@@ -177,9 +193,12 @@ export default function LinktorConversationPage() {
                 ]}
                 actions={
                     <>
-                        <Badge size="lg" radius="sm" variant="dot" color={statusColor(status)}>
-                            {t(`linktor.status.${status}`, { defaultValue: status })}
-                        </Badge>
+                        {status !== null && (
+                            <Badge size="lg" radius="sm" variant="dot" color={statusColor(status)}
+                                   data-testid="lk-status">
+                                {t(`linktor.status.${status}`, { defaultValue: status })}
+                            </Badge>
+                        )}
                         <Button component={Link} to="/admin/linktor/inbox" variant="default"
                                 leftSection={<IconArrowLeft size={16} />}>
                             {t('linktor.conversation.back')}
@@ -236,7 +255,7 @@ export default function LinktorConversationPage() {
                                     const content = m.conteudo
                                     const at = m.criadaEm
                                     // Do lado de cá: o operador (sender_type user) e o bot do Linktor.
-                                    const mine = m.remetente === 'operador' || m.remetente === 'bot'
+                                    const mine = m.remetente === 'operador' || m.remetente === 'fluxo' || m.remetente === 'bot'
                                     return (
                                         <Group key={m.id || i} gap="sm" align="flex-start" wrap="nowrap"
                                                data-testid="lk-message" data-sender={m.remetente}
@@ -245,7 +264,8 @@ export default function LinktorConversationPage() {
                                                        variant={mine ? 'gradient' : 'light'}
                                                        color={mine ? undefined : 'gray'}
                                                        gradient={{ from: 'teal.4', to: 'cyan.7', deg: 135 }}>
-                                                {mine ? <IconHeadset size={16} /> : <IconUser size={16} />}
+                                                {m.remetente === 'fluxo' || m.remetente === 'bot' ? <IconRobot size={16} />
+                                                    : mine ? <IconHeadset size={16} /> : <IconUser size={16} />}
                                             </ThemeIcon>
                                             <Stack gap={4} maw="75%" align={mine ? 'flex-end' : 'flex-start'}
                                                    style={{ minWidth: 0 }}>
@@ -262,12 +282,30 @@ export default function LinktorConversationPage() {
                                                     border: '1px solid var(--mantine-color-default-border)',
                                                     borderRadius: '16px 16px 16px 4px',
                                                 }}>
-                                                    <Text size="sm" lh={1.6} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                                                        {content}
-                                                    </Text>
+                                                    {content && (
+                                                        <Text size="sm" lh={1.6} style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                                                            {content}
+                                                        </Text>
+                                                    )}
+                                                    {/* Foto, áudio, documento… (RCHFLW-249): virava um balão vazio. */}
+                                                    <AnexosDaMensagem m={m} />
                                                 </Box>
                                                 {/* O que o operador e o bot mandaram: chegou ao cliente? (RCHFLW-224) */}
                                                 {mine && m.entrega && <EntregaDaMensagemLinha entrega={m.entrega} />}
+                                                {mine && pendenteHaMuito(m, agora) && (
+                                                    <Group gap={6} wrap="nowrap" data-testid="lk-message-stuck">
+                                                        <Text size="xs" c="orange">
+                                                            {t('linktor.conversation.stuckPending')}
+                                                        </Text>
+                                                        {m.conteudo && !resolved && isAdmin && (
+                                                            <Button size="compact-xs" variant="subtle" color="orange"
+                                                                    disabled={busy} data-testid="lk-message-resend"
+                                                                    onClick={() => void send(m.conteudo, false)}>
+                                                                {t('linktor.conversation.resend')}
+                                                            </Button>
+                                                        )}
+                                                    </Group>
+                                                )}
                                             </Stack>
                                         </Group>
                                     )
@@ -277,22 +315,35 @@ export default function LinktorConversationPage() {
                     </Box>
 
                     <Stack gap="xs" p="md" style={{ borderTop: '1px solid var(--mantine-color-default-border)' }}>
+                        {canalFora && (
+                            <Alert color="orange" variant="light" icon={<IconPlugConnectedX size={16} />}
+                                   data-testid="lk-channel-down">
+                                {t('linktor.conversation.channelDown', { status: conexaoDoCanal })}
+                            </Alert>
+                        )}
                         <Textarea
                             size="sm"
                             label={t('linktor.conversation.reply')}
+                            onKeyDown={e => {
+                                // Ctrl/Cmd+Enter envia (RCHFLW-249); Enter sozinho continua quebrando a linha.
+                                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) {
+                                    e.preventDefault()
+                                    if (isAdmin) void send()
+                                }
+                            }}
                             placeholder={status === 'closed' ? t('linktor.conversation.replyClosed')
                                 : resolved ? t('linktor.conversation.replyResolved')
                                 : t('linktor.conversation.replyPlaceholder')}
                             value={draft}
                             onChange={e => setDraft(e.currentTarget.value)}
                             autosize minRows={2}
-                            disabled={busy || resolved}
+                            disabled={busy || resolved || !carregada}
                             data-testid="lk-reply-input"
                         />
                         <Group justify="flex-end">
                             <PermissionTooltip missing={missing}>
-                                <Button onClick={send} color="teal" leftSection={<IconSend size={15} />}
-                                        disabled={busy || !draft.trim() || resolved || !isAdmin}
+                                <Button onClick={() => void send()} color="teal" leftSection={<IconSend size={15} />}
+                                        disabled={busy || !draft.trim() || resolved || !isAdmin || !carregada}
                                         data-testid="lk-reply-send">{t('chat.send')}</Button>
                             </PermissionTooltip>
                         </Group>
@@ -359,7 +410,7 @@ export default function LinktorConversationPage() {
                                 <PermissionTooltip missing={missing}>
                                     <Button color="green" variant="light" onClick={resolve}
                                             leftSection={<IconCircleCheck size={15} />}
-                                            disabled={busy || resolved || !isAdmin} data-testid="lk-resolve">
+                                            disabled={busy || resolved || !isAdmin || !carregada} data-testid="lk-resolve">
                                         {t('linktor.conversation.markResolved')}
                                     </Button>
                                 </PermissionTooltip>
@@ -376,7 +427,7 @@ export default function LinktorConversationPage() {
                     <SectionCard icon={IconInfoCircle} accent="teal" title={t('linktor.conversation.details')}>
                         <SimpleGrid cols={2} spacing="md">
                             <Meta label={t('linktor.inbox.columns.status')}
-                                  value={t(`linktor.status.${status}`, { defaultValue: status })} />
+                                  value={status === null ? '—' : t(`linktor.status.${status}`, { defaultValue: status })} />
                             <Meta label={t('linktor.inbox.columns.contact')} value={conv?.contato ?? '—'} />
                             <Meta label={t('linktor.inbox.columns.channel')} value={channel || '—'} />
                             <Meta label={t('linktor.inbox.columns.updated')}
@@ -411,5 +462,36 @@ function EntregaDaMensagemLinha({ entrega }: { entrega: keyof typeof ENTREGA_VIS
                 : `var(--mantine-color-${cor}-filled)`} />
             <Text size="xs" c={cor}>{t(`linktor.conversation.delivery.${entrega}`)}</Text>
         </Group>
+    )
+}
+
+/** Pendente há mais que isto sem o canal confirmar o envio: avisa e oferece reenviar (RCHFLW-249). */
+const PENDENTE_DEMAIS_MS = 2 * 60_000
+
+function pendenteHaMuito(m: MensagemDoInbox, agora: number): boolean {
+    if (m.entrega !== 'pending' || !m.criadaEm) return false
+    const criada = Date.parse(m.criadaEm)
+    return !Number.isNaN(criada) && agora - criada > PENDENTE_DEMAIS_MS
+}
+
+/** Os anexos da mensagem; sem anexo e sem texto, ao menos o tipo do conteúdo ("[imagem]"), nunca um balão vazio. */
+function AnexosDaMensagem({ m }: { m: MensagemDoInbox }) {
+    const { t } = useTranslation()
+    const rotulo = (tipo: string) => t(`linktor.conversation.media.${tipo}`, { defaultValue: t('linktor.conversation.media.file') })
+    if (m.anexos.length === 0) {
+        if (m.conteudo || m.tipoDeConteudo === 'text') return null
+        return <Text size="sm" fs="italic" data-testid="lk-message-media">[{rotulo(m.tipoDeConteudo)}]</Text>
+    }
+    return (
+        <Stack gap={2}>
+            {m.anexos.map((a, i) => {
+                const tipo = a.tipo || m.tipoDeConteudo
+                const texto = `[${rotulo(tipo)}${a.nome ? `: ${a.nome}` : ''}]`
+                return a.url
+                    ? <Anchor key={i} href={a.url} target="_blank" rel="noreferrer" size="sm" c="inherit" underline="always"
+                              data-testid="lk-message-media">{texto}</Anchor>
+                    : <Text key={i} size="sm" fs="italic" data-testid="lk-message-media">{texto}</Text>
+            })}
+        </Stack>
     )
 }

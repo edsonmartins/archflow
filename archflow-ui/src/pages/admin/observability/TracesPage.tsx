@@ -26,6 +26,8 @@ export default function TracesPage() {
         { value: 'PAUSED', label: t('admin.observability.traces.statusPaused') },
         // Cancelada a pedido de alguém (Parar): também não é erro (RCHFLW-210).
         { value: 'CANCELLED', label: t('admin.observability.traces.statusCancelled') },
+        // Recusada no portão de aprovação (por alguém ou pelo prazo): também fora das taxas (RCHFLW-238).
+        { value: 'REJECTED', label: t('admin.observability.traces.statusRejected') },
     ];
     const [traces, setTraces] = useState<TraceSummaryDto[]>([]);
     const [total, setTotal] = useState(0);
@@ -88,7 +90,7 @@ export default function TracesPage() {
           fieldFormat: (r: Registro) => `${r.durationMs as number} ms` }),
         colunaApagada({ field: 'spanCount', title: t('admin.observability.traces.cols.spans'), width: 90 }),
         colunaStatus(
-            { field: 'status', title: t('admin.observability.traces.cols.status'), width: 150,
+            { field: 'status', title: t('admin.observability.traces.cols.status'), width: 200, // "Aguardando aprovação" inteiro (QA8 OB-06)
               fieldFormat: (r: Registro) => statusLabel(r.status as string, t) },
             (r) => statusColor(r.status as string),
         ),
@@ -196,6 +198,7 @@ function statusColor(status: string): string {
     if (status === 'ERROR') return 'red';
     if (status === 'PAUSED') return 'yellow';
     if (status === 'CANCELLED') return 'gray';
+    if (status === 'REJECTED') return 'orange';
     return 'gray';
 }
 
@@ -205,6 +208,7 @@ function statusLabel(status: string, t: TFn): string {
     if (status === 'ERROR') return t('admin.observability.traces.statusError');
     if (status === 'PAUSED') return t('admin.observability.traces.statusPaused');
     if (status === 'CANCELLED') return t('admin.observability.traces.statusCancelled');
+    if (status === 'REJECTED') return t('admin.observability.traces.statusRejected');
     return status;
 }
 

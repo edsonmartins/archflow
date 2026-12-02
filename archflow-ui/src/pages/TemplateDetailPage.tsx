@@ -13,7 +13,7 @@ import {
     SimpleGrid,
     Stack,
     Text,
-    Tooltip,
+    Tooltip, Loader,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
@@ -61,6 +61,9 @@ export default function TemplateDetailPage() {
     const [installOpen, setInstallOpen] = useState(false);
     const [installing, setInstalling] = useState(false);
     const [installError, setInstallError] = useState<string | null>(null);
+    // Enquanto o catálogo carrega, não é "não encontrado" (QA8 KN-18: a mensagem piscava a cada F5 e, com a rede
+    // lenta, ficava na tela até a resposta).
+    const [catalogLoading, setCatalogLoading] = useState(() => !(id && templateApi.get(id)));
 
     // If the user navigated directly to the detail url without hitting the
     // list first the cache may be cold — kick off a preload and update. Roda
@@ -77,11 +80,22 @@ export default function TemplateDetailPage() {
             })
             .catch(() => {
                 /* fallback already used */
-            });
+            })
+            .finally(() => { if (!cancelled) setCatalogLoading(false); });
         return () => {
             cancelled = true;
         };
     }, [id]);
+
+    if (!template && catalogLoading) {
+        return (
+            <Stack p="md" gap="lg" data-testid="template-detail-loading">
+                <PageHeader icon={IconTemplate} accent="blue" title={t('templates.title')}
+                            backTo="/templates" backLabel={t('templates.detail.back')} />
+                <Paper withBorder p="xl"><Group justify="center"><Loader size="sm" /></Group></Paper>
+            </Stack>
+        );
+    }
 
     if (!template) {
         return (

@@ -1,5 +1,7 @@
 import { mensagemDoCorpoDeErro } from '../lib/errorMessage';
+import { jsonBody } from '../lib/jsonBody';
 import { loginPathFor } from '../lib/sessionNavigation';
+import { fetchOuFalhaDeRede } from '../lib/networkError';
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api';
 
@@ -118,7 +120,7 @@ export async function authFetch(url: string, options: RequestInit = {}): Promise
     if (impersonating && !headers.has('X-Impersonate-Tenant')) {
         headers.set('X-Impersonate-Tenant', impersonating);
     }
-    return fetch(url, { ...options, headers });
+    return fetchOuFalhaDeRede(url, { ...options, headers });
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -138,7 +140,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
         headers['X-Impersonate-Tenant'] = impersonating;
     }
 
-    const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    const response = await fetchOuFalhaDeRede(`${API_BASE}${path}`, { ...options, headers });
 
     // O 401 do próprio POST /auth/login é senha errada, não sessão que caiu: segue como erro comum, com a
     // mensagem do backend no formulário. Antes ele recarregava a página no /login sem o ?from=, e o acerto
@@ -154,13 +156,17 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     }
 
     if (!response.ok) {
+        // Recusa por papel: avisa o auth-store para reler os papéis atuais (QA8 AU-12). Pelo nome do evento, sem
+        // importar o store (ciclo).
+        if (response.status === 403 && typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('archflow:forbidden'));
+        }
         const body = await response.text().catch(() => '');
         const fallback = response.statusText || `HTTP ${response.status}`;
         throw new ApiError(response.status, mensagemDoCorpoDeErro(body, fallback), body);
     }
 
-    if (response.status === 204) return undefined as T;
-    return response.json();
+    return jsonBody<T>(response);
 }
 
 /** O cabeçalho da pré-condição de versão (RCHFLW-125): o `updatedAt` que o editor leu, como entity tag. */

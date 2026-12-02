@@ -82,6 +82,14 @@ export default function WorkflowListPage() {
             await deleteWorkflow(deleteId);
             closeDelete();
         } catch (e) {
+            // Já excluído em outra aba (QA8 ED-14): o diálogo mostrava só "HTTP 404" e o card ficava na lista.
+            // É o que o usuário queria — tira o card e avisa.
+            if (e instanceof ApiError && e.status === 404) {
+                useWorkflowStore.setState(st => ({ workflows: st.workflows.filter(w => w.id !== deleteId) }));
+                closeDelete();
+                notifications.show({ color: 'gray', message: t('workflows.deleteModal.alreadyDeleted') });
+                return;
+            }
             const details = e instanceof ApiError && e.status === 409 ? e.details : null;
             if (details?.code === 'WORKFLOW_HAS_ACTIVE_EXECUTIONS') {
                 const executions = Array.isArray(details.executions)
@@ -121,7 +129,11 @@ export default function WorkflowListPage() {
                 notifications.show({
                     id: RUN_BLOCKED_NOTIFICATION_ID,
                     title: t('editor.notif.runBlocked'),
-                    message: runBlockersMessage(t, blockers),
+                    // O que roda pela lista é a versão publicada (QA8 ED-13): sem dizer isso, o aviso citava um nó
+                    // que o editor (o rascunho) já não tinha, e nada indicava que era preciso publicar de novo.
+                    message: run.target.kind === 'published'
+                        ? `${t('workflows.runBlockedPublished', { number: run.target.number })} ${runBlockersMessage(t, blockers)}`
+                        : runBlockersMessage(t, blockers),
                     styles: LONG_NOTIFICATION_STYLES,
                     color: 'red',
                     autoClose: false,

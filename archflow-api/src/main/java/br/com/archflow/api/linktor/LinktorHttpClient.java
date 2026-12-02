@@ -128,10 +128,29 @@ public class LinktorHttpClient {
      */
     public Map<String, Object> sendMessageForTenant(String tenantId, String conversationId, String text)
             throws IOException {
+        return sendMessageForTenant(tenantId, conversationId, text, Map.of());
+    }
+
+    /**
+     * Metadado que marca a resposta escrita por um fluxo (RCHFLW-249). O Linktor grava a mensagem com
+     * {@code sender_type=user} tanto para o operador quanto para a chave de API do archflow, e a inbox mostrava a
+     * resposta do fluxo como "Operador". O {@code metadata} do {@code SendMessageRequest} volta na leitura.
+     */
+    public static final String METADATA_ORIGEM = "archflow_origem";
+    public static final String ORIGEM_FLUXO = "fluxo";
+
+    /** Como o de três argumentos, com metadados na mensagem (chaves fora das reservadas do Linktor). */
+    public Map<String, Object> sendMessageForTenant(String tenantId, String conversationId, String text,
+                                                    Map<String, String> metadata) throws IOException {
         // O campo do Linktor é content_type (SendMessageRequest); "type" era ignorado e a mensagem só saía
         // como texto porque o Linktor assume text quando o campo vem vazio.
-        return postObject(tenantId, "/conversations/" + enc(conversationId) + "/messages",
-                Map.of("content", text, "content_type", "text"));
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("content", text);
+        body.put("content_type", "text");
+        if (metadata != null && !metadata.isEmpty()) {
+            body.put("metadata", metadata);
+        }
+        return postObject(tenantId, "/conversations/" + enc(conversationId) + "/messages", body);
     }
 
     /**

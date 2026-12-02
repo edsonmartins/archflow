@@ -139,8 +139,9 @@ class NosDeControleTest {
     void ramoInvalido() {
         assertThat(DefaultFlowStepFactory.conditionForBranch("s", "llm-chat", "x")).isNull();
         assertThat(DefaultFlowStepFactory.conditionForBranch("s", "switch", " ")).isNull();
+        // QA8 ED-18: o apóstrofo fica, com o ramo entre aspas duplas — "a'b" casa com o caso "a'b".
         assertThat(DefaultFlowStepFactory.conditionForBranch("s", "switch", "a'b"))
-                .isEqualTo("${s.branch} == 'ab'");
+                .isEqualTo("${s.branch} == \"a'b\"");
     }
     @SuppressWarnings("unchecked")
     private static Map<String, Object> saida(ExecutionContext c, String id) {

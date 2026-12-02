@@ -1,10 +1,15 @@
 {
+    "errors": {
+        "serverUnreachable": "The server did not respond. Check your connection and try again in a moment."
+    },
     "acceptInvite": {
         "title": "Accept invitation",
         "subtitle": "Set the password for your access. It must have at least {{min}} characters.",
         "password": "Password",
         "confirm": "Confirm password",
         "tooShort": "At least {{min}} characters",
+        "blank": "The password cannot be only spaces.",
+        "linkUsed": "This invitation link has already been used or is not valid. If you already activated your access, sign in; otherwise ask the administrator for a new invitation.",
         "mismatch": "Passwords do not match",
         "submit": "Activate access",
         "done": "Access activated. Sign in with the username {{username}} and the password you set.",
@@ -184,9 +189,19 @@
         "ingestionComplete": "Indexing completed",
         "ingestionFailed": "Indexing failed",
         "uploadFailed": "Document upload failed",
+        "fileTooLarge": "{{name}} exceeds the {{max}} per-file limit.",
         "emptyFile": "The file is empty",
         "unsupportedType": "\"{{name}}\" is not a type the knowledge base reads. Upload TXT, Markdown, PDF or DOCX.",
         "unsupportedTypeOf": "Unsupported type ({{type}}). Upload TXT, Markdown, PDF or DOCX.",
+        "docErrors": {
+            "notUtf8": "The text is not UTF-8. Save the file as UTF-8 and upload it again.",
+            "encryptedPdf": "Password-protected PDFs are not supported. Upload an unprotected copy.",
+            "pdfUnreadable": "Could not read text from the PDF (it may be a scanned image).",
+            "docxUnreadable": "Could not read text from the DOCX.",
+            "noText": "The document has no text.",
+            "tooManyCharacters": "The document exceeds the limit of {{max}} characters.",
+            "tooManyPages": "The PDF exceeds the limit of {{max}} pages."
+        },
         "viewContent": "View content",
         "contentTitle": "Indexed content — {{name}}",
         "contentHint": "{{count}} chunk(s), in document order. This is what search and RAG flows can use.",
@@ -194,6 +209,8 @@
         "searchFailed": "Search failed",
         "loadFailed": "Knowledge base could not be loaded",
         "createFailed": "Knowledge base could not be created",
+        "nameExists": "A base with this name already exists. Pick another one so the two are not confused.",
+        "nameTooLong": "The name can have at most {{max}} characters.",
         "statuses": {
             "QUEUED": "Queued",
             "PROCESSING": "Processing",
@@ -280,6 +297,7 @@
         "language": "Language"
     },
     "workflows": {
+        "runBlockedPublished": "The problem is in published version v{{number}}, which is what Run executes — fix it in the editor and publish again.",
         "stats": {
             "total": "Workflows",
             "published": "Published",
@@ -346,6 +364,7 @@
             "delete": "Delete"
         },
         "deleteModal": {
+            "alreadyDeleted": "This flow had already been deleted (in another tab or by someone else).",
             "title": "Delete Workflow",
             "message": "Delete the workflow “{{name}}”? It leaves the workflow list and cannot be recovered. Its execution history and approval decisions stay in Executions.",
             "blocked": "The workflow has an execution running or awaiting approval. A paused one only releases the deletion once the approval is decided, in Approvals (rejecting ends the execution); a running one, when it finishes or is cancelled.",
@@ -413,6 +432,8 @@
         "yamlInvalid": "Invalid YAML: {{reason}}",
         "loadingYaml": "Loading YAML…",
         "emptyTitle": "No workflow loaded",
+        "emptyNew": "New flow",
+        "emptyOpen": "Open a flow",
         "emptyHint": "Create a new workflow or load an existing one to get started",
         "notFoundTitle": "Workflow not found",
         "notFoundHint": "This workflow does not exist or is not available in your workspace. It may have been deleted, or the link may belong to another workspace.",
@@ -427,6 +448,8 @@
             "saved": "Saved",
             "savedMsg": "Workflow saved successfully",
             "saveError": "Error",
+            "saveErrorNotFound": "This flow no longer exists (it was deleted in another tab or by someone else). Copy what you need from the Code tab; saving here will not work.",
+            "saveErrorForbidden": "Your role does not allow saving this flow. Ask an administrator for edit access.",
             "saveErrorMsg": "Failed to save workflow",
             "execStarted": "Execution started",
             "execStartedMsg": "Execution ID: {{id}}",
@@ -436,6 +459,10 @@
             "execFailedMsg": "The workflow ended with an error",
             "execStopped": "Execution stopped",
             "execStoppedMsg": "The run was cancelled",
+            "execStopUnconfirmed": "Cancellation not confirmed",
+            "execStopUnconfirmedMsg": "Stop came before the run started and the server did not confirm its id in time: it may have run. Check Executions.",
+            "invalidDraftTitle": "A field has an invalid value",
+            "invalidDraftMsg": "Fix it before saving or running: {{fields}}. The invalid text does not go into the flow.",
             "execStopError": "Could not cancel the run",
             "execStopErrorMsg": "The server did not confirm the cancellation; the run may still be running. Check Executions.",
             "execStopping": "Stopping the run",
@@ -464,7 +491,10 @@
             "runBlockedInvalidDecision": "Decision the engine refuses: {{fields}}.",
             "runBlockedInvalidBranch": "Edge on a branch the node does not declare — no value reaches it, and the run would end without going there: {{edges}}. Pick one of the branches on the edge or declare the case on the node.",
             "invalidBranchEdge": "\"{{source}}\" → \"{{target}}\" on branch «{{branch}}» (node branches: {{options}})",
+            "runBlockedMissingBranch": "Edge without a branch leaving a Condition or Switch — its target would always run, whatever the result: {{edges}}. Pick the branch on the edge or remove it.",
+            "missingBranchEdge": "\"{{source}}\" → \"{{target}}\" (node branches: {{options}})",
             "runBlockedDanglingConnection": "Connection to a step that does not exist: {{edges}}. Fix the target (Code tab) or remove the connection.",
+            "runBlockedLooseNodes": "Node with no connection: {{nodes}}. With edges in the flow, the server does not run a loose node (it would run apart, before everything). Connect it to the flow or remove it.",
             "runBlockedCycle": "The flow has a cycle, and the engine does not run flows with cycles: {{path}}. Remove one of the edges in the cycle.",
             "decisionProblem": {
                 "QUESTIONS_NOT_OBJECT": "questions must be an object id → { type, instructions, criteria }, not a list",
@@ -831,6 +861,7 @@
                 "exportedOutputs": "Exported output fields",
                 "fieldNamePlaceholder": "field name",
                 "jsonSchema": "JSON schema (optional)",
+                "jsonSchemaInvalid": "Not a JSON object — fix or clear it; Save stays blocked meanwhile.",
                 "jsonSchemaHint": "If provided, validates the payload at the flow boundary.",
                 "rejectIfMissing": "Reject execution if input is missing",
                 "mcpServer": "MCP server",
@@ -885,6 +916,7 @@
             "total": "Loaded in this list",
             "filtered": "For the selected workflow",
             "successRate": "{{pct}}% success",
+            "noneFinished": "None finished yet",
             "none": "No runs yet",
             "failed": "Open one to see the error",
             "failedNone": "No failures",
@@ -913,6 +945,8 @@
         }
     },
     "triggers": {
+        "operation": "Operation",
+        "operationHint": "The agent operation the trigger calls.",
         "subtitle": "Recurring agent invocations on a Quartz cron schedule.",
         "listTitle": "Triggers",
         "listHint": "Click a row to edit; use the icons to fire, edit or delete",
@@ -978,6 +1012,7 @@
         "saveFailed": "Save failed",
         "deleteFailed": "Delete failed",
         "fireFailed": "Fire failed",
+        "alreadyDeleted": "Trigger «{{name}}» had already been deleted (in another tab or by someone else).",
         "fired": "Fired",
         "firedMsg": "Submitted invocation for {{name}}",
         "run": {
@@ -1135,13 +1170,15 @@
                     "resource": "Resource",
                     "result": "Result",
                     "context": "Context",
-                    "trace": "Trace"
+                    "trace": "Trace",
+                    "ip": "IP"
                 }
             },
             "traces": {
                 "statusError": "Error",
                 "statusPaused": "Awaiting approval",
                 "statusCancelled": "Cancelled",
+                "statusRejected": "Rejected at approval",
                 "listTitle": "Captured traces",
                 "listHint": "Click a trace to open its span timeline",
                 "emptyHint": "Traces appear as soon as flows and agents run.",
@@ -1359,6 +1396,13 @@
                 }
             },
             "tenantNew": {
+                "sectors": {
+                    "FoodDistribution": "Food distribution",
+                    "Legal": "Legal",
+                    "Healthcare": "Healthcare",
+                    "Fintech": "Fintech",
+                    "Other": "Other"
+                },
                 "title": "Create Tenant",
                 "subtitle": "Provision an organization with its plan limits and first administrator.",
                 "identityHint": "How the tenant is named and who administers it.",
@@ -1377,6 +1421,8 @@
                     "name": "Tenant name",
                     "id": "Tenant ID",
                     "idHint": "URL-safe slug, must be unique",
+                    "idInvalid": "Use only letters without accents, digits, _ or - (max 64).",
+                    "emailInvalid": "Invalid e-mail.",
                     "email": "Admin email",
                     "emailHint": "Invitation will be sent to this email",
                     "sector": "Sector",
@@ -1929,7 +1975,8 @@
             "inputTokens": "Input tokens",
             "outputTokens": "Output tokens",
             "cost": "Cost (price table)",
-            "declaredCost": "Cost declared by the provider"
+            "declaredCost": "Cost declared by the provider",
+            "models": "Models"
         },
         "subtitle": "Run of {{workflow}}",
         "loadFailed": "Could not load this execution",
@@ -1996,12 +2043,14 @@
             "notExecuted": "Not executed",
             "awaiting": "Awaiting approval",
             "rejected": "Rejected",
+            "cancelled": "Cancelled",
             "decidedBy": "Decided by",
             "outputLabel": "Output"
         },
         "rerun": "Run again",
         "rerunStarted": "New execution started",
         "rerunFailed": "Could not start a new execution",
+        "rerunWorkflowGone": "This execution's flow was deleted — it cannot run again. The history stays here.",
         "rawJson": "Raw JSON",
         "showRaw": "Show raw JSON",
         "hideRaw": "Hide raw JSON",
@@ -2265,7 +2314,14 @@
             "submit": "Install and open in the editor",
             "createdMsg": "{{name}} created in your workspace by the server, with the parameters you chose",
             "failed": "Failed to install template",
-            "unsupportedMsg": "The created flow has nodes with no executor in the engine: {{types}}. It opens in the editor, but it does not run as is: replace them with executable nodes before running."
+            "unsupportedMsg": "The created flow has nodes with no executor in the engine: {{types}}. It opens in the editor, but it does not run as is: replace them with executable nodes before running.",
+            "knowledgeBaseHint": "No base yet? Create one in Knowledge and upload the documents before installing."
+        },
+        "params": {
+            "responseLanguage": { "label": "Answer language", "description": "ISO 639-1 code (e.g. pt, en, es)." },
+            "answerStyle": { "label": "Answer style", "description": "How the answer is written (e.g. concise or detailed)." },
+            "outputFormat": { "label": "Output format", "description": "Format of the extracted data (e.g. json)." },
+            "aggregationMethod": { "label": "How to combine agents", "description": "How the agents' results are combined (e.g. synthesis or voting)." }
         }
     },
     "mcp": {
@@ -2369,7 +2425,8 @@
             "loadFailedTitle": "Could not load the current configuration",
             "loadFailedBody": "Saving now would store the default values and erase the stored API key and token. Reload the page to try again.",
             "installTitle": "Install the MCP server",
-            "installHint": "<code>npm install -g @linktor/mcp-server</code> installs the <code>linktor-mcp</code> binary, but it is not on the default MCP command allow-list (which has launchers such as node and npx). Run <code>node /path/to/linktor-mcp-server/dist/index.js</code>, or allow the binary through the backend's <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> variable (comma-separated; it replaces the default list, e.g. <code>npx,node,linktor-mcp</code>)."
+            "installHint": "<code>npm install -g @linktor/mcp-server</code> installs the <code>linktor-mcp</code> binary, but it is not on the default MCP command allow-list (which has launchers such as node and npx). Run <code>node /path/to/linktor-mcp-server/dist/index.js</code>, or allow the binary through the backend's <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> variable (comma-separated; it replaces the default list, e.g. <code>npx,node,linktor-mcp</code>).",
+            "timeoutRange": "Use a value between {{min}} and {{max}} seconds (empty = 30)."
         },
         "inbox": {
             "subtitle": "Omnichannel conversations, contacts and channels from Linktor.",
@@ -2416,6 +2473,18 @@
             }
         },
         "conversation": {
+            "stuckPending": "Not sent through the channel yet — it may be down.",
+            "resend": "Resend",
+            "channelDown": "This conversation's channel is down ({{status}}): the reply stays pending until it is back.",
+            "media": {
+                "image": "image",
+                "audio": "audio",
+                "video": "video",
+                "document": "document",
+                "sticker": "sticker",
+                "location": "location",
+                "file": "attachment"
+            },
             "delivery": {"pending": "Sending", "sent": "Sent", "delivered": "Delivered", "read": "Read", "failed": "Not delivered"},
             "subtitle": "Read the history, reply on the customer's channel or hand off to a human.",
             "transcript": "Messages",
@@ -2445,6 +2514,7 @@
                 "suspended": "suspended"
             },
             "sender": {
+                "fluxo": "Flow (automatic)",
                 "contato": "Customer",
                 "operador": "Operator",
                 "bot": "Bot",
@@ -2494,7 +2564,8 @@
         "form": {
             "cancel": "Cancel",
             "submit": "Submit",
-            "required": "{{label}} is required"
+            "required": "{{label}} is required",
+            "invalidEmail": "{{label}}: invalid e-mail"
         },
         "send": "Send",
         "messagesRegion": "Conversation messages",
@@ -2561,6 +2632,7 @@
         "status": "Status",
         "empty": "No conversations found.",
         "loadError": "Failed to load conversations",
+        "createError": "Could not start the conversation.",
         "table": {
             "id": "ID",
             "user": "User",
@@ -2636,6 +2708,7 @@
             "proposal": "Proposal",
             "editBeforeApprove": "Edit before approve",
             "yourDecision": "Your decision",
+            "onlyAdminsDecide": "Only administrators decide approvals. You can follow the request, but not approve, edit or reject it.",
             "commentPlaceholder": "Optional comment (free-form)",
             "approve": "Approve",
             "saveAndApprove": "Save & approve",
@@ -2646,6 +2719,7 @@
             "decidedTitle": "Recorded decision",
             "decidedHint": "This request has already been decided — read from the engine's durable state",
             "decidedBy": "Decided by",
+            "decidedByTimeout": "Deadline (automatic rejection)",
             "decidedAt": "When",
             "decidedComment": "Comment",
             "submitFailed": "Failed to submit decision",

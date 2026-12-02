@@ -1,10 +1,15 @@
 {
+    "errors": {
+        "serverUnreachable": "O servidor não respondeu. Confira a conexão e tente de novo em instantes."
+    },
     "acceptInvite": {
         "title": "Aceitar convite",
         "subtitle": "Defina a senha do seu acesso. Ela precisa ter pelo menos {{min}} caracteres.",
         "password": "Senha",
         "confirm": "Confirme a senha",
         "tooShort": "Pelo menos {{min}} caracteres",
+        "blank": "A senha não pode ser só espaços.",
+        "linkUsed": "Este link de convite já foi usado ou não é válido. Se você já ativou o acesso, entre pelo login; senão, peça um novo convite ao administrador.",
         "mismatch": "As senhas não conferem",
         "submit": "Ativar acesso",
         "done": "Acesso ativado. Entre com o usuário {{username}} e a senha que você definiu.",
@@ -184,9 +189,19 @@
         "ingestionComplete": "Indexação concluída",
         "ingestionFailed": "Falha na indexação",
         "uploadFailed": "Falha ao enviar documento",
+        "fileTooLarge": "{{name}} passa do limite de {{max}} por arquivo.",
         "emptyFile": "O arquivo está vazio",
         "unsupportedType": "\"{{name}}\" não é um tipo que a base lê. Envie TXT, Markdown, PDF ou DOCX.",
         "unsupportedTypeOf": "Tipo não suportado ({{type}}). Envie TXT, Markdown, PDF ou DOCX.",
+        "docErrors": {
+            "notUtf8": "O texto não está em UTF-8. Salve o arquivo como UTF-8 e envie de novo.",
+            "encryptedPdf": "PDF protegido por senha não é suportado. Envie uma cópia sem proteção.",
+            "pdfUnreadable": "Não foi possível ler o texto do PDF (pode ser uma imagem escaneada).",
+            "docxUnreadable": "Não foi possível ler o texto do DOCX.",
+            "noText": "O documento não tem texto.",
+            "tooManyCharacters": "O documento passa do limite de {{max}} caracteres.",
+            "tooManyPages": "O PDF passa do limite de {{max}} páginas."
+        },
         "viewContent": "Ver conteúdo",
         "contentTitle": "Conteúdo indexado — {{name}}",
         "contentHint": "{{count}} trecho(s), na ordem do documento. É isto que a busca e os fluxos com RAG podem usar.",
@@ -194,6 +209,8 @@
         "searchFailed": "Falha na busca",
         "loadFailed": "Falha ao carregar a base",
         "createFailed": "Falha ao criar a base",
+        "nameExists": "Já existe uma base com esse nome. Escolha outro, para não confundir as duas.",
+        "nameTooLong": "O nome pode ter no máximo {{max}} caracteres.",
         "statuses": {
             "QUEUED": "Na fila",
             "PROCESSING": "Processando",
@@ -280,6 +297,7 @@
         "language": "Idioma"
     },
     "workflows": {
+        "runBlockedPublished": "O problema está na versão publicada v{{number}}, que é a que o Rodar executa — corrija no editor e publique de novo.",
         "stats": {
             "total": "Workflows",
             "published": "Publicados",
@@ -346,6 +364,7 @@
             "delete": "Excluir"
         },
         "deleteModal": {
+            "alreadyDeleted": "Este fluxo já tinha sido excluído (em outra aba ou por outra pessoa).",
             "title": "Excluir fluxo",
             "message": "Excluir o fluxo «{{name}}»? Ele sai da lista de fluxos e não pode ser recuperado. O histórico de execuções e as decisões de aprovação continuam em Execuções.",
             "blocked": "O fluxo tem execução em andamento ou aguardando aprovação. A pausada só libera a exclusão quando a aprovação é decidida, em Aprovações (rejeitar encerra a execução); a em andamento, quando termina ou é cancelada.",
@@ -413,6 +432,8 @@
         "yamlInvalid": "YAML inválido: {{reason}}",
         "loadingYaml": "Carregando YAML…",
         "emptyTitle": "Nenhum fluxo carregado",
+        "emptyNew": "Novo fluxo",
+        "emptyOpen": "Abrir um fluxo",
         "emptyHint": "Crie um novo fluxo ou carregue um existente para começar",
         "notFoundTitle": "Fluxo não encontrado",
         "notFoundHint": "Este fluxo não existe ou não está disponível no seu workspace. Ele pode ter sido excluído ou o link ser de outro workspace.",
@@ -427,6 +448,8 @@
             "saved": "Salvo",
             "savedMsg": "Fluxo salvo com sucesso",
             "saveError": "Erro",
+            "saveErrorNotFound": "Este fluxo não existe mais (foi excluído em outra aba ou por outra pessoa). Copie o que precisar pela aba Código; salvar aqui não vai funcionar.",
+            "saveErrorForbidden": "Seu papel não permite salvar este fluxo. Peça acesso de edição a um administrador.",
             "saveErrorMsg": "Falha ao salvar o fluxo",
             "execStarted": "Execução iniciada",
             "execStartedMsg": "ID da execução: {{id}}",
@@ -436,6 +459,10 @@
             "execFailedMsg": "O workflow terminou com erro",
             "execStopped": "Execução interrompida",
             "execStoppedMsg": "A execução foi cancelada",
+            "execStopUnconfirmed": "Cancelamento não confirmado",
+            "execStopUnconfirmedMsg": "O Parar veio antes de a execução começar e o servidor não confirmou o id a tempo: ela pode ter rodado. Confira em Execuções.",
+            "invalidDraftTitle": "Há campo com valor inválido",
+            "invalidDraftMsg": "Corrija antes de salvar ou executar: {{fields}}. O texto inválido não vai para o fluxo.",
             "execStopError": "Não foi possível cancelar a execução",
             "execStopErrorMsg": "O servidor não confirmou o cancelamento; a execução pode continuar rodando. Confira em Execuções.",
             "execStopping": "Interrompendo a execução",
@@ -464,7 +491,10 @@
             "runBlockedInvalidDecision": "Decisão que o motor recusa: {{fields}}.",
             "runBlockedInvalidBranch": "Aresta num ramo que o nó não declara — nenhum valor chega a ela, e a execução terminaria sem passar por ali: {{edges}}. Escolha um dos ramos na aresta ou declare o caso no nó.",
             "invalidBranchEdge": "\"{{source}}\" → \"{{target}}\" no ramo «{{branch}}» (ramos do nó: {{options}})",
+            "runBlockedMissingBranch": "Aresta sem ramo saindo de uma Condição ou Switch — o destino rodaria sempre, seja qual for o resultado: {{edges}}. Escolha o ramo na aresta ou remova-a.",
+            "missingBranchEdge": "\"{{source}}\" → \"{{target}}\" (ramos do nó: {{options}})",
             "runBlockedDanglingConnection": "Conexão para um passo que não existe: {{edges}}. Corrija o destino (aba Código) ou remova a conexão.",
+            "runBlockedLooseNodes": "Nó sem nenhuma ligação: {{nodes}}. Com arestas no fluxo, o servidor não executa nó solto (ele rodaria à parte, antes de tudo). Ligue-o ao fluxo ou remova-o.",
             "runBlockedCycle": "O fluxo tem um ciclo, e o motor não executa fluxo com ciclo: {{path}}. Remova uma das arestas do ciclo.",
             "decisionProblem": {
                 "QUESTIONS_NOT_OBJECT": "as perguntas devem ser um objeto id → { type, instructions, criteria }, não uma lista",
@@ -831,6 +861,7 @@
                 "exportedOutputs": "Campos de saída exportados",
                 "fieldNamePlaceholder": "nome do campo",
                 "jsonSchema": "JSON schema (opcional)",
+                "jsonSchemaInvalid": "Não é um objeto JSON — corrija ou apague; o Salvar fica bloqueado enquanto isso.",
                 "jsonSchemaHint": "Se fornecido, valida o payload no limite do fluxo.",
                 "rejectIfMissing": "Rejeitar execução se a entrada estiver ausente",
                 "mcpServer": "Servidor MCP",
@@ -885,6 +916,7 @@
             "total": "Carregadas nesta lista",
             "filtered": "Do workflow selecionado",
             "successRate": "{{pct}}% de sucesso",
+            "noneFinished": "Nenhuma terminou ainda",
             "none": "Nenhuma execução ainda",
             "failed": "Abra uma para ver o erro",
             "failedNone": "Nenhuma falha",
@@ -913,6 +945,8 @@
         }
     },
     "triggers": {
+        "operation": "Operação",
+        "operationHint": "A operação do agente que o gatilho chama.",
         "subtitle": "Invocações recorrentes de agentes num agendamento cron do Quartz.",
         "listTitle": "Gatilhos",
         "listHint": "Clique numa linha para editar; use os ícones para disparar, editar ou excluir",
@@ -978,6 +1012,7 @@
         "saveFailed": "Falha ao salvar",
         "deleteFailed": "Falha ao excluir",
         "fireFailed": "Falha ao disparar",
+        "alreadyDeleted": "O gatilho «{{name}}» já tinha sido excluído (em outra aba ou por outra pessoa).",
         "fired": "Disparado",
         "firedMsg": "Invocação submetida para {{name}}",
         "run": {
@@ -1135,13 +1170,15 @@
                     "resource": "Recurso",
                     "result": "Resultado",
                     "context": "Contexto",
-                    "trace": "Trace"
+                    "trace": "Trace",
+                    "ip": "IP"
                 }
             },
             "traces": {
                 "statusError": "Erro",
                 "statusPaused": "Aguardando aprovação",
                 "statusCancelled": "Cancelada",
+                "statusRejected": "Recusada na aprovação",
                 "listTitle": "Traces capturados",
                 "listHint": "Clique num trace para abrir a linha do tempo dos spans",
                 "emptyHint": "Os traces aparecem assim que fluxos e agentes rodam.",
@@ -1359,6 +1396,13 @@
                 }
             },
             "tenantNew": {
+                "sectors": {
+                    "FoodDistribution": "Distribuição de alimentos",
+                    "Legal": "Jurídico",
+                    "Healthcare": "Saúde",
+                    "Fintech": "Fintech",
+                    "Other": "Outro"
+                },
                 "title": "Criar tenant",
                 "subtitle": "Provisione uma organização com os limites do plano e o primeiro administrador.",
                 "identityHint": "Como o tenant se chama e quem o administra.",
@@ -1377,6 +1421,8 @@
                     "name": "Nome do tenant",
                     "id": "ID do tenant",
                     "idHint": "Slug URL-safe, precisa ser único",
+                    "idInvalid": "Use só letras sem acento, números, _ ou - (até 64).",
+                    "emailInvalid": "E-mail inválido.",
                     "email": "E-mail do admin",
                     "emailHint": "O convite será enviado para este e-mail",
                     "sector": "Setor",
@@ -1929,7 +1975,8 @@
             "inputTokens": "Tokens de entrada",
             "outputTokens": "Tokens de saída",
             "cost": "Custo (tabela de preços)",
-            "declaredCost": "Custo declarado pelo provedor"
+            "declaredCost": "Custo declarado pelo provedor",
+            "models": "Modelos"
         },
         "subtitle": "Execução de {{workflow}}",
         "loadFailed": "Não foi possível carregar esta execução",
@@ -1996,12 +2043,14 @@
             "notExecuted": "Não executado",
             "awaiting": "Aguardando aprovação",
             "rejected": "Recusado",
+            "cancelled": "Cancelado",
             "decidedBy": "Decidido por",
             "outputLabel": "Saída"
         },
         "rerun": "Executar novamente",
         "rerunStarted": "Nova execução iniciada",
         "rerunFailed": "Não foi possível iniciar uma nova execução",
+        "rerunWorkflowGone": "O fluxo desta execução foi excluído — não dá para executá-lo de novo. O histórico continua aqui.",
         "rawJson": "JSON bruto",
         "showRaw": "Mostrar JSON bruto",
         "hideRaw": "Ocultar JSON bruto",
@@ -2265,7 +2314,14 @@
             "submit": "Instalar e abrir no editor",
             "createdMsg": "{{name}} criado no seu workspace pelo servidor, com os parâmetros escolhidos",
             "failed": "Falha ao instalar o modelo",
-            "unsupportedMsg": "O fluxo criado tem nós sem executor no motor: {{types}}. Ele abre no editor, mas não roda como está: troque-os por nós executáveis antes de rodar."
+            "unsupportedMsg": "O fluxo criado tem nós sem executor no motor: {{types}}. Ele abre no editor, mas não roda como está: troque-os por nós executáveis antes de rodar.",
+            "knowledgeBaseHint": "Não tem base ainda? Crie uma em Conhecimento e envie os documentos antes de instalar."
+        },
+        "params": {
+            "responseLanguage": { "label": "Idioma da resposta", "description": "Código ISO 639-1 (ex.: pt, en, es)." },
+            "answerStyle": { "label": "Estilo da resposta", "description": "Como a resposta é redigida (ex.: concisa ou detalhada)." },
+            "outputFormat": { "label": "Formato da saída", "description": "Formato dos dados extraídos (ex.: json)." },
+            "aggregationMethod": { "label": "Como juntar os agentes", "description": "Como os resultados dos agentes são combinados (ex.: síntese ou votação)." }
         }
     },
     "mcp": {
@@ -2369,7 +2425,8 @@
             "loadFailedTitle": "Não foi possível carregar a configuração atual",
             "loadFailedBody": "Salvar agora gravaria os valores padrão e apagaria a chave de API e o token guardados. Recarregue a página para tentar de novo.",
             "installTitle": "Instale o servidor MCP",
-            "installHint": "<code>npm install -g @linktor/mcp-server</code> instala o binário <code>linktor-mcp</code>, mas ele não está na allow-list padrão de comandos MCP (que traz launchers como node e npx). Rode <code>node /caminho/para/linktor-mcp-server/dist/index.js</code> ou libere o binário na variável <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> do backend (separada por vírgula; ela substitui a lista padrão, ex.: <code>npx,node,linktor-mcp</code>)."
+            "installHint": "<code>npm install -g @linktor/mcp-server</code> instala o binário <code>linktor-mcp</code>, mas ele não está na allow-list padrão de comandos MCP (que traz launchers como node e npx). Rode <code>node /caminho/para/linktor-mcp-server/dist/index.js</code> ou libere o binário na variável <code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code> do backend (separada por vírgula; ela substitui a lista padrão, ex.: <code>npx,node,linktor-mcp</code>).",
+            "timeoutRange": "Use um valor entre {{min}} e {{max}} segundos (vazio = 30)."
         },
         "inbox": {
             "subtitle": "Conversas, contatos e canais omnichannel do Linktor.",
@@ -2416,6 +2473,18 @@
             }
         },
         "conversation": {
+            "stuckPending": "Ainda não saiu pelo canal — pode estar fora do ar.",
+            "resend": "Reenviar",
+            "channelDown": "O canal desta conversa está fora do ar ({{status}}): a resposta fica pendente até ele voltar.",
+            "media": {
+                "image": "imagem",
+                "audio": "áudio",
+                "video": "vídeo",
+                "document": "documento",
+                "sticker": "figurinha",
+                "location": "localização",
+                "file": "anexo"
+            },
             "delivery": {"pending": "Enviando", "sent": "Enviada", "delivered": "Entregue", "read": "Lida", "failed": "Não entregue"},
             "subtitle": "Leia o histórico, responda no canal do cliente ou transfira para um humano.",
             "transcript": "Mensagens",
@@ -2445,6 +2514,7 @@
                 "suspended": "suspenso"
             },
             "sender": {
+                "fluxo": "Fluxo (automático)",
                 "contato": "Cliente",
                 "operador": "Operador",
                 "bot": "Bot",
@@ -2494,7 +2564,8 @@
         "form": {
             "cancel": "Cancelar",
             "submit": "Enviar",
-            "required": "{{label}} é obrigatório"
+            "required": "{{label}} é obrigatório",
+            "invalidEmail": "{{label}}: e-mail inválido"
         },
         "send": "Enviar",
         "messagesRegion": "Mensagens da conversa",
@@ -2561,6 +2632,7 @@
         "status": "Status",
         "empty": "Nenhuma conversa encontrada.",
         "loadError": "Falha ao carregar conversas",
+        "createError": "Não foi possível iniciar a conversa.",
         "table": {
             "id": "ID",
             "user": "Usuário",
@@ -2636,6 +2708,7 @@
             "proposal": "Proposta",
             "editBeforeApprove": "Editar antes de aprovar",
             "yourDecision": "Sua decisão",
+            "onlyAdminsDecide": "Só administradores decidem aprovações. Você pode acompanhar o pedido, mas não aprovar, editar ou recusar.",
             "commentPlaceholder": "Comentário opcional (livre)",
             "approve": "Aprovar",
             "saveAndApprove": "Salvar e aprovar",
@@ -2646,6 +2719,7 @@
             "decidedTitle": "Decisão registrada",
             "decidedHint": "Este pedido já foi decidido — lido do estado durável do motor",
             "decidedBy": "Decidido por",
+            "decidedByTimeout": "Prazo (recusa automática)",
             "decidedAt": "Quando",
             "decidedComment": "Comentário",
             "submitFailed": "Falha ao enviar decisão",

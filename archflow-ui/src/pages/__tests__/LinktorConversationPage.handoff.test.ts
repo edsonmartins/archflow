@@ -186,7 +186,7 @@ describe('Linktor — transferir para um operador', () => {
         expect(c.usersUnauthorized).toMatch(/401/)
         expect(c.usersUnauthorized).not.toMatch(/admin/)
         expect(Object.keys(c.userStatus).sort()).toEqual(['active', 'inactive', 'suspended'])
-        expect(Object.keys(c.sender).sort()).toEqual(['bot', 'contato', 'desconhecido', 'operador', 'sistema'])
+        expect(Object.keys(c.sender).sort()).toEqual(['bot', 'contato', 'desconhecido', 'fluxo', 'operador', 'sistema'])
     })
 })
 
@@ -217,5 +217,76 @@ describe('Linktor — histórico da conversa', () => {
 
         expect(ui.getAllByText('Maria Souza').length).toBeGreaterThan(0)
         expect(ui.getAllByText('Site').length).toBeGreaterThan(0)
+    })
+})
+
+describe('LinktorConversationPage — RCHFLW-249', () => {
+    function redeCom(extra: { mensagens?: unknown[]; canais?: unknown[]; conversa?: Response | null;
+                              enviadas?: unknown[] }) {
+        vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+            const metodo = init?.method ?? 'GET'
+            const json = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status })
+            if (url.endsWith('/admin/linktor/inbox/users')) return json(200, USUARIOS)
+            if (url.endsWith('/admin/linktor/inbox/channels')) return json(200, extra.canais ?? [])
+            if (metodo === 'POST' && url.includes('/conversations/conv-1/messages')) {
+                extra.enviadas?.push(JSON.parse(String(init?.body)))
+                return json(200, {})
+            }
+            if (url.includes('/conversations/conv-1/messages')) return json(200, extra.mensagens ?? MENSAGENS)
+            if (url.endsWith('/conversations/conv-1')) return extra.conversa === undefined ? json(200, CONVERSA)
+                : extra.conversa ?? json(404, { error: 'not found' })
+            return new Response('', { status: 404 })
+        }))
+    }
+
+    async function abrir() {
+        container = document.createElement('div')
+        document.body.appendChild(container)
+        root = createRoot(container)
+        await act(async () => {
+            root!.render(h(MantineProvider, null,
+                h(MemoryRouter, { initialEntries: ['/admin/linktor/inbox/conv-1'] },
+                    h(Routes, null, h(Route, { path: '/admin/linktor/inbox/:id', element: h(LinktorConversationPage) })))))
+        })
+        return within(container)
+    }
+
+    it('conversa que não carrega: sem selo "aberta", resposta e Resolver desabilitados', async () => {
+        redeCom({ conversa: null })
+        const ui = await abrir()
+        await waitFor(() => expect((ui.getByTestId('lk-reply-input') as HTMLTextAreaElement).disabled).toBe(true))
+        expect(ui.queryByTestId('lk-status')).toBeNull()
+        expect((ui.getByTestId('lk-resolve') as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it('foto sem texto mostra "[imagem]", resposta do fluxo aparece como fluxo, Ctrl+Enter envia', async () => {
+        const enviadas: unknown[] = []
+        redeCom({ enviadas, mensagens: [
+            { id: 'm2', sender_type: 'user', content: 'Recebemos sua foto', created_at: '2026-11-25T09:01:00Z',
+              metadata: { archflow_origem: 'fluxo' } },
+            { id: 'm1', sender_type: 'contact', content: '', content_type: 'image', created_at: '2026-11-25T09:00:00Z' },
+        ] })
+        const ui = await abrir()
+        await waitFor(() => expect(ui.getAllByTestId('lk-message')).toHaveLength(2))
+
+        expect(ui.getByTestId('lk-message-media').textContent).toBe('[linktor.conversation.media.image]')
+        expect(ui.getAllByTestId('lk-message').map(m => m.getAttribute('data-sender'))).toEqual(['contato', 'fluxo'])
+
+        const campo = ui.getByTestId('lk-reply-input') as HTMLTextAreaElement
+        await act(async () => { fireEvent.change(campo, { target: { value: 'Olá!' } }) })
+        await act(async () => { fireEvent.keyDown(campo, { key: 'Enter', ctrlKey: true }) })
+        await waitFor(() => expect(enviadas).toHaveLength(1))
+    })
+
+    it('canal fora do ar: avisa acima da resposta; pendente há muito: oferece reenviar', async () => {
+        redeCom({
+            canais: [{ id: 'ch-1', type: 'whatsapp', name: 'Zap', connection_status: 'disconnected' }],
+            mensagens: [{ id: 'm1', sender_type: 'user', content: 'Seu pedido saiu', status: 'pending',
+                          created_at: new Date(Date.now() - 10 * 60_000).toISOString() }],
+        })
+        const ui = await abrir()
+        await waitFor(() => expect(ui.getByTestId('lk-channel-down')).toBeTruthy())
+        expect(ui.getByTestId('lk-message-stuck')).toBeTruthy()
+        expect(ui.getByTestId('lk-message-resend')).toBeTruthy()
     })
 })

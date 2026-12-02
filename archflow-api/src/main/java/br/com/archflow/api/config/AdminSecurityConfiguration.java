@@ -26,7 +26,11 @@ public class AdminSecurityConfiguration implements WebMvcConfigurer {
         // para onde a chave guardada é enviada; a do Brain Sentry, a URL e a chave. Abertas a qualquer
         // autenticado, um VIEWER executava código no servidor e desviava a credencial. A inbox e o
         // escalar falam com o Linktor com essa mesma chave; a UI já só os mostra ao admin.
-        "/api/admin/linktor", "/api/admin/linktor/**", "/api/admin/brainsentry", "/api/admin/brainsentry/**"
+        "/api/admin/linktor", "/api/admin/linktor/**", "/api/admin/brainsentry", "/api/admin/brainsentry/**",
+        // RCHFLW-233: a inspeção de servidores MCP sobe o processo configurado (o do Linktor leva a chave do
+        // tenant no ambiente) e devolve o catálogo de tools/prompts/resources. Ficou de fora quando o
+        // RCHFLW-137 fechou /api/admin/linktor. O editor não depende dela: lê /api/workflow/mcp-servers.
+        "/api/admin/mcp", "/api/admin/mcp/**"
     };
 
     /**

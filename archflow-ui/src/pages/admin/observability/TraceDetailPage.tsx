@@ -85,7 +85,10 @@ export default function TraceDetailPage() {
                 if (!cancelled) setTrace(res);
             })
             .catch((e) => {
-                if (!cancelled) setError(e instanceof Error ? e.message : t('admin.observability.traceDetail.loadFailed'));
+                // Link inexistente ou de antes de um restart (QA8 OB-07): o alerta dizia só "HTTP 404".
+                const status = (e as { status?: number } | null)?.status;
+                if (!cancelled) setError(status === 404 ? t('admin.observability.traceDetail.notFound')
+                    : e instanceof Error ? e.message : t('admin.observability.traceDetail.loadFailed'));
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);
@@ -153,11 +156,13 @@ export default function TraceDetailPage() {
     const paused = trace.status === 'PAUSED';
     // Cancelada a pedido (Parar) também não é falha (RCHFLW-210).
     const cancelled = trace.status === 'CANCELLED';
-    const failed = trace.status !== 'OK' && !paused && !cancelled;
+    // Recusada na aprovação (por alguém ou pelo prazo) também não é falha do fluxo (RCHFLW-238).
+    const rejected = trace.status === 'REJECTED';
+    const failed = trace.status !== 'OK' && !paused && !cancelled && !rejected;
     const totalMs = trace.durationMs || 1;
     const traceStart = new Date(trace.startedAt).getTime();
     const spanErrors = trace.spans.filter((s) => s.status !== 'OK' && s.status !== 'PAUSED'
-        && s.status !== 'CANCELLED').length;
+        && s.status !== 'CANCELLED' && s.status !== 'REJECTED').length;
     const maxDepth = tree.reduce((m, r) => Math.max(m, r.depth), 0);
     const selectedSpan = trace.spans.find((s) => s.spanId === selected) ?? null;
 
@@ -179,9 +184,10 @@ export default function TraceDetailPage() {
                             </Badge>
                         )}
                         <Badge size="lg" variant="light"
-                               color={failed ? 'red' : paused ? 'yellow' : cancelled ? 'gray' : 'green'}>
+                               color={failed ? 'red' : paused ? 'yellow' : cancelled ? 'gray' : rejected ? 'orange' : 'green'}>
                             {paused ? t('admin.observability.traces.statusPaused')
-                                : cancelled ? t('admin.observability.traces.statusCancelled') : trace.status}
+                                : cancelled ? t('admin.observability.traces.statusCancelled')
+                                : rejected ? t('admin.observability.traces.statusRejected') : trace.status}
                         </Badge>
                     </>
                 }
@@ -298,7 +304,8 @@ export default function TraceDetailPage() {
                             const spanStart = new Date(span.startedAt).getTime();
                             const offsetPct = Math.max(0, Math.min(100, ((spanStart - traceStart) / totalMs) * 100));
                             const widthPct = Math.max(0.6, Math.min(100 - offsetPct, (span.durationMs / totalMs) * 100));
-                            const bad = span.status !== 'OK' && span.status !== 'PAUSED' && span.status !== 'CANCELLED';
+                            const bad = span.status !== 'OK' && span.status !== 'PAUSED' && span.status !== 'CANCELLED'
+                                && span.status !== 'REJECTED';
                             const isSelected = selected === span.spanId;
                             return (
                                 <Box key={span.spanId} role="listitem">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button, Group, Select, SimpleGrid, Stack, TextInput } from '@mantine/core';
@@ -24,6 +24,7 @@ import { StatCard } from '../components/admin/StatCard';
 import { VxTable, colunaApagada, colunaDupla, colunaStatus, type VxColumn } from '../components/VTable';
 import { selo } from '../components/VTable/tokens';
 import { usePermissions } from '../lib/permissions';
+import { mensagemDoErro } from '../lib/errorMessage';
 import { PermissionTooltip } from '../components/PermissionTooltip';
 
 const STATUS_VALUES: ConversationListParams['status'][] =
@@ -50,6 +51,24 @@ export default function ConversationsListPage() {
     const [error, setError] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [status, setStatus] = useState<ConversationListParams['status']>('ALL');
+
+    // Uma conversa por clique (RCHFLW-236): o duplo clique criava duas, 5 ms uma da outra, e uma ficava órfã
+    // na lista. A trava é síncrona — o `loading` do botão só chega no próximo render.
+    const [creating, setCreating] = useState(false);
+    const creatingRef = useRef(false);
+    const startConversation = () => {
+        if (creatingRef.current) return;
+        creatingRef.current = true;
+        setCreating(true);
+        conversationApi
+            .createConversation()
+            .then(({ id }) => navigate(`/conversations/${id}`))
+            .catch((err: unknown) => setError(mensagemDoErro(err, t('conversations.createError'))))
+            .finally(() => {
+                creatingRef.current = false;
+                setCreating(false);
+            });
+    };
 
     const load = useMemo(
         () => async () => {
@@ -138,12 +157,9 @@ export default function ConversationsListPage() {
                             <Button
                                 leftSection={<IconPlus size={16} />}
                                 disabled={!canStart}
+                                loading={creating}
                                 data-testid="conversation-new"
-                                onClick={() => {
-                                    void conversationApi
-                                        .createConversation()
-                                        .then(({ id }) => navigate(`/conversations/${id}`));
-                                }}
+                                onClick={startConversation}
                             >
                                 {t('conversations.new', 'Nova conversa')}
                             </Button>

@@ -118,13 +118,17 @@ public class SpringLinktorInboxController {
             return ResponseEntity.ok(body.call());
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(Map.of("error", e.getMessage()));
+                    .body(Map.of("error", String.valueOf(e.getMessage())));
         } catch (LinktorHttpException e) {
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                     .body(Map.of("error", e.getMessage(), "linktorStatus", e.status()));
         } catch (IOException e) {
+            // Linktor inacessível (porta fechada, DNS): a ConnectException vem sem mensagem e o Map.of com null
+            // virava NullPointerException — 500 "Internal Server Error" na tela (QA8 OB-17). 502 com a frase e o
+            // código para a UI traduzir.
+            String detalhe = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                    .body(Map.of("error", e.getMessage()));
+                    .body(Map.of("error", "Linktor did not respond: " + detalhe, "code", "LINKTOR_UNREACHABLE"));
         }
     }
 

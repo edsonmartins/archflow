@@ -26,6 +26,7 @@ import { formatReais, formatUsd } from '../lib/usageFormat'
 import { EXECUTION_STATUS_COLOR, executionPollIntervalMs, isTerminalExecutionStatus } from '../lib/executionStatus'
 import { buildStepRows, parseStepOutput, type StepRecord, type StepRow } from '../lib/stepOutput'
 import { usePermissions } from '../lib/permissions'
+import { quemDecidiu } from '../lib/decider'
 
 /** A materialized ExecutionPath node (design-0005 step 4). */
 interface PathNode {
@@ -94,6 +95,8 @@ interface ExecutionUsage {
     costReais: number | null
     declaredCostUsd: number | null
     withoutPrice: number
+    /** Os `provedor/modelo` chamados, sem repetir (RCHFLW-190). Ausente num servidor anterior ao campo. */
+    models?: string[]
 }
 
 /** Tokens e custo da execução. Sem `usage` (nada chamou modelo, ou ainda não terminou) não aparece. */
@@ -111,6 +114,10 @@ function UsageCard({ usage, locale }: { usage: ExecutionUsage; locale: string })
                           ? `${cost} · ${t('usage.withoutPriceCount', { count: usage.withoutPrice })}` : cost} />
                 {usage.declaredCostUsd != null && (
                     <Meta label={t('executionDetail.usage.declaredCost')} value={formatUsd(usage.declaredCostUsd, locale)} />
+                )}
+                {/* Qual modelo rodou: sem ele, "sem preço" não dizia de qual modelo falta o preço. */}
+                {usage.models && usage.models.length > 0 && (
+                    <Meta label={t('executionDetail.usage.models')} value={usage.models.join(', ')} />
                 )}
             </Group>
         </SectionCard>
@@ -236,6 +243,8 @@ function StepBlock({ step, locale }: { step: StepRow; locale: string }) {
         : step.status === 'SKIPPED' ? t('executionDetail.step.skipped')
         : step.status === 'PAUSED' ? t('executionDetail.step.awaiting')
         : step.status === 'REJECTED' ? t('executionDetail.step.rejected')
+        // O passo interrompido pelo Parar aparecia como "CANCELLED", em inglês (QA8 EX-04).
+        : step.status === 'CANCELLED' ? t('executionDetail.step.cancelled')
         : step.status
 
     return (
@@ -296,7 +305,7 @@ function StepBlock({ step, locale }: { step: StepRow; locale: string }) {
                         <Meta label={t('executionDetail.step.startedAt')} value={formatInstant(step.startedAt, locale)} />
                         <Meta label={t('executionDetail.step.finishedAt')} value={formatInstant(step.finishedAt, locale)} />
                         {step.decidedBy && (
-                            <Meta label={t('executionDetail.step.decidedBy')} value={step.decidedBy} />
+                            <Meta label={t('executionDetail.step.decidedBy')} value={quemDecidiu(step.decidedBy, t)} />
                         )}
                     </Group>
                     {step.output != null && step.output !== '' && <StepOutput raw={step.output} />}
@@ -396,7 +405,9 @@ export default function ExecutionDetailPage() {
         } catch (e) {
             notifications.show({
                 title: t('executionDetail.rerunFailed'),
-                message: e instanceof ApiError ? e.message : String(e),
+                // Fluxo excluído depois desta execução (QA8 EX-03): o aviso era "HTTP 404", cru.
+                message: e instanceof ApiError && e.status === 404 ? t('executionDetail.rerunWorkflowGone')
+                    : e instanceof ApiError ? e.message : String(e),
                 color: 'red',
             })
         } finally {

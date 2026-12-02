@@ -26,6 +26,7 @@ export type ConversaDoInbox = {
     contato: string | null
     /** `last_message.content`: o Linktor manda a mais recente na listagem; no detalhe não manda. */
     ultimaMensagem: string | null
+    canalId: string | null
     canalTipo: string | null
     canalNome: string | null
     atualizadaEm: string | null
@@ -33,7 +34,10 @@ export type ConversaDoInbox = {
 }
 
 /** Quem escreveu, pelo `sender_type` do Linktor (`contact`, `user`, `bot`, `system`). */
-export type RemetenteDoLinktor = 'contato' | 'operador' | 'bot' | 'sistema' | 'desconhecido'
+export type RemetenteDoLinktor = 'contato' | 'operador' | 'fluxo' | 'bot' | 'sistema' | 'desconhecido'
+
+/** Um anexo da mensagem (`attachments` do Linktor): a foto que o cliente mandou, um documento… */
+export type AnexoDaMensagem = { tipo: string; nome: string | null; url: string | null }
 
 export type MensagemDoInbox = {
     id: string
@@ -45,6 +49,11 @@ export type MensagemDoInbox = {
      * (ex.: o WhatsApp pelo bridge) é quem confirma entregue/lida. Valor fora dessa lista fica `null`.
      */
     entrega: EntregaDaMensagem | null
+    /** `content_type` do Linktor (text, image, audio, video, document, location…). */
+    tipoDeConteudo: string
+    anexos: AnexoDaMensagem[]
+    /** O motivo da falha de entrega (`error_message`), quando o Linktor diz. */
+    erro: string | null
 }
 
 export type EntregaDaMensagem = 'pending' | 'sent' | 'delivered' | 'read' | 'failed'
@@ -94,6 +103,7 @@ export function conversaDoLinktor(raw: LinktorConversation): ConversaDoInbox {
         atribuidaA: texto(raw.assigned_user_id),
         contato: texto(contato.name),
         ultimaMensagem: texto(ultima.content),
+        canalId: texto(raw.channel_id) ?? texto(canal.id),
         canalTipo: texto(canal.type),
         canalNome: texto(canal.name),
         atualizadaEm: texto(raw.updated_at),
@@ -105,13 +115,29 @@ const REMETENTES: Record<string, RemetenteDoLinktor> = {
     contact: 'contato', user: 'operador', bot: 'bot', system: 'sistema',
 }
 
+/**
+ * A marca que o archflow põe na resposta escrita por um fluxo (`LinktorHttpClient.METADATA_ORIGEM`). O Linktor grava
+ * operador e chave de API como `sender_type=user`; sem a marca, a resposta automática aparecia como "Operador"
+ * (RCHFLW-249).
+ */
+const ORIGEM = 'archflow_origem'
+
 export function mensagemDoLinktor(raw: LinktorMessage): MensagemDoInbox {
+    const metadata = objeto(raw.metadata)
+    const remetente = REMETENTES[String(raw.sender_type ?? '')] ?? 'desconhecido'
+    const anexos = Array.isArray(raw.attachments) ? raw.attachments.map(a => {
+        const anexo = objeto(a)
+        return { tipo: String(anexo.type ?? ''), nome: texto(anexo.filename), url: texto(anexo.url) }
+    }) : []
     return {
         id: String(raw.id ?? ''),
-        remetente: REMETENTES[String(raw.sender_type ?? '')] ?? 'desconhecido',
+        remetente: remetente === 'operador' && metadata[ORIGEM] === 'fluxo' ? 'fluxo' : remetente,
         conteudo: typeof raw.content === 'string' ? raw.content : '',
         criadaEm: texto(raw.created_at),
         entrega: ENTREGAS.has(String(raw.status)) ? raw.status as EntregaDaMensagem : null,
+        tipoDeConteudo: String(raw.content_type ?? 'text') || 'text',
+        anexos,
+        erro: texto(raw.error_message),
     }
 }
 

@@ -5,7 +5,7 @@ import {
 import {
   IconPlus, IconAlertCircle, IconUsers, IconShieldLock, IconCheck, IconUserPlus, IconCopy, IconLink,
 } from '@tabler/icons-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   userApi, invitationLink, type TenantUser, type WorkspaceRole, type InviteUserResponse,
@@ -84,8 +84,13 @@ export default function UserManagement() {
     setInviteOpen(true)
   }
 
+  // Um convite por clique (RCHFLW-236): trava síncrona, o estado só desabilita o botão no próximo render.
+  const [inviting, setInviting] = useState(false)
+  const invitingRef = useRef(false)
   const handleInvite = async () => {
-    if (!inviteRole || !inviteEmail) return
+    if (!inviteRole || !inviteEmail || invitingRef.current) return
+    invitingRef.current = true
+    setInviting(true)
     setInviteError(null)
     try {
       const created = await userApi.invite({ email: inviteEmail, role: inviteRole })
@@ -94,6 +99,9 @@ export default function UserManagement() {
     } catch (e) {
       // No próprio diálogo: o administrador corrige o e-mail ou o papel sem perder o que digitou.
       setInviteError(mensagemDeUsuarioDoWorkspace(e, t, t('admin.tenant.users.inviteFailed')))
+    } finally {
+      invitingRef.current = false
+      setInviting(false)
     }
   }
 
@@ -282,16 +290,20 @@ export default function UserManagement() {
                 when: formatInstant(invitation.expiresAt, locale) })}
             </Alert>
             <Code block style={{ wordBreak: 'break-all' }} data-testid="invite-link-url">{link}</Code>
+            {/* "Copiar link" ocupa o lugar do "Enviar convite" (RCHFLW-236): o 2º clique de um duplo clique caía no
+                "Concluir", o diálogo fechava e o link — única via, o archflow não envia e-mail — se perdia. */}
             <Group justify="flex-end">
+              <Button variant="default" onClick={() => setInviteOpen(false)} data-testid="invite-done">
+                {t('admin.tenant.users.done')}
+              </Button>
               <CopyButton value={link}>
                 {({ copied, copy }) => (
-                  <Button variant="light" leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
-                          onClick={copy}>
+                  <Button leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                          onClick={copy} data-testid="invite-copy">
                     {copied ? t('admin.tenant.users.linkCopied') : t('admin.tenant.users.copyLink')}
                   </Button>
                 )}
               </CopyButton>
-              <Button onClick={() => setInviteOpen(false)}>{t('admin.tenant.users.done')}</Button>
             </Group>
           </Stack>
         ) : (
@@ -310,7 +322,7 @@ export default function UserManagement() {
             <Group justify="flex-end">
               <Button variant="light" onClick={() => setInviteOpen(false)}>{t('common.cancel')}</Button>
               <Button onClick={() => void handleInvite()} disabled={!inviteEmail || !inviteRole}
-                      data-testid="invite-send">
+                      loading={inviting} data-testid="invite-send">
                 {t('admin.tenant.users.sendInvite')}
               </Button>
             </Group>

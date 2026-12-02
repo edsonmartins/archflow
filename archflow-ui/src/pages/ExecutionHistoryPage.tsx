@@ -11,7 +11,7 @@ import { SectionCard } from '../components/SectionCard';
 import { StatCard } from '../components/admin/StatCard';
 import { VxTable, colunaApagada, colunaStatus, type Registro, type VxColumn } from '../components/VTable';
 import { selo } from '../components/VTable/tokens';
-import { EXECUTION_STATUS_COLOR } from '../lib/executionStatus';
+import { EXECUTION_STATUS_COLOR, executionSuccessRate } from '../lib/executionStatus';
 import { formatDuration, formatInstant } from '../lib/format';
 
 export default function ExecutionHistoryPage() {
@@ -71,6 +71,7 @@ export default function ExecutionHistoryPage() {
     ], [t, locale]);
 
     const total = executions.length;
+    const successRate = executionSuccessRate(executions.map((e) => e.status));
 
     return (
         <Stack gap="lg" p="md">
@@ -86,9 +87,9 @@ export default function ExecutionHistoryPage() {
                           hint={filterWorkflow ? t('executions.hints.filtered') : t('executions.hints.total')} />
                 <StatCard label={t('executions.stats.completed')} value={counts.completed} icon={IconCircleCheck}
                           accent="teal"
-                          hint={total > 0
-                              ? t('executions.hints.successRate', { pct: Math.round((counts.completed / total) * 100) })
-                              : t('executions.hints.none')} />
+                          hint={successRate != null
+                              ? t('executions.hints.successRate', { pct: Math.round(successRate * 100) })
+                              : total > 0 ? t('executions.hints.noneFinished') : t('executions.hints.none')} />
                 <StatCard label={t('executions.stats.failed')} value={counts.failed} icon={IconAlertTriangle}
                           accent="rose" color={counts.failed > 0 ? 'red' : undefined}
                           hint={counts.failed > 0 ? t('executions.hints.failed') : t('executions.hints.failedNone')} />
