@@ -12,11 +12,11 @@ import {
     conversaEncerrada,
     linktorDesligado,
     linktorInboxApi,
+    mensagemDoErroDoLinktor,
     type CanalDoInbox,
     type ConversaDoInbox,
     type LinktorContact,
 } from '../services/linktor-inbox-api'
-import { mensagemDoErro } from '../lib/errorMessage'
 import { formatInstant } from '../lib/format'
 import { PageHeader } from '../components/PageHeader'
 import { SectionCard } from '../components/SectionCard'
@@ -52,7 +52,8 @@ export default function LinktorInboxPage() {
     const [contacts, setContacts]     = useState<LinktorContact[]>([])
     const [channels, setChannels]     = useState<CanalDoInbox[]>([])
     const [loading, setLoading]       = useState(true)
-    const [error, setError]           = useState<string | null>(null)
+    // O erro capturado, não a frase: a tela decide pelo código/status do Linktor e traduz (QA8).
+    const [error, setError]           = useState<unknown>(null)
 
     const reload = async (which: typeof tab) => {
         setLoading(true); setError(null)
@@ -61,7 +62,7 @@ export default function LinktorInboxPage() {
             if (which === 'contacts')      setContacts(await linktorInboxApi.listContacts())
             if (which === 'channels')      setChannels(await linktorInboxApi.listChannels())
         } catch (e) {
-            setError(mensagemDoErro(e))
+            setError(e ?? new Error())
         } finally {
             setLoading(false)
         }
@@ -79,7 +80,9 @@ export default function LinktorInboxPage() {
         const poll = setInterval(() => {
             if (document.visibilityState === 'hidden') return
             linktorInboxApi.listConversations()
-                .then(rows => { if (!cancelled) setC(rows) })
+                // Leu: a falha de antes (da carga ou do Atualizar) já não vale — o alerta sai e a tabela volta
+                // (QA8: os cartões mostravam números e a tabela seguia vazia, com o alerta vermelho).
+                .then(rows => { if (!cancelled) { setC(rows); setError(null) } })
                 .catch(() => { /* a próxima leitura tenta de novo */ })
         }, INBOX_POLL_MS)
         return () => { cancelled = true; clearInterval(poll) }
@@ -150,7 +153,7 @@ export default function LinktorInboxPage() {
                 }
             />
 
-            {error && (
+            {error != null && (
                 // O backend responde `{"error":"..."}`: mostra só a frase. Integração desligada não é falha —
                 // é um aviso neutro com o atalho para ligá-la.
                 linktorDesligado(error) ? (
@@ -166,7 +169,7 @@ export default function LinktorInboxPage() {
                 ) : (
                     <Alert color="red" variant="light" icon={<IconAlertCircle size={18} />}
                            title={t('linktor.config.title')} data-testid="linktor-inbox-error">
-                        {mensagemDoErro(error)}
+                        {mensagemDoErroDoLinktor(error)}
                     </Alert>
                 )
             )}
@@ -197,7 +200,7 @@ export default function LinktorInboxPage() {
                              description={t('linktor.inbox.conversationsHint')}>
                     <VxTable
                         legenda={t('linktor.inbox.conversationsTitle')}
-                        records={error ? [] : conversations}
+                        records={error != null ? [] : conversations}
                         columns={colunasConversas}
                         rowHeight={58}
                         loading={loading}
@@ -218,7 +221,7 @@ export default function LinktorInboxPage() {
                              description={t('linktor.inbox.contactsHint')}>
                     <VxTable
                         legenda={t('linktor.inbox.tabs.contacts')}
-                        records={error ? [] : contacts}
+                        records={error != null ? [] : contacts}
                         columns={colunasContatos}
                         rowHeight={58}
                         loading={loading}
@@ -259,8 +262,10 @@ export default function LinktorInboxPage() {
                                             <Group gap={6}>
                                                 {type && <Badge size="xs" variant="light" color={color} radius="sm">{type}</Badge>}
                                                 {status && (
-                                                    <Badge size="xs" variant="dot" color={up ? 'green' : 'gray'} radius="sm">
-                                                        {status}
+                                                    <Badge size="xs" variant="dot" color={up ? 'green' : 'gray'} radius="sm"
+                                                           data-testid="lk-channel-status" data-status={status}>
+                                                        {/* Valor cru do Linktor (connected…) aparecia em inglês (QA8). */}
+                                                        {t(`linktor.inbox.channelStatus.${status}`, { defaultValue: status })}
                                                     </Badge>
                                                 )}
                                             </Group>

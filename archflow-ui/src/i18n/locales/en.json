@@ -1105,7 +1105,8 @@
                 "noPersonas": "No persona activity yet.",
                 "exec_one": "{{count}} execution",
                 "exec_other": "{{count}} executions",
-                "okPct": "{{pct}}% ok"
+                "okPct": "{{pct}}% ok",
+                "noFinished": "No execution finished today"
             },
             "metrics": {
                 "chartHint": "Time series for the selected metric and bucket",
@@ -1120,6 +1121,7 @@
                     "window": "In the charted window"
                 },
                 "loadFailed": "Failed to load metrics",
+                "retry": "Try again",
                 "metric": "Metric",
                 "bucket": "Bucket",
                 "bucketValues": {
@@ -1271,6 +1273,7 @@
             },
             "live": {
                 "connection": "Connection",
+                "status": {"idle": "Disconnected", "connecting": "Connecting…", "open": "Connected", "reconnecting": "Reconnecting…", "closed": "Closed", "error": "Error"},
                 "connectionHint": "Pick an execution of your tenant (or the impersonated one) to stream its flow and step events live.",
                 "eventFeedHint": "Newest at the bottom · up to 500 events · click one to inspect",
                 "payload": "Payload",
@@ -1507,6 +1510,7 @@
                 "updateTogglesFailed": "Failed to update toggles",
                 "updateModelFailed": "Failed to update model",
                 "modelUpdated": "Model updated",
+                "toggleUpdated": "Preference saved",
                 "models": "LLM Models",
                 "plans": "Plan Defaults",
                 "toggles": "Feature Toggles",
@@ -2469,6 +2473,8 @@
             "disabledTitle": "Linktor is turned off",
             "disabledBody": "Enable the integration to see conversations, contacts and channels here.",
             "openConfig": "Open settings",
+            "errors": {"notConfigured": "The Linktor base URL is not configured. Fill it in under Linktor configuration.", "unreachable": "Linktor did not respond at the configured address. Check the base URL under Linktor configuration and whether the service is up.", "unauthorized": "Linktor rejected the API key (invalid or expired). Check it under Linktor configuration.", "forbidden": "The Linktor API key is not allowed to do this.", "notFound": "Linktor did not find what was requested (the conversation may have been deleted).", "httpStatus": "Linktor responded with an error (HTTP {{status}})."},
+            "channelStatus": {"connected": "Connected", "connecting": "Connecting", "disconnected": "Disconnected", "error": "Error"},
             "conversationsTitle": "Conversations",
             "conversationsHint": "Click a conversation to reply or hand it off",
             "emptyConversationsHint": "Messages arriving on any Linktor channel show up here.",

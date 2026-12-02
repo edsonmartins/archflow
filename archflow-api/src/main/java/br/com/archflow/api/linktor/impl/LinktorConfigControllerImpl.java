@@ -133,7 +133,7 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
     private static String preserveIfMasked(String incoming, String previous) {
         if (incoming == null) return previous;
         if (incoming.isBlank()) return "";
-        if (LinktorConfigDto.isMasked(incoming)) return previous;
+        if (LinktorConfigDto.isMaskOf(incoming, previous)) return previous;
         return incoming;
     }
 

@@ -16,6 +16,7 @@ import {
     linktorInboxApi,
     linktorRecusouCredenciais,
     linktorRecusouListarUsuarios,
+    mensagemDoErroDoLinktor,
     operadorAtivo,
     type ConversaDoInbox,
     type MensagemDoInbox,
@@ -55,7 +56,8 @@ export default function LinktorConversationPage() {
     const [conv, setConv]         = useState<ConversaDoInbox | null>(null)
     const [messages, setMessages] = useState<MensagemDoInbox[]>([])
     const [loading, setLoading]   = useState(true)
-    const [error, setError]       = useState<string | null>(null)
+    // O erro capturado: o aviso decide pelo código/status do Linktor e traduz (QA8).
+    const [error, setError]       = useState<unknown>(null)
     const [draft, setDraft]       = useState('')
     const [assignee, setAssignee] = useState('')
     const [busy, setBusy]         = useState(false)
@@ -86,7 +88,7 @@ export default function LinktorConversationPage() {
             ])
             setConv(c); setMessages(ms)
         } catch (e) {
-            setError(mensagemDoErro(e))
+            setError(e ?? new Error())
         } finally {
             setLoading(false)
         }
@@ -207,7 +209,7 @@ export default function LinktorConversationPage() {
                 }
             />
 
-            {error && (linktorDesligado(error) ? (
+            {error != null && (linktorDesligado(error) ? (
                 // Integração desligada: o mesmo aviso traduzido do Inbox, não a frase do backend em inglês
                 // (RCHFLW-188) — quem chega por um link velho fica sabendo por quê e onde ligar.
                 <Alert color="blue" variant="light" icon={<IconPlugConnectedX size={18} />}
@@ -219,7 +221,8 @@ export default function LinktorConversationPage() {
                         </Button>
                     </Group>
                 </Alert>
-            ) : <Alert color="red" variant="light" title={t('linktor.config.title')}>{error}</Alert>)}
+            ) : <Alert color="red" variant="light" title={t('linktor.config.title')}
+                       data-testid="lk-conversation-error">{mensagemDoErroDoLinktor(error)}</Alert>)}
 
             <Group align="flex-start" gap="lg" wrap="wrap">
                 {/* Transcript + composer */}

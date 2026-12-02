@@ -33,6 +33,8 @@ export interface OverviewDto {
     latencySparkline: number[];
     /** Execuções de hoje paradas à espera de aprovação — no total, fora das taxas (RCHFLW-177). */
     pausedExecutionsToday: number;
+    /** Execuções de hoje que terminaram (OK + ERROR), a base das taxas. */
+    finishedExecutionsToday: number;
 }
 
 /** `PAUSED`: à espera de uma decisão humana; não é erro. */

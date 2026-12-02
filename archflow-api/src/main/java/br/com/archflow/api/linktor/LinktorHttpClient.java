@@ -56,11 +56,12 @@ public class LinktorHttpClient {
     private LinktorConfigDto requireEnabled(String tenantId) {
         LinktorConfigDto cfg = rawConfig(tenantId);
         if (!cfg.enabled()) {
-            throw new IllegalStateException(
+            throw new LinktorIndisponivelException(LinktorIndisponivelException.DESLIGADO,
                     "Linktor integration is disabled; enable it in /admin/linktor first");
         }
         if (cfg.apiBaseUrl() == null || cfg.apiBaseUrl().isBlank()) {
-            throw new IllegalStateException("Linktor apiBaseUrl is not configured");
+            throw new LinktorIndisponivelException(LinktorIndisponivelException.SEM_URL,
+                    "Linktor apiBaseUrl is not configured");
         }
         return cfg;
     }

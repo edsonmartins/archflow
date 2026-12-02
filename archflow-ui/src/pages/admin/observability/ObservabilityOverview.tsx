@@ -85,6 +85,17 @@ export default function ObservabilityOverview() {
                         ? t('admin.observability.overview.pausedToday', { count: data.pausedExecutionsToday })
                         : t('admin.observability.overview.execTodayHint')}
                 />
+                {/* Nenhuma execução terminou hoje (só pausadas/canceladas, ou banco novo): a taxa não diz nada, e o
+                    "0.0%" em vermelho parecia que tudo tinha falhado (QA8). O cartão de baixo fica como estava. */}
+                {data.finishedExecutionsToday === 0 ? (
+                    <StatCard
+                        label={t('admin.observability.overview.successRate')}
+                        value="—"
+                        icon={IconCheck}
+                        accent="green"
+                        hint={t('admin.observability.overview.noFinished')}
+                    />
+                ) : (
                 <StatCard
                     label={t('admin.observability.overview.successRate')}
                     value={`${pct1(data.successRate * 100, locale)}%`}
@@ -93,6 +104,7 @@ export default function ObservabilityOverview() {
                     color={data.successRate < 0.9 ? rateColor(data.successRate) : undefined}
                     hint={t('admin.observability.overview.errorsPct', { pct: pct1(errorPct, locale) })}
                 />
+                )}
                 <StatCard
                     label={t('admin.observability.overview.avgLatency')}
                     value={`${Math.round(data.avgLatencyMs)} ms`}

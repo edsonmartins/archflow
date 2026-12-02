@@ -181,7 +181,12 @@ export default function TenantDetail() {
                 <Prop label={t('admin.superadmin.tenantDetail.name')}>{tenant.name}</Prop>
                 <Prop label={t('admin.superadmin.tenantDetail.tenantId')}><Text size="sm" c="dimmed" truncate>{tenant.id}</Text></Prop>
                 <Prop label={t('admin.superadmin.tenantDetail.admin')}>{tenant.adminEmail}</Prop>
-                <Prop label={t('admin.superadmin.tenantDetail.sector')}>{tenant.sector}</Prop>
+                {/* O valor gravado é o do cadastro, em inglês; o rótulo vem das chaves que o cadastro usa (#173). */}
+                <Prop label={t('admin.superadmin.tenantDetail.sector')}>
+                  {tenant.sector
+                    ? t(`admin.superadmin.tenantNew.sectors.${tenant.sector.replace(/\s+/g, '')}`, { defaultValue: tenant.sector })
+                    : tenant.sector}
+                </Prop>
                 <Prop label={t('admin.superadmin.tenantDetail.created')}>{tenant.createdAt}</Prop>
               </SimpleGrid>
             </SectionCard>

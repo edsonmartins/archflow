@@ -2,6 +2,7 @@ package br.com.archflow.api.web.linktor;
 
 import br.com.archflow.api.linktor.LinktorHttpClient;
 import br.com.archflow.api.linktor.LinktorHttpException;
+import br.com.archflow.api.linktor.LinktorIndisponivelException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -116,6 +117,10 @@ public class SpringLinktorInboxController {
     private <T> ResponseEntity<?> safe(IoCallable<T> body) {
         try {
             return ResponseEntity.ok(body.call());
+        } catch (LinktorIndisponivelException e) {
+            // Desligada ou sem URL: o código diz qual, para a tela traduzir sem procurar palavras na frase (QA8).
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", e.getMessage(), "code", e.codigo()));
         } catch (IllegalStateException e) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("error", String.valueOf(e.getMessage())));
