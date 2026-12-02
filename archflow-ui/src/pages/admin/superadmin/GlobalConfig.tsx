@@ -85,7 +85,7 @@ export default function GlobalConfig() {
       notifications.show({ title: t('admin.superadmin.globalConfig.modelUpdated'), message: model.name, color: 'teal' })
     } catch (e) {
       setModels(previous)
-      setError(e instanceof Error ? e.message : t('admin.superadmin.globalConfig.updateModelFailed'))
+      setError(recusaDoModelo(e, t) ?? (e instanceof Error ? e.message : t('admin.superadmin.globalConfig.updateModelFailed')))
     }
   }
 
@@ -215,4 +215,12 @@ export default function GlobalConfig() {
       </SectionCard>
     </Stack>
   )
+}
+
+/** Recusas do servidor ao desligar um modelo (decisão de 02/12): o padrão da plataforma e o último ligado. */
+export function recusaDoModelo(e: unknown, t: (k: string) => string): string | undefined {
+  const msg = e instanceof Error ? e.message : ''
+  if (msg.includes('MODEL_IS_DEFAULT')) return t('admin.superadmin.globalConfig.modelIsDefault')
+  if (msg.includes('LAST_ACTIVE_MODEL')) return t('admin.superadmin.globalConfig.lastActiveModel')
+  return undefined
 }

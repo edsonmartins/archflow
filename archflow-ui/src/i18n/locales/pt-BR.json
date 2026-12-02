@@ -1490,7 +1490,9 @@
                     "debugMode": "Sem efeito hoje: os traces têm o mesmo detalhe com a chave ligada ou desligada.",
                     "linktorNotifications": "Sem efeito hoje: o envio ao Linktor depende da configuração do Linktor de cada tenant, não desta chave.",
                     "auditLog": "Sem efeito hoje: a auditoria grava sempre; desligar aqui não para o registro."
-                }
+                },
+                "modelIsDefault": "Este é o modelo padrão da plataforma (archflow.llm.model) e não pode ser desligado: os nós sem modelo usam ele.",
+                "lastActiveModel": "Pelo menos um modelo precisa ficar ligado."
             }
         },
         "tenant": {

@@ -449,8 +449,11 @@ public class ArchflowBeanConfiguration {
     @ConditionalOnMissingBean
     public GlobalConfigControllerImpl globalConfigControllerImpl(
             @Value("${archflow.llm.provider:openai}") String platformProvider,
-            @Value("${archflow.llm.models:}") String platformModels) {
-        return new GlobalConfigControllerImpl(platformProvider, platformModels);
+            @Value("${archflow.llm.models:}") String platformModels,
+            @Value("${archflow.llm.model:gpt-4o-mini}") String platformModel) {
+        GlobalConfigControllerImpl controller = new GlobalConfigControllerImpl(platformProvider, platformModels);
+        controller.setPlatformDefaultModel(platformModel);
+        return controller;
     }
 
     @Bean
