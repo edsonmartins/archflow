@@ -136,6 +136,17 @@ function newDraft(name: string): WorkflowDetail {
   }
 }
 
+/**
+ * A frase de um Salvar que falhou (RCHFLW-235). O 404 (fluxo excluído em outra aba) e o 403 (papel sem
+ * workflow:update) dizem o que aconteceu; antes todo Salvar seguinte falhava com o mesmo "Falha ao salvar o fluxo".
+ */
+function saveFailureMessage(e: unknown, t: (key: string) => string): string {
+  const status = (e as { status?: unknown } | null)?.status
+  if (status === 404) return t('editor.notif.saveErrorNotFound')
+  if (status === 403) return t('editor.notif.saveErrorForbidden')
+  return t('editor.notif.saveErrorMsg')
+}
+
 /** O PUT foi recusado porque o fluxo mudou no servidor desde que o editor o leu (RCHFLW-125). */
 function isSaveConflict(e: unknown): boolean {
   return (e as { status?: unknown } | null)?.status === 409
@@ -578,7 +589,7 @@ export function WorkflowEditor() {
     }
     notifications.show({
       title:   t('editor.notif.saveError'),
-      message: t('editor.notif.saveErrorMsg'),
+      message: saveFailureMessage(e, t),
       color:   'red',
     })
   }, [t])
@@ -1103,6 +1114,17 @@ export function WorkflowEditor() {
     return hasUnsavedRef.current
   }, []))
   blockedRef.current = blocker.state === 'blocked'
+  // F5, fechar a aba ou digitar outra URL não passam pelo roteador: o navegador pergunta pelo beforeunload
+  // (RCHFLW-235). O texto do diálogo é do navegador; o que importa é a pergunta existir.
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedRef.current) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [])
   // Fica no editor: a troca de rota do rascunho que nasceu com o aviso aberto (ver persistCanvas) sai agora.
   const stayInEditor = useCallback(() => {
     blocker.reset?.()

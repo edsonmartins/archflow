@@ -105,3 +105,19 @@ export function undeclaredBranch(
   if (options.length === 0) return null
   return options.includes(branch.replace(/'/g, '')) ? null : branch
 }
+
+/**
+ * True quando a aresta sai de um {@code condition} ou {@code switch} sem ramo nenhum (RCHFLW-235): sem ramo nem
+ * condição escrita à mão, o backend a trata como incondicional e o destino roda sempre, seja qual for o resultado.
+ * Com dois ramos já usados, a 3ª aresta de uma Condição nascia assim, sem aviso. A {@code decision} fica de fora: lá
+ * a aresta sem rota é deliberada (ver defaultBranch). A aresta de erro não tem ramo.
+ */
+export function missingBranch(
+  nodeType: string,
+  edge: { branch?: string; condition?: string; isErrorPath?: boolean },
+): boolean {
+  if (nodeType !== 'condition' && nodeType !== 'switch') return false
+  if (edge.isErrorPath) return false
+  if (typeof edge.condition === 'string' && edge.condition.trim() !== '') return false
+  return !(typeof edge.branch === 'string' && edge.branch.trim() !== '')
+}

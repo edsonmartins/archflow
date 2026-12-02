@@ -425,6 +425,8 @@
             "saved": "Salvo",
             "savedMsg": "Fluxo salvo com sucesso",
             "saveError": "Erro",
+            "saveErrorNotFound": "Este fluxo não existe mais (foi excluído em outra aba ou por outra pessoa). Copie o que precisar pela aba Código; salvar aqui não vai funcionar.",
+            "saveErrorForbidden": "Seu papel não permite salvar este fluxo. Peça acesso de edição a um administrador.",
             "saveErrorMsg": "Falha ao salvar o fluxo",
             "execStarted": "Execução iniciada",
             "execStartedMsg": "ID da execução: {{id}}",
@@ -462,6 +464,8 @@
             "runBlockedInvalidDecision": "Decisão que o motor recusa: {{fields}}.",
             "runBlockedInvalidBranch": "Aresta num ramo que o nó não declara — nenhum valor chega a ela, e a execução terminaria sem passar por ali: {{edges}}. Escolha um dos ramos na aresta ou declare o caso no nó.",
             "invalidBranchEdge": "\"{{source}}\" → \"{{target}}\" no ramo «{{branch}}» (ramos do nó: {{options}})",
+            "runBlockedMissingBranch": "Aresta sem ramo saindo de uma Condição ou Switch — o destino rodaria sempre, seja qual for o resultado: {{edges}}. Escolha o ramo na aresta ou remova-a.",
+            "missingBranchEdge": "\"{{source}}\" → \"{{target}}\" (ramos do nó: {{options}})",
             "runBlockedDanglingConnection": "Conexão para um passo que não existe: {{edges}}. Corrija o destino (aba Código) ou remova a conexão.",
             "runBlockedCycle": "O fluxo tem um ciclo, e o motor não executa fluxo com ciclo: {{path}}. Remova uma das arestas do ciclo.",
             "decisionProblem": {

@@ -6,7 +6,7 @@ import {
 } from './dataNodeKeys'
 import { USER_MESSAGE_FIELD, invalidControlExpressions, withDoubleEquals, type ExpressionProblem } from './controlExpressions'
 import { decisionConfigFindings, decisionModelMissing, type DecisionProblem } from './decisionReadiness'
-import { branchOptions, undeclaredBranch } from './branches'
+import { branchOptions, missingBranch, undeclaredBranch } from './branches'
 
 /**
  * O que impede o Executar do editor de começar (RCHFLW-11, RCHFLW-92): nós de tipo sem execução e campos que
@@ -162,6 +162,11 @@ export interface RunBlockers {
    */
   invalidBranches?: { id: string; label: string; target: string; branch: string; options: string[] }[]
   /**
+   * Arestas sem ramo saindo de uma Condição ou de um Switch (RCHFLW-235): o motor as segue sempre, seja qual for o
+   * resultado do nó. Só com as conexões.
+   */
+  missingBranches?: { id: string; label: string; target: string; options: string[] }[]
+  /**
    * Conexões para um passo que o documento não tem (RCHFLW-188): o canvas as esconde (o React Flow não desenha
    * aresta sem ponta) e o motor recusa o fluxo inteiro no início. Só com as conexões.
    */
@@ -262,10 +267,11 @@ export function runBlockers(steps: RunCandidateStep[], connections?: RunCandidat
 }
 
 function connectionBlockers(steps: RunCandidateStep[], connections: RunCandidateConnection[])
-  : Pick<RunBlockers, 'invalidBranches' | 'danglingConnections' | 'cycle'> {
+  : Pick<RunBlockers, 'invalidBranches' | 'missingBranches' | 'danglingConnections' | 'cycle'> {
   const byId = new Map(steps.map(s => [s.id, s]))
   const labelOf = (id: string) => byId.get(id)?.label?.trim() || id
   const invalidBranches: NonNullable<RunBlockers['invalidBranches']> = []
+  const missingBranches: NonNullable<RunBlockers['missingBranches']> = []
   const danglingConnections: NonNullable<RunBlockers['danglingConnections']> = []
   const next = new Map<string, string[]>()
   for (const c of connections) {
@@ -283,11 +289,17 @@ function connectionBlockers(steps: RunCandidateStep[], connections: RunCandidate
         options: branchOptions(kind, source.config),
       })
     }
+    if (missingBranch(kind, c)) {
+      missingBranches.push({
+        id: source.id, label: labelOf(source.id), target: labelOf(c.targetId),
+        options: branchOptions(kind, source.config),
+      })
+    }
     next.set(source.id, [...(next.get(source.id) ?? []), c.targetId])
   }
   const cycle = findCycle(steps.map(s => s.id), next)
   return {
-    invalidBranches, danglingConnections, ...(cycle ? { cycle: cycle.map(labelOf) } : {}),
+    invalidBranches, missingBranches, danglingConnections, ...(cycle ? { cycle: cycle.map(labelOf) } : {}),
   }
 }
 
@@ -323,7 +335,8 @@ function findCycle(ids: string[], next: Map<string, string[]>): string[] | null 
 export function hasRunBlockers(blockers: RunBlockers): boolean {
   return blockers.notExecutable.length > 0 || blockers.missing.length > 0
     || (blockers.invalidExpressions?.length ?? 0) > 0 || (blockers.invalidDecisions?.length ?? 0) > 0
-    || (blockers.invalidBranches?.length ?? 0) > 0 || (blockers.danglingConnections?.length ?? 0) > 0
+    || (blockers.invalidBranches?.length ?? 0) > 0 || (blockers.missingBranches?.length ?? 0) > 0
+    || (blockers.danglingConnections?.length ?? 0) > 0
     || (blockers.cycle?.length ?? 0) > 0 || blockers.empty === true
 }
 
@@ -362,6 +375,13 @@ export function runBlockersMessage(t: TFunction, blockers: RunBlockers): string 
     parts.push(t('editor.notif.runBlockedInvalidBranch', {
       edges: blockers.invalidBranches.map(b => t('editor.notif.invalidBranchEdge', {
         source: b.label, target: b.target, branch: b.branch, options: b.options.join(', '),
+      })).join('; '),
+    }))
+  }
+  if (blockers.missingBranches?.length) {
+    parts.push(t('editor.notif.runBlockedMissingBranch', {
+      edges: blockers.missingBranches.map(b => t('editor.notif.missingBranchEdge', {
+        source: b.label, target: b.target, options: b.options.join(', '),
       })).join('; '),
     }))
   }

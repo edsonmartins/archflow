@@ -223,3 +223,31 @@ describe('Sair com o editor não salvo (RCHFLW-142)', () => {
     expect(useAuthStore.getState().token).toBeNull()
   })
 })
+
+describe('Editor não perde trabalho sem avisar (RCHFLW-235)', () => {
+  it('recolher e expandir o menu lateral não remonta a tela: a edição não salva continua', async () => {
+    await render()
+    await act(async () => { useFlowStore.getState().updateNodeConfig('a', 'systemPrompt', 'novo') })
+
+    await click(body().getByTestId('nav-toggle'))
+    await click(body().getByTestId('nav-toggle'))
+
+    expect(path()).toBe('/editor/wf-1')
+    // Remontar o editor relia o fluxo do servidor e reconstruía o canvas com o documento salvo.
+    expect(workflowApiMock.get).toHaveBeenCalledTimes(1)
+    expect(useFlowStore.getState().nodes[0].data.config).toEqual({ systemPrompt: 'novo' })
+    expect(body().queryByTestId('editor-unsaved-modal')).toBeNull()
+  })
+
+  it('F5/fechar a aba com alteração não salva pede confirmação ao navegador', async () => {
+    await render()
+    const limpo = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(limpo)
+    expect(limpo.defaultPrevented).toBe(false)
+
+    await act(async () => { useFlowStore.getState().updateNodeConfig('a', 'systemPrompt', 'novo') })
+    const sujo = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(sujo)
+    expect(sujo.defaultPrevented).toBe(true)
+  })
+})
