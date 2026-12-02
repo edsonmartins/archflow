@@ -126,6 +126,18 @@ class WorkspaceUserServiceTest {
     }
 
     @Test
+    @DisplayName("senha acima do limite do BCrypt é recusada com código próprio, e o link continua valendo (QA8)")
+    void passwordTooLongIsRefusedAndTheLinkSurvives() {
+        var invitation = service.invite(TENANT, "ana@acme.com", "VIEWER");
+
+        assertThatThrownBy(() -> service.acceptInvitation(invitation.token(), "a".repeat(80)))
+                .isInstanceOfSatisfying(WorkspaceUserException.class,
+                        e -> assertThat(e.code()).isEqualTo(WorkspaceUserException.Code.PASSWORD_TOO_LONG));
+        assertThat(service.acceptInvitation(invitation.token(), "senha-nova-123").getId())
+                .isEqualTo(invitation.user().getId());
+    }
+
+    @Test
     @DisplayName("segredo errado, token malformado e convite vencido são recusados com frase clara")
     void rejectsWrongExpiredAndMalformedTokens() {
         var invitation = service.invite(TENANT, "ana@acme.com", "VIEWER");

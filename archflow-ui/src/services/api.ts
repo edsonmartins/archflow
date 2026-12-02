@@ -1,3 +1,4 @@
+import { TOKEN_REFRESHED_EVENT } from '../lib/sessionEvents';
 import { mensagemDoCorpoDeErro } from '../lib/errorMessage';
 import { jsonBody } from '../lib/jsonBody';
 import { loginPathFor } from '../lib/sessionNavigation';
@@ -81,6 +82,11 @@ async function ensureFreshToken(): Promise<void> {
                 const res = await response.json();
                 if (res.accessToken) sessionStorage.setItem('archflow_token', res.accessToken);
                 if (res.refreshToken) sessionStorage.setItem('archflow_refresh_token', res.refreshToken);
+                // O auth-store relê o usuário: a função trocada por um admin vale no menu e nas rotas sem F5
+                // (QA8, RCHFLW-251). Pelo nome do evento — importar o store daqui criaria um ciclo.
+                if (res.accessToken && typeof window !== 'undefined') {
+                    window.dispatchEvent(new Event(TOKEN_REFRESHED_EVENT));
+                }
             } catch {
                 // rede indisponível: deixa o request original decidir (401 → login)
             } finally {
@@ -148,6 +154,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (response.status === 401 && !path.startsWith('/auth/login')) {
         sessionStorage.removeItem('archflow_token');
         sessionStorage.removeItem('archflow_refresh_token');
+        // O papel e a personificação também são da sessão que caiu, como no logout: sem isto o próximo login
+        // na aba (ex.: um Visualizador) herdava o menu de admin e o X-Impersonate-Tenant — 403 em tudo (QA8).
+        sessionStorage.removeItem('archflow_role');
+        sessionStorage.removeItem('archflow_impersonate_tenant');
+        sessionStorage.removeItem('archflow_impersonate_tenant_info');
         // Com a página de onde a sessão caiu: o login volta para ela (RCHFLW-188). Quem já está no /login fica
         // onde está — recarregar ali (ex.: o POST /auth/logout com o token já vencido) perderia o ?from=.
         const { pathname, search, hash } = window.location;

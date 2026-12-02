@@ -7,6 +7,7 @@ import {
 } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { statusExibido } from '../../../lib/statusDoConvite'
 import {
   userApi, invitationLink, type TenantUser, type WorkspaceRole, type InviteUserResponse,
 } from '../../../services/admin-api'
@@ -23,7 +24,7 @@ import { mensagemTraduzida } from '../../../lib/serverMessages'
 
 /** Cor por papel do backend; um papel novo sem cor fica cinza, mas aparece. */
 const ROLE_COLORS: Record<string, string> = { ADMIN: 'blue', DESIGNER: 'teal', EXECUTOR: 'violet', VIEWER: 'gray' }
-const STATUS_COLORS: Record<string, string> = { active: 'green', invited: 'orange', disabled: 'gray' }
+const STATUS_COLORS: Record<string, string> = { active: 'green', invited: 'orange', expired: 'red', disabled: 'gray' }
 
 /** `workflow:read` → chave i18n `workflow_read` (`:` é o separador de namespace do i18next). */
 const permissionKey = (permission: string) => permission === '*:*' ? 'all' : permission.replace(/[:*]/g, '_')
@@ -155,12 +156,13 @@ export default function UserManagement() {
     ),
     colunaStatus(
       { field: 'status', title: t('admin.tenant.users.columns.status'), width: 170,
-        fieldFormat: (r) => t(`admin.tenant.users.status.${r.status}`, { defaultValue: String(r.status) }) },
-      (r) => STATUS_COLORS[r.status as string] ?? 'gray',
+        fieldFormat: (r) => t(`admin.tenant.users.status.${statusExibido(r)}`, { defaultValue: String(r.status) }) },
+      (r) => STATUS_COLORS[statusExibido(r)] ?? 'gray',
     ),
     colunaApagada({ field: 'lastAccessAt', title: t('admin.tenant.users.columns.lastAccess'), width: 190,
       fieldFormat: (r) => r.status === 'invited'
-        ? t('admin.tenant.users.inviteExpires', { when: formatInstant(r.invitationExpiresAt as string | null, locale) })
+        ? t(statusExibido(r) === 'expired' ? 'admin.tenant.users.inviteExpired' : 'admin.tenant.users.inviteExpires',
+            { when: formatInstant(r.invitationExpiresAt as string | null, locale) })
         : (r.lastAccessAt ? formatInstant(r.lastAccessAt as string, locale) : '—') }),
     colunaAcoes([
       { nome: 'edit', icone: 'pencil', rotulo: t('admin.tenant.users.editTooltip'),

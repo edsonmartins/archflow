@@ -32,6 +32,7 @@
         "INVITATION_INVALID": "Este link de convite é inválido ou já foi usado.",
         "INVITATION_EXPIRED": "Este convite venceu; peça ao administrador um novo.",
         "PASSWORD_TOO_SHORT": "A senha precisa ter pelo menos {{min}} caracteres.",
+        "PASSWORD_TOO_LONG": "A senha pode ter no máximo {{max}} bytes — cerca de {{max}} letras sem acento (letras acentuadas contam como duas).",
         "INVITATION_ALREADY_SENT": "Este e-mail já tem um convite neste workspace (pendente ou vencido). Revogue o convite na lista para gerar um link novo."
     },
     "usage": {
@@ -92,7 +93,8 @@
         "appName": "Archflow",
         "notFoundTitle": "Página não encontrada",
         "notFoundHint": "Este endereço não existe ou a página saiu do app. Confira o link ou volte ao início.",
-        "backHome": "Voltar ao início"
+        "backHome": "Voltar ao início",
+        "forbiddenRoute": "Você não tem permissão para abrir {{path}}. Peça acesso a um administrador."
     },
     "nav": {
         "workflows": "Fluxos",
@@ -1617,6 +1619,7 @@
             },
             "users": {
                 "inviteExpires": "Convite vale até {{when}}",
+                "inviteExpired": "Convite venceu em {{when}}",
                 "inviteCreated": "Convite criado para {{email}}",
                 "inviteLinkHint": "Envie este link para a pessoa convidada. Ele aparece só agora, vale uma vez e até {{when}}.",
                 "inviteNoEmail": "O archflow não envia e-mail: depois de convidar, copie o link de aceite e envie para a pessoa.",
@@ -1686,7 +1689,8 @@
                 "status": {
                     "disabled": "Desativado",
                     "active": "Ativo",
-                    "invited": "Convite pendente"
+                    "invited": "Convite pendente",
+                    "expired": "Convite vencido"
                 },
                 "form": {
                     "email": "E-mail",
@@ -1923,7 +1927,7 @@
         "credsCard": "Precisa de credenciais? Rode o BrainSentry localmente: <code>docker compose -f brain-sentry/docker-compose.dev.yml up</code>"
     },
     "login": {
-        "errors": {"INVALID_CREDENTIALS": "Usuário ou senha inválidos."},
+        "errors": {"INVALID_CREDENTIALS": "Usuário ou senha inválidos. Se você recebeu um convite e ainda não definiu a senha, abra o link do convite primeiro."},
         "tagline": "Plataforma de orquestração de agentes",
         "username": "Usuário",
         "usernamePlaceholder": "seu-usuario",

@@ -204,6 +204,11 @@ public class WorkspaceUserService {
             throw new WorkspaceUserException(WorkspaceUserException.Code.PASSWORD_TOO_SHORT,
                     "The password must have at least " + MIN_PASSWORD_LENGTH + " characters");
         }
+        // O BCrypt não guarda mais que isso: antes estourava no hash com uma frase técnica em inglês (QA8).
+        if (!PasswordService.fitsMaxLength(password)) {
+            throw new WorkspaceUserException(WorkspaceUserException.Code.PASSWORD_TOO_LONG,
+                    "The password must have at most " + PasswordService.MAX_PASSWORD_BYTES + " bytes");
+        }
         // Uso único de verdade: a leitura acima não basta, porque dois aceites simultâneos passariam os
         // dois por ela. O repositório compara o hash lido e o apaga na mesma escrita; quem chegar
         // depois encontra o convite já consumido e recebe a mesma recusa de um link usado.
@@ -397,7 +402,8 @@ public class WorkspaceUserService {
             INVITATION_INVALID(Reason.INVALID),
             INVITATION_ALREADY_SENT(Reason.CONFLICT),
             INVITATION_EXPIRED(Reason.EXPIRED),
-            PASSWORD_TOO_SHORT(Reason.INVALID);
+            PASSWORD_TOO_SHORT(Reason.INVALID),
+            PASSWORD_TOO_LONG(Reason.INVALID);
 
             private final Reason reason;
 

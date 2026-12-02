@@ -86,7 +86,9 @@ describe('auth-store — recusa do login com código (RCHFLW-213)', () => {
   it('a frase traduzida existe nas duas línguas', async () => {
     const ptBR = (await import('../../i18n/locales/pt-BR.json')).default as any
     const en = (await import('../../i18n/locales/en.json')).default as any
-    expect(ptBR.login.errors.INVALID_CREDENTIALS).toBe('Usuário ou senha inválidos.')
+    expect(ptBR.login.errors.INVALID_CREDENTIALS).toMatch(/^Usuário ou senha inválidos\./)
+    // Sem revelar se a conta existe: o convidado que ainda não definiu a senha lê o que fazer (QA8, RCHFLW-251).
+    expect(ptBR.login.errors.INVALID_CREDENTIALS).toContain('link do convite')
     expect(en.login.errors.INVALID_CREDENTIALS).toBeTruthy()
   })
 })
