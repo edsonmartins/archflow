@@ -116,3 +116,19 @@ describe('buildStepRows — anotações do canvas (RCHFLW-12)', () => {
     expect(rows[1].notExecuted).toBe(true)
   })
 })
+
+describe('buildStepRows — tipo do nó (QA8, RCHFLW-253)', () => {
+  it('leva o tipo do documento, não o StepType do motor (CUSTOM/TOOL)', () => {
+    const doc = [
+      { id: 'a', componentId: 'llm-chat', type: 'LLM-CHAT' },
+      { id: 'b', type: 'APPROVAL' },
+      { id: 'c' },
+    ]
+    const rows = buildStepRows([
+      { stepId: 'a', type: 'TOOL', status: 'COMPLETED' },
+      { stepId: 'b', type: 'CUSTOM', status: 'COMPLETED', stepIndex: 1 },
+      { stepId: 'c', type: 'CUSTOM', status: 'COMPLETED', stepIndex: 2 },
+    ], doc, false)
+    expect(rows.map(r => r.nodeType)).toEqual(['llm-chat', 'approval', undefined])
+  })
+})

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -62,6 +62,9 @@ export default function ApprovalDetailPage() {
     const [approval, setApproval] = useState<ApprovalResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    // Trava síncrona da decisão (QA8, RCHFLW-253): o duplo clique no confirmar do diálogo chamava onConfirm duas
+    // vezes antes do `submitting` chegar ao botão, e saíam dois POSTs.
+    const submittingRef = useRef(false);
     // Falha ao CARREGAR: sem pedido não há tela, só o aviso e o caminho de volta.
     const [error, setError] = useState<string | null>(null);
     // Falha ao DECIDIR (prazo vencido, corrida, rede): fica junto dos botões. Antes ia para `error` e
@@ -114,7 +117,8 @@ export default function ApprovalDetailPage() {
     }, [approval]);
 
     const decide = async (decision: 'APPROVED' | 'REJECTED' | 'EDITED', parsedPayload?: unknown) => {
-        if (!id || !approval) return;
+        if (!id || !approval || submittingRef.current) return;
+        submittingRef.current = true;
         setSubmitting(true);
         setSubmitError(null);
         try {
@@ -160,6 +164,7 @@ export default function ApprovalDetailPage() {
             }
             setSubmitError(e instanceof Error ? e.message : t('approvals.detail.submitFailed'));
         } finally {
+            submittingRef.current = false;
             setSubmitting(false);
         }
     };
@@ -178,6 +183,12 @@ export default function ApprovalDetailPage() {
             } catch (e) {
                 const detail = e instanceof Error ? e.message : '';
                 setPayloadError(detail ? `${t('approvals.detail.invalidJson')}: ${detail}` : t('approvals.detail.invalidJson'));
+                return;
+            }
+            // Proposta vazia ("null" ou texto em branco): o servidor recusa EDITED sem proposta, mas só depois da
+            // confirmação, com a frase técnica dele (QA8, RCHFLW-253). Aqui o aviso fica junto do campo.
+            if (parsedPayload == null || (typeof parsedPayload === 'string' && parsedPayload.trim() === '')) {
+                setPayloadError(t('approvals.detail.emptyEdit'));
                 return;
             }
         }
@@ -352,7 +363,10 @@ export default function ApprovalDetailPage() {
                         icon={IconBraces}
                         accent="blue"
                         title={t('approvals.detail.proposal')}
-                        description={editMode ? t('approvals.detail.proposalEditHint') : t('approvals.detail.proposalHint')}
+                        // Proposta em texto edita-se como texto: a dica não manda "editar o JSON" (QA8, RCHFLW-253).
+                        description={!editMode ? t('approvals.detail.proposalHint')
+                            : typeof approval.proposal === 'string' ? t('approvals.detail.proposalEditTextHint')
+                            : t('approvals.detail.proposalEditHint')}
                         actions={
                             !editMode && !expired && (
                                 <PermissionTooltip missing={missing}>

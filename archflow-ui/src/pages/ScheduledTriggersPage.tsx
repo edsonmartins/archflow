@@ -95,7 +95,7 @@ export function statusLabel(trigger: Pick<ScheduledTrigger, 'enabled' | 'nextFir
 /** Códigos de recusa do servidor que a tela traduz (RCHFLW-191); o resto mostra a mensagem da API. */
 const SAVE_ERROR_CODES = new Set([
     'TRIGGER_NAME_REQUIRED', 'TRIGGER_AGENT_UNKNOWN', 'TRIGGER_CRON_INVALID', 'TRIGGER_CRON_NEVER_FIRES',
-    'TRIGGER_BODY_INVALID', 'TRIGGER_CONFLICT',
+    'TRIGGER_BODY_INVALID', 'TRIGGER_CONFLICT', 'TRIGGER_FIELD_TOO_LONG',
 ])
 
 /**
@@ -404,7 +404,8 @@ export default function ScheduledTriggersPage() {
                    title={editing?.id ? t('triggers.editTitle') : t('triggers.newTitle')}
                    size="lg" data-testid="trigger-modal">
                 <Stack gap="sm">
-                    <TextInput size="sm" label={t('triggers.name')} value={draft.name}
+                    {/* O limite da coluna (VARCHAR 255): acima dele o banco recusava em inglês (QA8, RCHFLW-253). */}
+                    <TextInput size="sm" label={t('triggers.name')} value={draft.name} maxLength={255}
                                onChange={e => setDraft({ ...draft, name: e.currentTarget.value })}
                                data-testid="trigger-name" />
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
