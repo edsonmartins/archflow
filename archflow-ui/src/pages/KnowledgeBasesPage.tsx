@@ -11,6 +11,7 @@ import {
     IconFileText, IconHistory, IconPlus, IconPuzzle, IconRefresh, IconSearch,
 } from '@tabler/icons-react'
 import { useTranslation } from 'react-i18next'
+import i18n from 'i18next'
 import { PageHeader } from '../components/PageHeader'
 import { SectionCard } from '../components/SectionCard'
 import { StatCard } from '../components/admin/StatCard'
@@ -42,8 +43,10 @@ const statusColor = (status: string) => ({
     NOT_IN_ACTIVE_INDEX: 'orange',
 }[status] ?? 'gray')
 
-const formatDate = (value: string | null) =>
-    value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+// No idioma da interface, não no do navegador: com a tela em inglês as datas saíam "2 de dez. de 2026" (QA8
+// RCHFLW-254).
+export const formatDate = (value: string | null, locale: string | undefined = i18n.resolvedLanguage ?? i18n.language) =>
+    value ? new Intl.DateTimeFormat(locale || undefined, { dateStyle: 'medium', timeStyle: 'short' })
         .format(new Date(value)) : '—'
 
 const formatBytes = (value?: number) => {
@@ -110,6 +113,11 @@ export default function KnowledgeBasesPage() {
         }
     }, [])
 
+    // A base aberta agora. Uma resposta que chega depois de trocar de base é de outra base e não entra na tela
+    // (QA8 RCHFLW-254): com a rede lenta, alternar entre A e B podia deixar os documentos da A dentro da B, e o
+    // recarregar do fim de um envio feito na A também.
+    const baseAberta = useRef(selectedId)
+    baseAberta.current = selectedId
     const loadDetail = useCallback(async (baseId: string, quiet = false) => {
         if (!quiet) setDetailLoading(true)
         try {
@@ -117,20 +125,23 @@ export default function KnowledgeBasesPage() {
                 knowledgeApi.listDocuments(baseId),
                 knowledgeApi.versions(baseId),
             ])
+            if (baseAberta.current !== baseId) return
             setDocuments(docs)
             setVersions(indexVersions)
             const metadata = await Promise.all(docs.map(document =>
                 knowledgeApi.getFile(document.fileId).catch(() => null)))
+            if (baseAberta.current !== baseId) return
             setFiles(Object.fromEntries(metadata.filter(Boolean)
                 .map(file => [(file as StoredFile).id, file as StoredFile])))
         } catch (failure) {
+            if (baseAberta.current !== baseId) return
             notifications.show({
                 color: 'red',
                 title: t('knowledge.loadFailed'),
                 message: failure instanceof Error ? failure.message : String(failure),
             })
         } finally {
-            if (!quiet) setDetailLoading(false)
+            if (!quiet && baseAberta.current === baseId) setDetailLoading(false)
         }
     }, [t])
 
@@ -272,11 +283,15 @@ export default function KnowledgeBasesPage() {
         }
     }
 
+    // O que foi buscado por último (base + pergunta): "Nenhum trecho encontrado" é a resposta a uma busca, não ao que
+    // ainda está sendo digitado — aparecia na primeira letra, antes de clicar em Buscar (QA8 RCHFLW-254).
+    const [buscaFeita, setBuscaFeita] = useState<string | null>(null)
     const search = async () => {
         if (!selectedId || !query.trim()) return
         setSearching(true)
         try {
             setHits(await knowledgeApi.search(selectedId, query.trim(), searchVersion))
+            setBuscaFeita(chaveDaBusca(selectedId, query))
         } catch (failure) {
             notifications.show({ color: 'red', title: t('knowledge.searchFailed'),
                 message: failure instanceof Error ? failure.message : String(failure) })
@@ -338,7 +353,10 @@ export default function KnowledgeBasesPage() {
             updatedAt: document.updatedAt,
         }
     })
-    const totalChunks = documents.reduce((n, document) => n + (document.chunkCount ?? 0), 0)
+    // Só o que a busca alcança, como o cartão de documentos prontos: um documento fora da versão ativa do índice
+    // (NOT_IN_ACTIVE_INDEX, depois de restaurar uma anterior) mantém o chunkCount, mas a busca não o vê (QA8 RCHFLW-254).
+    const totalChunks = documents.reduce((n, document) =>
+        n + (document.status === 'READY' ? document.chunkCount ?? 0 : 0), 0)
     const readyDocuments = documents.filter(document => document.status === 'READY').length
     const activeVersion = versions.find(version => version.status === 'ACTIVE')
 
@@ -579,7 +597,8 @@ export default function KnowledgeBasesPage() {
                                                     </Text>
                                                 </Paper>
                                             ))}
-                                            {!searching && query && hits.length === 0 &&
+                                            {!searching && hits.length === 0
+                                                && buscaFeita === chaveDaBusca(selectedId, query) &&
                                                 <EmptyState compact icon={<IconDatabaseSearch />} accent="teal"
                                                             title={t('knowledge.noResults')}
                                                             description={t('knowledge.noResultsHint')} />}
@@ -660,6 +679,9 @@ export default function KnowledgeBasesPage() {
 }
 
 /** Os tipos que os extratores do servidor leem (PlainText/Pdf/Docx DocumentExtractor), pela mesma regra. */
+/** A busca feita: a base e a pergunta como foi enviada. */
+const chaveDaBusca = (baseId: string | null, pergunta: string) => `${baseId ?? ''}\u0000${pergunta.trim()}`
+
 const EXTENSOES_SUPORTADAS = ['.txt', '.md', '.markdown', '.pdf', '.docx']
 const TIPOS_SUPORTADOS = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
 
