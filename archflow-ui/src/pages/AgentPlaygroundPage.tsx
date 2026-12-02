@@ -114,8 +114,9 @@ export default function AgentPlaygroundPage() {
     const tenantId = acting.locked ? (acting.tenantId ?? tenantInput) : tenantInput
     const [sessionId, setSess]  = useState('')
     const [agentId, setAgent]   = useState<string | null>(null)
-    const [payload, setPayload] = useState('{"topic":"weather"}')
-    const [message, setMessage] = useState('Hello, agent!')
+    // Valores iniciais no idioma da interface (QA8): antes vinham {"topic":"weather"} e "Hello, agent!" fixos.
+    const [payload, setPayload] = useState('{}')
+    const [message, setMessage] = useState(() => t('agentPlayground.defaultMessage'))
     const [operation, setOperation] = useState<string | null>(null)
     const [response, setResp]   = useState<unknown>(null)
     const [origem, setOrigem]   = useState<Origem | null>(null)

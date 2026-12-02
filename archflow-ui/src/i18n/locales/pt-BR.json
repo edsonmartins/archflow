@@ -1762,8 +1762,8 @@
         "responseHint": "Resultado do agente e o corpo devolvido pelo endpoint de gatilho",
         "emptyTitle": "Nenhuma resposta ainda",
         "emptyHint": "Escolha um agente e invoque-o ou envie uma mensagem — a resposta aparece aqui.",
-        "title": "Agent Playground",
-        "info": "Dispare um agente diretamente (on-demand) ou envie uma mensagem conversacional. Os dois entram na <code>AgentInvocationQueue</code>; o agente roda em segundo plano e o resultado aparece ao lado quando terminar.",
+        "title": "Agent lab",
+        "info": "Dispare um agente diretamente (on-demand) ou envie uma mensagem conversacional. Os dois entram na fila de invocações; o agente roda em segundo plano e o resultado aparece ao lado quando terminar.",
         "tenantId": "ID do tenant",
         "tenantLockedHint": "O tenant do seu acesso; outro tenant exige o papel de administrador",
         "sessionId": "ID da sessão (opcional)",
@@ -1782,6 +1782,7 @@
         "jsonPayload": "Payload JSON",
         "invokeBtn": "Invocar agente",
         "message": "Mensagem",
+        "defaultMessage": "Olá, agente!",
         "sendBtn": "Enviar mensagem",
         "response": "Resposta",
         "selectFirst": "Selecione um agente primeiro",
@@ -1836,6 +1837,18 @@
         "personaHint": "Papel do agente usado nesta sessão",
         "reset": "Resetar",
         "startFailed": "Falha ao iniciar sessão",
+        "fallbackPersonas": {
+            "order_tracking": "Acompanhamento de pedidos",
+            "complaint": "Atendimento de reclamações",
+            "sales": "Assistente de vendas",
+            "general": "Assistente geral"
+        },
+        "errors": {
+            "micDenied": "Permissão do microfone negada. Libere o microfone para este site nas configurações do navegador.",
+            "micNotFound": "Nenhum microfone encontrado neste dispositivo.",
+            "connectTimeout": "O servidor de voz não respondeu a tempo. Tente de novo em instantes.",
+            "connectFailed": "Não foi possível conectar ao servidor de voz."
+        },
         "micHint": "O áudio é transmitido como frames PCM16 24kHz por WebSocket com escopo por tenant. Nada é gravado no servidor além da transcrição.",
         "transcript": "Transcrição",
         "status": {
@@ -2053,7 +2066,8 @@
         "loadFailedTitle": "Não foi possível carregar o Início",
         "loadFailed": "O servidor não respondeu, então os números abaixo não estão atualizados. Recarregue a página quando ele voltar.",
         "hints": {
-            "workflows": "{{count}} publicados",
+            "workflows_one": "{{count}} publicado",
+            "workflows_other": "{{count}} publicados",
             "published": "Com versão publicada em produção",
             "failedRuns": "Nas últimas {{count}} execuções",
             "failedNone": "Nenhuma falha — tudo certo",
@@ -2061,27 +2075,31 @@
             "pendingApprovals": "Aguardando decisão humana"
         },
         "stats": {
-            "workflows": "Workflows",
+            "workflows": "Fluxos",
             "published": "Publicados",
             "failedRuns": "Falhas recentes",
             "pendingApprovals": "Aprovações pendentes"
         },
         "shortcuts": {
-            "workflows": "Gerenciar workflows",
-            "workflowsHint": "{{count}} workflows no seu workspace",
+            "workflows": "Gerenciar fluxos",
+            "workflowsHint_one": "{{count}} fluxo no seu workspace",
+            "workflowsHint_other": "{{count}} fluxos no seu workspace",
             "approvals": "Fila de aprovações",
-            "approvalsHint": "{{count}} solicitações aguardando decisão"
+            "approvalsHint_one": "{{count}} solicitação aguardando decisão",
+            "approvalsHint_other": "{{count}} solicitações aguardando decisão"
         }
     },
     "agui": {
         "title": "Runner AG-UI",
-        "subtitle": "Execute um workflow pelo protocolo AG-UI e acompanhe o fluxo de eventos.",
+        "subtitle": "Execute um fluxo pelo protocolo AG-UI e acompanhe a sequência de eventos.",
         "requestTitle": "Executar",
-        "requestHint": "Workflow a disparar pelo endpoint AG-UI",
-        "workflowId": "ID do workflow",
+        "requestHint": "Fluxo a disparar pelo endpoint AG-UI",
+        "workflowId": "ID do fluxo",
+        "workflowIdPlaceholder": "Cole o ID de um fluxo (veja em Fluxos)",
         "input": "Entrada da execução",
         "run": "Executar",
         "stop": "Parar",
+        "stopped": "Execução parada.",
         "stopError": "Não foi possível cancelar a execução no servidor; ela pode continuar rodando. Confira em Execuções.",
         "stopByDisconnect": "Seu papel não cancela pela API (exige execution:manage). A conexão foi fechada e o servidor interrompe a execução assim que notar a desconexão. Confira em Execuções.",
         "events": "Eventos AG-UI",
@@ -2100,7 +2118,7 @@
         "clear": "Limpar",
         "waiting": "Aguardando o primeiro evento…",
         "emptyTitle": "Nenhum evento ainda",
-        "empty": "Execute um workflow para ver seus eventos AG-UI chegando."
+        "empty": "Execute um fluxo para ver os eventos AG-UI dele chegando."
     },
     "copilot": {
         "tools": {
@@ -2129,19 +2147,20 @@
         "exampleTitles": {
             "context": "Lê a tela",
             "navigate": "Navega",
-            "run": "Executa workflows",
+            "run": "Executa fluxos",
             "status": "Mostra notificações"
         },
         "securityTitle": "Como se conecta",
-        "whereHint": "O copiloto é montado uma vez no layout da aplicação, então está disponível em todas as telas — esta página só explica o que ele faz.",
+        "whereHint": "O copiloto é montado uma vez no layout da aplicação e acompanha você de tela em tela — menos na Administração, que tem layout próprio. Esta página só explica o que ele faz.",
+        "noAccess": "O chat do copiloto não aparece para o seu papel: cada mensagem executa o agente, o que exige a permissão workflow:execute (papéis Executor, Designer ou Admin).",
         "title": "Copilot (AG-UI)",
-        "subtitle": "O copilot é a barra lateral disponível em todas as páginas (canto inferior direito). Ele é conectado ao agente archflow via AG-UI, conhece a tela atual e consegue operar o app.",
+        "subtitle": "O copilot é o chat do canto inferior direito das telas do app (fora da Administração). Ele é conectado ao agente archflow via AG-UI, conhece a tela atual e consegue operar o app.",
         "tryTitle": "Experimente pedir ao copilot:",
         "examples": {
-            "context": "\"Quais workflows eu tenho?\" — ele lê a tela (useAgentContext).",
-            "navigate": "\"Abra as execuções\" / \"Vá para o marketplace\" — ele navega (navigateTo).",
-            "run": "\"Rode o workflow wf-demo-001\" — ele executa e abre Execuções (runWorkflow).",
-            "status": "\"Mostre um status dizendo: tudo certo\" — ele exibe uma notificação (showStatus)."
+            "context": "\"Quais fluxos eu tenho?\" — ele lê o que está na tela.",
+            "navigate": "\"Abra as execuções\" / \"Vá para os modelos\" — ele navega pelas páginas do menu.",
+            "run": "\"Rode o fluxo <nome de um fluxo seu>\" — ele executa e abre Execuções.",
+            "status": "\"Mostre um aviso dizendo: tudo certo\" — ele exibe uma notificação."
         },
         "hint": "Conexão AG-UI direta (sem runtime Node): o backend Java é a fronteira de segurança.",
         "chat": {

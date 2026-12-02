@@ -73,10 +73,26 @@ describe('Voz — trocar a persona depois de parar (RCHFLW-242)', () => {
     expect(criados.map(c => c.personaId)).toEqual(['order_tracking'])
 
     await act(async () => { fireEvent.click(ui.getByTestId('voice-persona')) })
-    const opcao = await waitFor(() => within(document.body).getByRole('option', { name: /Sales assistant/ }))
+    const opcao = await waitFor(() => within(document.body).getByRole('option', { name: /fallbackPersonas.sales/ }))
     await act(async () => { fireEvent.click(opcao) })
     await act(async () => { fireEvent.click(mic()) })
 
     expect(criados.map(c => c.personaId)).toEqual(['order_tracking', 'sales'])
+  })
+})
+
+describe('Voz — textos no idioma da interface (QA8)', () => {
+  it('erros conhecidos do cliente e do navegador viram texto traduzido; o resto passa como veio', async () => {
+    const { voiceErrorText } = await import('../VoicePlaygroundPage')
+    const t = (k: string) => k
+    expect(voiceErrorText('Microphone permission denied', t)).toBe('voicePlayground.errors.micDenied')
+    expect(voiceErrorText(Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' }), t))
+      .toBe('voicePlayground.errors.micDenied')
+    expect(voiceErrorText(Object.assign(new Error('x'), { name: 'NotFoundError' }), t))
+      .toBe('voicePlayground.errors.micNotFound')
+    expect(voiceErrorText(new Error('WebSocket connect timeout'), t)).toBe('voicePlayground.errors.connectTimeout')
+    expect(voiceErrorText(new Error('WebSocket error'), t)).toBe('voicePlayground.errors.connectFailed')
+    expect(voiceErrorText(undefined, t)).toBe('voicePlayground.startFailed')
+    expect(voiceErrorText('Persona desconhecida', t)).toBe('Persona desconhecida')
   })
 })

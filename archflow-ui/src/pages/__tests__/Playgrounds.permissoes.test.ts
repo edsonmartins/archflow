@@ -107,7 +107,13 @@ const TELAS: { nome: string; page: () => ReactElement; botao: string; preparar?:
       await act(async () => { fireEvent.change(botao('dw-goal'), { target: { value: 'Resumir o pedido' } }) })
     },
   },
-  { nome: 'AG-UI runner', page: () => h(AgUiRunnerPage), botao: 'agui-run' },
+  {
+    // O ID do fluxo começa vazio (QA8): sem ele o Executar fica desabilitado para qualquer papel.
+    nome: 'AG-UI runner', page: () => h(AgUiRunnerPage), botao: 'agui-run',
+    preparar: async () => {
+      await act(async () => { fireEvent.change(botao('agui-workflow-id'), { target: { value: 'wf-1' } }) })
+    },
+  },
   { nome: 'Conversas (nova)', page: () => h(ConversationsListPage), botao: 'conversation-new' },
   { nome: 'Voz (microfone)', page: () => h(VoicePlaygroundPage), botao: 'mic-button' },
 ]
