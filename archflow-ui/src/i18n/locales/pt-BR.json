@@ -350,7 +350,9 @@
             "message": "Excluir o fluxo «{{name}}»? Ele sai da lista de fluxos e não pode ser recuperado. O histórico de execuções e as decisões de aprovação continuam em Execuções.",
             "blocked": "O fluxo tem execução em andamento ou aguardando aprovação. A pausada só libera a exclusão quando a aprovação é decidida, em Aprovações (rejeitar encerra a execução); a em andamento, quando termina ou é cancelada.",
             "blockedBy": "Execuções que impedem a exclusão:"
-        }
+        },
+        "unavailable": "Não foi possível carregar os fluxos",
+        "unavailableHint": "O servidor não respondeu. Seus fluxos continuam lá — tente de novo."
     },
     "editor": {
         "outline": {
