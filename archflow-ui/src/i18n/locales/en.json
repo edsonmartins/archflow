@@ -1199,8 +1199,7 @@
                     "span": "Span",
                     "attribute": "Attribute",
                     "value": "Value"
-                },
-                "notFound": "Trace not found. It may have left the stored trace window or the link is from another tenant."
+                }
             },
             "running": {
                 "hint": "Live list, refreshed every 2 seconds",
