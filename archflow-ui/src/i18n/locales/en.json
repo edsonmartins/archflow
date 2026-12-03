@@ -2869,6 +2869,7 @@
         "tenantIdRequired": "Enter the tenant ID.",
         "tenantSuspended": "Tenant {{id}} is suspended.",
         "adminOnly": "Only administrators can do this.",
-        "requiresPermission": "Your role does not have the {{permission}} permission for this action."
+        "requiresPermission": "Your role does not have the {{permission}} permission for this action.",
+        "modelDisabled": "The model {{model}} was disabled by the platform administrator (global configuration). Choose another model in the node or in the flow default."
     }
 }

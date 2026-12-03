@@ -16,6 +16,10 @@ const REGRAS: { padrao: RegExp; chave: string; campos?: string[] }[] = [
     { padrao: /^Authentication is temporarily unavailable/, chave: 'serverErrors.authUnavailable' },
     { padrao: /^This action requires the permission (\S+), which the current roles/, chave:
         'serverErrors.requiresPermission', campos: ['permission'] },
+    // Execução de um nó cujo modelo foi desligado em /admin/global (RCHFLW-248). Sem âncora: chega com o
+    // prefixo [LLM-MODELO] e, às vezes, embrulhada na falha do passo.
+    { padrao: /Model '([^']+)' \(provider '[^']*'\) was disabled by the platform administrator/, chave:
+        'serverErrors.modelDisabled', campos: ['model'] },
 ]
 
 export function traduzirRecusa(mensagem: string, t: Traduzir): string {

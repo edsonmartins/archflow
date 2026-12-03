@@ -16,6 +16,14 @@ describe('traduzirRecusa', () => {
     expect(traduzirRecusa('Authentication is temporarily unavailable', t)).toBe('serverErrors.authUnavailable')
   })
 
+  it('RCHFLW-248: modelo desligado na Configuração global, mesmo embrulhado na falha do passo', () => {
+    const recusa = "[LLM-MODELO] Model 'openai/gpt-6-luna' (provider 'openrouter') was disabled by the platform "
+      + 'administrator (global configuration) and cannot run for any tenant. Choose another model in the node or '
+      + 'in the flow default.'
+    expect(traduzirRecusa(recusa, t)).toBe('serverErrors.modelDisabled{"model":"openai/gpt-6-luna"}')
+    expect(traduzirRecusa('Step s1 failed: ' + recusa, t)).toBe('serverErrors.modelDisabled{"model":"openai/gpt-6-luna"}')
+  })
+
   it('o resto segue como veio; sem frase, o fallback', () => {
     expect(traduzirRecusa('disk full', t)).toBe('disk full')
     expect(mensagemTraduzida({}, t, 'falhou')).toBe('falhou')
@@ -23,7 +31,7 @@ describe('traduzirRecusa', () => {
 
   it('toda chave existe no pt-BR', () => {
     for (const k of ['tenantNotFound', 'defaultNotSuspendable', 'tenantIdRequired', 'tenantSuspended', 'adminOnly',
-      'requiresPermission', 'authUnavailable']) {
+      'requiresPermission', 'authUnavailable', 'modelDisabled']) {
       expect((ptBR as any).serverErrors[k], k).toBeTruthy()
     }
   })

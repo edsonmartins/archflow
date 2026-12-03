@@ -158,4 +158,90 @@ class TenantModelPolicyTest {
             assertThat(resolver.resolveModel(req)).isNotNull();
         }
     }
+
+    /** Modelo desligado na Configuração global (RCHFLW-248): recusado para todos, antes da regra do tenant. */
+    @Nested
+    @DisplayName("modelo desligado pela plataforma")
+    class DesligadoNaPlataforma {
+
+        private final java.util.Set<String> desligados = new java.util.concurrent.CopyOnWriteArraySet<>(
+                List.of("openai/gpt-6-luna"));
+        private final TenantModelPolicy politica = ACME.withDisabledModels(() -> desligados);
+
+        @Test
+        @DisplayName("desligado é recusado para qualquer tenant, inclusive os sem restrição e SYSTEM")
+        void desligadoRecusadoParaTodos() {
+            for (String tenant : Arrays.asList("acme", "outro", "SYSTEM", null)) {
+                assertThatThrownBy(() -> politica.check(tenant, "openrouter", "openai/gpt-6-luna"))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("[LLM-MODELO]")
+                        .hasMessageContaining("Model 'openai/gpt-6-luna'")
+                        .hasMessageContaining("disabled by the platform administrator (global configuration)");
+            }
+        }
+
+        @Test
+        @DisplayName("o fallback desligado também é recusado")
+        void fallbackDesligado() {
+            assertThatThrownBy(() -> politica.check("outro", "openrouter",
+                    List.of("x", " openai/gpt-6-luna ")))
+                    .hasMessageContaining("openai/gpt-6-luna");
+        }
+
+        @Test
+        @DisplayName("ligado e fora do catálogo passam; nó sem modelo não é afetado pela regra da plataforma")
+        void ligadoOuForaDoCatalogoPassa() {
+            assertThatCode(() -> politica.check("outro", "openrouter", "qualquer/fora-do-catalogo"))
+                    .doesNotThrowAnyException();
+            assertThatCode(() -> politica.check("acme", "openrouter", "google/gemma-4-31b-it:free"))
+                    .doesNotThrowAnyException();
+            assertThatCode(() -> politica.check("outro", "openrouter", (String) null)).doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("a regra do tenant continua igual depois da da plataforma")
+        void regraDoTenantIntacta() {
+            assertThatThrownBy(() -> politica.check("acme", "openrouter", "anthropic/claude-sonnet-4"))
+                    .hasMessageContaining("não está entre os permitidos do tenant 'acme'");
+            assertThatThrownBy(() -> politica.check("acme", "openrouter", (String) null))
+                    .hasMessageContaining("não diz o modelo");
+        }
+
+        @Test
+        @DisplayName("religar vale na próxima conferência (a lista é lida a cada chamada)")
+        void religarValeNaHora() {
+            desligados.clear();
+            assertThatCode(() -> politica.check("acme", "openrouter", "openai/gpt-6-luna"))
+                    .doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("sem catálogo (fornecedor nulo ou lista nula) nada muda")
+        void semCatalogo() {
+            assertThatCode(() -> ACME.withDisabledModels(() -> null).check("outro", "x", "y"))
+                    .doesNotThrowAnyException();
+            assertThat(TenantModelPolicy.UNRESTRICTED.disabledModels()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("agentes: o resolver recusa o modelo desligado antes de criar o modelo")
+        void resolverRecusaDesligado() {
+            LLMProviderHub.reset();
+            try {
+                var resolver = new DefaultLLMConfigResolver(LLMProviderHub.getInstance(), TenantKeyResolver.NOOP,
+                        TierModelResolver.NOOP, ProviderPreferences.NONE, false, BaseUrlPolicy.officialOnly(),
+                        TenantModelPolicy.UNRESTRICTED.withDisabledModels(() -> java.util.Set.of("llama3.2")));
+                LLMResolutionRequest req = LLMResolutionRequest.builder(ResolvedLLMConfig.builder()
+                        .provider("ollama").model("llama3.2")
+                        .additionalConfig(Map.of("baseUrl", "http://localhost:11434")).build())
+                        .tenantId("SYSTEM").build();
+
+                assertThatThrownBy(() -> resolver.resolveModel(req))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("Model 'llama3.2'");
+            } finally {
+                LLMProviderHub.reset();
+            }
+        }
+    }
 }
