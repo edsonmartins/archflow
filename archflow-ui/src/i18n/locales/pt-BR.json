@@ -311,11 +311,15 @@
             "total_other": "{{count}} etapas no total",
             "published": "O Rodar executa a versão publicada",
             "unpublished": "O Rodar executa o rascunho salvo",
-            "attention": "Pausados ou com falha"
+            "attention": "A última execução falhou ou espera aprovação"
         },
         "showing": "{{shown}} de {{total}} workflows",
         "publishVsActivate": "Publicar (no editor) fixa a versão que o Rodar executa; Ativar só marca o fluxo como ativo nesta lista e não muda o que roda.",
         "lifecycleHint": "Rótulo do Ativar: organiza a lista e não muda o que o Rodar executa — para isso, publique no editor.",
+        "toggleError": "Não foi possível mudar o rótulo do fluxo",
+        "toggleErrorMsg": "Tente de novo.",
+        "toggleErrorNotFound": "O fluxo não existe mais — talvez tenha sido excluído em outra aba. A lista foi atualizada.",
+        "toggleErrorForbidden": "Seu papel não permite alterar este fluxo.",
         "runs": {
             "published": "Publicada v{{number}}",
             "draft": "Rascunho"
@@ -380,6 +384,7 @@
             "title": "Estrutura do fluxo",
             "toggle": "Alternar estrutura acessível",
             "empty": "Nenhum nó ainda. Adicione um nó pela paleta.",
+            "emptyReadonly": "Nenhum nó ainda.",
             "connectsTo": "conecta a {{targets}}",
             "status": {
                 "idle": "ocioso",
@@ -431,6 +436,8 @@
         },
         "yamlInvalidAt": "YAML inválido na linha {{line}}, coluna {{column}}: {{reason}}",
         "yamlInvalidAtLine": "YAML inválido na linha {{line}}: {{reason}}",
+        "yamlEmpty": "O YAML está vazio — escreva o fluxo ou volte ao Canvas sem salvar.",
+        "yamlIdMismatch": "O id do YAML («{{yamlId}}») não é o deste fluxo («{{urlId}}»). Volte o id: para «{{urlId}}» antes de salvar.",
         "yamlInvalid": "YAML inválido: {{reason}}",
         "loadingYaml": "Carregando YAML…",
         "emptyTitle": "Nenhum fluxo carregado",
@@ -480,6 +487,12 @@
             "aiDraftDiscardFailed": "Não foi possível apagar o fluxo gerado pela IA; ele continua na lista de fluxos.",
             "runBlockedNotExecutable": "Ainda não suportado na execução: {{nodes}}. Remova ou troque esses nós para executar.",
             "runBlockedMissing": "Campo obrigatório vazio: {{fields}}.",
+            "runBlockedOrKnowledgeBase": "Em {{nodes}}, escolher uma «{{knowledgeBase}}» dispensa esses campos.",
+            "runHttpForbidden": "Seu papel não permite executar este fluxo.",
+            "runHttpNotFound": "O fluxo não existe mais — talvez tenha sido excluído em outra aba.",
+            "runHttpServer": "O servidor falhou ao iniciar a execução (HTTP {{status}}). Tente de novo em instantes.",
+            "runHttpOther": "O servidor recusou a execução (HTTP {{status}}).",
+            "runHttpEmpty": "O servidor não devolveu os eventos da execução.",
             "runBlockedInvalidExpression": "Expressão que o motor não avalia: {{fields}}.",
             "expressionProblem": {
                 "MALFORMED": "«{{fragment}}» não segue a gramática do avaliador (operando operador operando, unidos por && ou ||)",
@@ -544,7 +557,11 @@
             "commentPlaceholder": "O que mudou nesta versão?",
             "createVersion": "Criar versão e publicar",
             "success": "Versão {{number}} publicada em produção.",
+            "unchanged": "Nada mudou desde a versão {{number}}, que já está em produção — nenhuma versão nova foi criada.",
             "error": "Não foi possível publicar: {{error}}",
+            "errorNotFound": "o fluxo não existe mais — talvez tenha sido excluído em outra aba.",
+            "errorForbidden": "seu papel não permite publicar este fluxo.",
+            "errorUnknown": "erro desconhecido.",
             "deployed": "Versão imutável {{number}} ({{id}}) ativa em PRODUCTION.",
             "unsavedNotice": "Há alterações não salvas: elas serão salvas antes de criar a versão, e é o documento salvo que vai para PRODUCTION.",
             "tabs": {

@@ -93,3 +93,23 @@ export function isInView(position: XYPosition, view: FlowRect): boolean {
 export function nodeCentre(position: XYPosition): XYPosition {
   return { x: position.x + NODE_WIDTH / 2, y: position.y + NODE_HEIGHT / 2 }
 }
+
+// Degrau da cascata da paleta, em coordenadas do fluxo, e quantos degraus tentar antes de desistir.
+const CASCADE_STEP = 28
+const CASCADE_TRIES = 40
+
+/**
+ * A posição de um nó adicionado pela paleta (clique): a partir de {@code start}, desce em diagonal de
+ * {@link CASCADE_STEP} em {@link CASCADE_TRIES} degraus até achar um ponto onde nenhum nó já começa (QA8). Antes o
+ * deslocamento era {@code (quantidade % 3) * 28}: com 3 nós o 4º caía exatamente sobre o 1º e o clique parecia não
+ * ter feito nada. Cascata, e não a grade do copiloto: quem clica na paleta espera o nó perto do centro da tela.
+ */
+export function cascadePosition(start: XYPosition, nodes: readonly Pick<Node, 'position'>[]): XYPosition {
+  const taken = (p: XYPosition) => nodes.some(n =>
+    Math.abs(n.position.x - p.x) < CASCADE_STEP / 2 && Math.abs(n.position.y - p.y) < CASCADE_STEP / 2)
+  for (let i = 0; i < CASCADE_TRIES; i++) {
+    const candidate = { x: start.x + i * CASCADE_STEP, y: start.y + i * CASCADE_STEP }
+    if (!taken(candidate)) return candidate
+  }
+  return { x: start.x + CASCADE_TRIES * CASCADE_STEP, y: start.y + CASCADE_TRIES * CASCADE_STEP }
+}

@@ -14,7 +14,7 @@ import './CanvasOutline.css'
  * <p>Renderizada como uma região ARIA; quando recolhida, fica fora de tela
  * mas continua acessível por leitores de tela e pelo skip-link.
  */
-export function CanvasOutline({ open = false }: { open?: boolean }) {
+export function CanvasOutline({ open = false, readonly = false }: { open?: boolean; readonly?: boolean }) {
   const { t } = useTranslation()
   const nodes = useFlowStore((s) => s.nodes)
   const edges = useFlowStore((s) => s.edges)
@@ -47,7 +47,8 @@ export function CanvasOutline({ open = false }: { open?: boolean }) {
     >
       <h2 className="af-canvas-outline__heading">{t('editor.outline.title')}</h2>
       {nodes.length === 0 ? (
-        <p>{t('editor.outline.empty')}</p>
+        // Só leitura não tem paleta (QA8): o VIEWER lia "Adicione um nó pela paleta" sem paleta nenhuma.
+        <p>{t(readonly ? 'editor.outline.emptyReadonly' : 'editor.outline.empty')}</p>
       ) : (
         <ul>
           {nodes.map((n: Node<FlowNodeData>) => {

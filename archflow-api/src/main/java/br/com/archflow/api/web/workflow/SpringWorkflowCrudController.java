@@ -35,6 +35,9 @@ import java.util.*;
 @RequestMapping("/api/workflows")
 public class SpringWorkflowCrudController {
 
+    /** Teto do nome do fluxo (QA8) — o mesmo do título no editor (archflow-ui lib/workflowName.ts). */
+    static final int NAME_MAX_LENGTH = 200;
+
     private final WorkflowRuntimeStore store;
     private final WorkflowDeserializer deserializer;
     private final FlowEngine flowEngine;
@@ -85,6 +88,8 @@ public class SpringWorkflowCrudController {
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> create(@RequestBody Map<String, Object> body) {
+        ResponseEntity<Map<String, Object>> nomeRecusado = recusaDoNome(body);
+        if (nomeRecusado != null) return nomeRecusado;
         var created = new LinkedHashMap<>(body);
         var id = "wf-" + UUID.randomUUID().toString().substring(0, 8);
         created.put("id", id);
@@ -118,6 +123,8 @@ public class SpringWorkflowCrudController {
     public ResponseEntity<Map<String, Object>> update(@PathVariable String id, @RequestBody Map<String, Object> body,
                                                       @RequestHeader(value = "If-Match", required = false)
                                                       String ifMatch) {
+        ResponseEntity<Map<String, Object>> nomeRecusado = recusaDoNome(body);
+        if (nomeRecusado != null) return nomeRecusado;
         var result = store.updateWorkflow(tenant(), id, versaoEsperada(ifMatch), atual -> {
             var updated = new LinkedHashMap<>(body);
             updated.put("id", id);
@@ -145,6 +152,40 @@ public class SpringWorkflowCrudController {
             case NOT_FOUND -> ResponseEntity.notFound().build();
             case CONFLICT -> conflito(result.currentUpdatedAt());
         };
+    }
+
+    /**
+     * O problema do {@code metadata.name} do documento, ou {@code null} quando ele serve (QA8): o POST, o PUT e o
+     * Salvar YAML gravavam o corpo sem olhar o nome — um nome vazio deixava o card da lista sem título, e um de 5.000
+     * caracteres era aceito. Só olha o nome quando o documento o traz: quem grava sem {@code metadata} (scripts,
+     * VendaX) segue como antes. A frase é em português, como as outras recusas do documento que a UI mostra.
+     */
+    static String problemaDoNome(Map<String, Object> documento) {
+        if (documento == null || !(documento.get("metadata") instanceof Map<?, ?> metadata)
+                || !metadata.containsKey("name")) {
+            return null;
+        }
+        Object nome = metadata.get("name");
+        if (nome == null || nome.toString().isBlank()) {
+            return "o nome do fluxo (metadata.name) não pode ficar vazio";
+        }
+        if (nome.toString().length() > NAME_MAX_LENGTH) {
+            return "o nome do fluxo (metadata.name) passa de " + NAME_MAX_LENGTH + " caracteres";
+        }
+        return null;
+    }
+
+    /** O 400 do nome inválido ({@code WORKFLOW_NAME_INVALID}), ou {@code null} quando o nome serve. */
+    static ResponseEntity<Map<String, Object>> recusaDoNome(Map<String, Object> documento) {
+        String problema = problemaDoNome(documento);
+        if (problema == null) return null;
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("status", HttpStatus.BAD_REQUEST.value());
+        corpo.put("error", "Invalid workflow name: " + problema);
+        corpo.put("code", "WORKFLOW_NAME_INVALID");
+        corpo.put("reason", problema);
+        corpo.put("maxLength", NAME_MAX_LENGTH);
+        return ResponseEntity.badRequest().body(corpo);
     }
 
     static ResponseEntity<Map<String, Object>> conflito(Object updatedAtAtual) {

@@ -93,5 +93,19 @@ export function mensagemDeYamlInvalido(erro: unknown, t: Traduzir, fallback = ''
             return t('editor.yamlInvalid', { reason })
         }
     }
-    return mensagemDoErro(erro, fallback)
+    return recusaDoYamlTraduzida(mensagemDoErro(erro, fallback), t)
+}
+
+/**
+ * As recusas do Salvar YAML que o servidor só dá em inglês, como frase pronta para clientes de API
+ * (SpringWorkflowYamlController, QA8): YAML vazio e id trocado. Qualquer outra frase segue como veio.
+ */
+function recusaDoYamlTraduzida(frase: string, t: Traduzir): string {
+    const texto = frase.trim()
+    if (/^YAML payload is empty$/.test(texto)) return t('editor.yamlEmpty')
+    const id = /^YAML id '(.*)' does not match URL id '(.*)'$/.exec(texto)
+    if (id) return t('editor.yamlIdMismatch', { yamlId: id[1], urlId: id[2] })
+    const parse = /^Failed to parse YAML payload: ([\s\S]*)$/.exec(texto)
+    if (parse) return t('editor.yamlInvalid', { reason: parse[1] })
+    return frase
 }

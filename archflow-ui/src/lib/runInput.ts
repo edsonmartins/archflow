@@ -95,3 +95,20 @@ export function saveLastRunInput(workflowId: string, text: string): void {
         // Armazenamento indisponível: lembrar é conveniência, não requisito.
     }
 }
+
+/**
+ * Esquece as entradas lembradas de todos os fluxos (QA8, RCHFLW-252): são de quem as digitou. Sem isto, depois do
+ * Sair, o próximo usuário da mesma aba abria o Executar com a entrada do anterior (um CPF de cliente, por exemplo).
+ */
+export function clearLastRunInputs(): void {
+    try {
+        const keys: string[] = []
+        for (let i = 0; i < sessionStorage.length; i++) {
+            const key = sessionStorage.key(i)
+            if (key?.startsWith(STORAGE_PREFIX)) keys.push(key)
+        }
+        for (const key of keys) sessionStorage.removeItem(key)
+    } catch {
+        // Armazenamento indisponível: não há o que esquecer.
+    }
+}

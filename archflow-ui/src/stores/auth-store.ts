@@ -3,6 +3,7 @@ import { authApi } from '../services/api';
 import { TOKEN_REFRESHED_EVENT } from '../lib/sessionEvents';
 import { useTenantStore, type UserRole } from './useTenantStore';
 import { onSessionEnded } from './workflow-store';
+import { clearLastRunInputs } from '../lib/runInput';
 
 /**
  * Maps backend role names (ADMIN/DESIGNER/EXECUTOR/VIEWER, with or without
@@ -108,6 +109,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         sessionStorage.removeItem('archflow_role');
         // Os fluxos em memória são de quem saiu: o próximo login nesta aba não os herda.
         onSessionEnded();
+        // A última entrada de cada fluxo também é de quem saiu (QA8).
+        clearLastRunInputs();
         set({ user: null, token: null });
     },
 

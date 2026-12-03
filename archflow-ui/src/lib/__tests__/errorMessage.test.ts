@@ -105,8 +105,11 @@ describe('mensagemDeYamlInvalido', () => {
     })
 
     it('corpo sem reason (outro endpoint, versão antiga) cai na frase legível, nunca no JSON', () => {
-        const erro = new ApiError(400, 'YAML payload is empty', '{"status":400,"error":"YAML payload is empty"}')
-        expect(mensagemDeYamlInvalido(erro, t, 'fallback')).toBe('YAML payload is empty')
+        const erro = new ApiError(400, 'Workflow not found: wf-1', '{"status":404,"error":"Workflow not found: wf-1"}')
+        expect(mensagemDeYamlInvalido(erro, t, 'fallback')).toBe('Workflow not found: wf-1')
+        // A recusa conhecida do YAML vazio sai traduzida (QA8), não em inglês.
+        const vazio = new ApiError(400, 'YAML payload is empty', '{"status":400,"error":"YAML payload is empty"}')
+        expect(mensagemDeYamlInvalido(vazio, t, 'fallback')).toBe('editor.yamlEmpty {}')
         expect(mensagemDeYamlInvalido(new TypeError('Failed to fetch'), t, 'fallback')).toBe('Failed to fetch')
         expect(mensagemDeYamlInvalido(undefined, t, 'fallback')).toBe('fallback')
     })

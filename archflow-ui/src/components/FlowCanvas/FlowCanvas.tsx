@@ -43,7 +43,7 @@ import { CanvasOutline } from './CanvasOutline'
 import { AddNodeMenu } from './AddNodeMenu'
 import { DisconnectedNodesWarning } from './DisconnectedNodesWarning'
 import { withEdge } from './parallelEdges'
-import { freePosition, isInView, newNodeId, nodeCentre } from './nodePlacement'
+import { cascadePosition, freePosition, isInView, newNodeId, nodeCentre } from './nodePlacement'
 
 // ── Registro de tipos ────────────────────────────────────────────
 const nodeTypes: NodeTypes = {
@@ -357,10 +357,10 @@ export function FlowCanvas({
                 : { x: 240, y: 165 },
               current)
           : rect && rf
-            ? rf.screenToFlowPosition({
-                x: rect.x + rect.width / 2 + (current.length % 3) * 28,
-                y: rect.y + rect.height / 2 + (current.length % 3) * 28,
-              })
+            // Em cascata a partir do centro, pulando o degrau já ocupado (QA8): com `(quantidade % 3) * 28` o 4º nó
+            // caía exatamente sobre o 1º.
+            ? cascadePosition(rf.screenToFlowPosition({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }),
+                current)
             : { x: 120 + (current.length % 5) * 220, y: 120 + Math.floor(current.length / 5) * 130 })
         pushHistory('add')
         const node = buildPaletteNode({ componentId: nodeType, label: label ?? nodeType }, pos, id, { ...config })
@@ -804,7 +804,7 @@ export function FlowCanvas({
         {t('editor.outline.toggle')}
       </button>
       <div id="af-canvas-outline">
-        <CanvasOutline open={outlineOpen} />
+        <CanvasOutline open={outlineOpen} readonly={readonly} />
       </div>
 
       <ReactFlow
@@ -871,7 +871,9 @@ export function FlowCanvas({
         )}
 
         {!readonly && (
-          <Panel position="top-center">
+          // O aviso de nós soltos fica aqui, sob a barra (QA8): embaixo ao centro ele dividia o lugar com os avisos
+          // persistentes do editor (EDITOR_PERSISTENT_NOTIFICATION_POSITION), e o "Execução impedida" o cobria.
+          <Panel position="top-center" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
             <Group
               gap={2}
               p={2}
@@ -917,11 +919,6 @@ export function FlowCanvas({
                 </ActionIcon>
               </Tooltip>
             </Group>
-          </Panel>
-        )}
-
-        {!readonly && (
-          <Panel position="bottom-center">
             <DisconnectedNodesWarning nodes={nodes} edges={edges} />
           </Panel>
         )}

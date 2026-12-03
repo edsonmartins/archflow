@@ -311,11 +311,15 @@
             "total_other": "{{count}} steps in total",
             "published": "Run executes the published version",
             "unpublished": "Run executes the saved draft",
-            "attention": "Paused or failed"
+            "attention": "Last run failed or awaits approval"
         },
         "showing": "{{shown}} of {{total}} workflows",
         "publishVsActivate": "Publish (in the editor) pins the version that Run executes; Activate only marks the flow as active in this list and does not change what runs.",
         "lifecycleHint": "Activate label: organizes the list and does not change what Run executes — publish in the editor for that.",
+        "toggleError": "Could not change the workflow label",
+        "toggleErrorMsg": "Try again.",
+        "toggleErrorNotFound": "The workflow no longer exists — it may have been deleted in another tab. The list was refreshed.",
+        "toggleErrorForbidden": "Your role does not allow changing this workflow.",
         "runs": {
             "published": "Published v{{number}}",
             "draft": "Draft"
@@ -380,6 +384,7 @@
             "title": "Workflow outline",
             "toggle": "Toggle accessible outline",
             "empty": "No nodes yet. Add a node from the palette.",
+            "emptyReadonly": "No nodes yet.",
             "connectsTo": "connects to {{targets}}",
             "status": {
                 "idle": "idle",
@@ -431,6 +436,8 @@
         },
         "yamlInvalidAt": "Invalid YAML at line {{line}}, column {{column}}: {{reason}}",
         "yamlInvalidAtLine": "Invalid YAML at line {{line}}: {{reason}}",
+        "yamlEmpty": "The YAML is empty — write the workflow or go back to the Canvas without saving.",
+        "yamlIdMismatch": "The YAML id (“{{yamlId}}”) is not this workflow's (“{{urlId}}”). Change id: back to “{{urlId}}” before saving.",
         "yamlInvalid": "Invalid YAML: {{reason}}",
         "loadingYaml": "Loading YAML…",
         "emptyTitle": "No workflow loaded",
@@ -480,6 +487,12 @@
             "aiDraftDiscardFailed": "Could not delete the AI-generated flow; it is still in the flow list.",
             "runBlockedNotExecutable": "Not yet supported at run time: {{nodes}}. Remove or replace these nodes to run.",
             "runBlockedMissing": "Required field is empty: {{fields}}.",
+            "runBlockedOrKnowledgeBase": "In {{nodes}}, choosing a “{{knowledgeBase}}” makes those fields unnecessary.",
+            "runHttpForbidden": "Your role does not allow running this workflow.",
+            "runHttpNotFound": "The workflow no longer exists — it may have been deleted in another tab.",
+            "runHttpServer": "The server failed to start the run (HTTP {{status}}). Try again shortly.",
+            "runHttpOther": "The server refused the run (HTTP {{status}}).",
+            "runHttpEmpty": "The server returned no run events.",
             "runBlockedInvalidExpression": "Expression the engine cannot evaluate: {{fields}}.",
             "expressionProblem": {
                 "MALFORMED": "«{{fragment}}» is not in the evaluator grammar (operand operator operand, joined by && or ||)",
@@ -544,7 +557,11 @@
             "commentPlaceholder": "What changed in this version?",
             "createVersion": "Create version and publish",
             "success": "Version {{number}} published to production.",
+            "unchanged": "Nothing changed since version {{number}}, which is already in production — no new version was created.",
             "error": "Could not publish: {{error}}",
+            "errorNotFound": "the workflow no longer exists — it may have been deleted in another tab.",
+            "errorForbidden": "your role does not allow publishing this workflow.",
+            "errorUnknown": "unknown error.",
             "deployed": "Immutable version {{number}} ({{id}}) is active in PRODUCTION.",
             "unsavedNotice": "There are unsaved changes: they will be saved before the version is created, and the saved document is what goes to PRODUCTION.",
             "tabs": {

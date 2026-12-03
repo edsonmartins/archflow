@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import type { NodeExecutionState } from '../../FlowCanvas/types'
 import { formatStepOutput } from '../../../lib/stepOutput'
+import { looksLikeMarkdown } from '../../../lib/markdownLite'
+import { MarkdownText } from '../../MarkdownText'
 
 export function ExecutionLogs({ execState }: { execState: NodeExecutionState | null }) {
   const { t, i18n } = useTranslation()
@@ -44,6 +46,16 @@ export function OutputPreview({ execState }: { execState: NodeExecutionState | n
       <div style={{ fontSize: 12, color: 'var(--color-text-tertiary)', textAlign: 'center', paddingTop: 24 }}>
         {t('editor.properties.fields.logs.noOutput')}
       </div>
+    )
+  }
+
+  // Texto em Markdown (a resposta típica de um LLM) sai formatado (QA8): os `**` e `#` apareciam crus.
+  if (typeof execState.output === 'string' && looksLikeMarkdown(execState.output)) {
+    return (
+      <MarkdownText
+        text={execState.output}
+        style={{ background: 'var(--color-background-secondary)', borderRadius: 7, padding: '10px 12px', fontSize: 12, color: 'var(--color-text-primary)' }}
+      />
     )
   }
 
