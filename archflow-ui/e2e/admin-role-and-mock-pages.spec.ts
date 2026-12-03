@@ -11,7 +11,7 @@ async function setSession(page: Page, role: 'superadmin' | 'tenant_admin') {
     await installSession(page, { role });
 }
 
-async function installAdminApi(page: Page, { impersonationEnabled = true } = {}) {
+async function installAdminApi(page: Page, { impersonationEnabled = true, user = superadminUser } = {}) {
     let tenants = [
         {
             id: 'tenant_rio_quality',
@@ -104,7 +104,7 @@ async function installAdminApi(page: Page, { impersonationEnabled = true } = {})
     };
 
     await installApiRouter(page, [
-        ...authHandlers(superadminUser, { workflows: [], loginShape: 'token' }),
+        ...authHandlers(user, { workflows: [], loginShape: 'token' }),
         async ({ path, method, route }) => {
             if (path !== '/admin/tenants' || method !== 'GET') return false;
             await fulfillJson(route, tenants);
@@ -295,7 +295,9 @@ async function installAdminApi(page: Page, { impersonationEnabled = true } = {})
 
 test.describe('Admin roles and integrated pages', () => {
     test('redirects tenant admin away from superadmin routes', async ({ page }) => {
-        await installAdminApi(page);
+        // O /auth/me também responde o admin do tenant: a rota relê o papel no servidor antes de barrar (RCHFLW-251),
+        // e o superadmin que o mock devolvia por padrão abria a página.
+        await installAdminApi(page, { user: { ...superadminUser, roles: ['tenant_admin'] } });
         await setSession(page, 'tenant_admin');
 
         await page.goto('/admin/tenants');

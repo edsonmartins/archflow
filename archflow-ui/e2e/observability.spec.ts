@@ -289,7 +289,8 @@ test.describe('Admin observability surface', () => {
 
         await page.goto('/admin/observability/live');
 
-        await expect(page.getByTestId('live-status')).toHaveText('idle');
+        // O selo mostra o rótulo traduzido (RCHFLW-255); o valor interno fica no data-status.
+        await expect(page.getByTestId('live-status')).toHaveAttribute('data-status', 'idle');
         await expect(page.getByTestId('live-attach')).toBeDisabled();
 
         // Sem tenant nem sessão livres por padrão: escolhe-se a execução (RCHFLW-50).
