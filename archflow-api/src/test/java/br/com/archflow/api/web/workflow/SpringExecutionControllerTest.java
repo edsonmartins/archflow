@@ -132,6 +132,23 @@ class SpringExecutionControllerTest {
         assertThat(body).containsEntry("pendingApproval", Map.of("requestId", "req-b", "stepId", "gate-b"));
     }
 
+    /** O nó Formulário espera os dados na conversa: o detalhe diz qual, e não manda à fila (RCHFLW-253). */
+    @Test
+    void getTellsThePendingFormAndItsConversation() {
+        when(store.getExecution(DefaultTenant.ID, "e1")).thenReturn(new LinkedHashMap<>(Map.of("id", "e1", "status", "PAUSED")));
+        when(stateManager.loadState("e1")).thenReturn(FlowState.builder()
+                .status(FlowStatus.AWAITING_APPROVAL)
+                .variables(new java.util.HashMap<>(Map.of(
+                        ExecutionKeys.APPROVAL_REQUEST_ID, "req-f",
+                        ExecutionKeys.APPROVAL_STEP_ID, "pedido",
+                        ExecutionKeys.APPROVAL_KIND, ExecutionKeys.APPROVAL_KIND_FORM,
+                        ExecutionKeys.APPROVAL_PROPOSAL, Map.of("conversationId", "conv-9", "formId", "form-pedido"))))
+                .build());
+
+        assertThat(controller.get("e1").getBody()).containsEntry("pendingApproval", Map.of("requestId", "req-f",
+                "stepId", "pedido", "kind", "form", "conversationId", "conv-9"));
+    }
+
     /**
      * Vencido e ainda não varrido, o pedido já saiu da fila; o detalhe da execução dizia "aguardando
      * decisão" e mandava decidir lá (RCHFLW-126). Com a fila ligada, ele diz o prazo e que venceu.

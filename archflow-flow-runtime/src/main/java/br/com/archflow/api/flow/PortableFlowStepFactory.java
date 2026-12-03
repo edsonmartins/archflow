@@ -249,6 +249,13 @@ public class PortableFlowStepFactory implements FlowStepFactory {
                             request(id, node, config, connections, policy, scopedCatalog, flowPatch));
         }
 
+        // Formulário (RCHFLW-253): suspende como a aprovação e mostra o formulário na conversa da execução.
+        if ("form".equals(kind)) {
+            FlowStep form = serverNodes == null ? null
+                    : serverNodes.form(request(id, node, config, connections, policy, scopedCatalog, flowPatch));
+            return form != null ? form : serverOnly(id, node, ServerCapability.FORM, connections);
+        }
+
         // Entrada e Saída do designer repassam a entrada (RCHFLW-11): antes caíam no catálogo e o
         // fluxo Entrada → Saída falhava com "component not found: input".
         if ("input".equals(kind) || "output".equals(kind)) {

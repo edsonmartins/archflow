@@ -260,6 +260,18 @@ public class SpringConversationController {
      * de oferecer um envio que o servidor recusa (QA2 RCHFLW-136).
      */
     private static Map<String, Object> formEvent(FormDataDto form, String executionId) {
+        return formEventOf(form, executionId);
+    }
+
+    /**
+     * O evento {@code interaction/form} de {@code form} — o mesmo que o {@code POST /suspend} publica. Público para o
+     * nó Formulário de um fluxo publicar o seu igual (RCHFLW-253): o chat monta o formulário pelos dois caminhos.
+     */
+    public static Map<String, Object> formEventOf(FormData form, String executionId) {
+        return formEventOf(toFormData(form), executionId);
+    }
+
+    private static Map<String, Object> formEventOf(FormDataDto form, String executionId) {
         Map<String, Object> event = new LinkedHashMap<>();
         if (executionId != null && !executionId.isBlank()) {
             event.put("executionId", executionId);
@@ -448,8 +460,8 @@ public class SpringConversationController {
      * Dono da conversa: o tenant do registro durável, gravado com a primeira mensagem (RCHFLW-181); sem
      * registro, a regra de antes ({@link #ownerOf(Optional, List)}).
      */
-    static String ownerOf(Optional<Conversation> record, Optional<SuspendedConversation> state,
-                          List<ConversationMessage> messages) {
+    public static String ownerOf(Optional<Conversation> record, Optional<SuspendedConversation> state,
+                                 List<ConversationMessage> messages) {
         return record.map(Conversation::tenantId).orElseGet(() -> ownerOf(state, messages));
     }
 
@@ -520,7 +532,7 @@ public class SpringConversationController {
                 stringValue(context.get("persona")),
                 firstNonBlank(stringValue(context.get("title")), derivedTitle(messages)),
                 state.map(SuspendedConversation::getResumeToken).orElse(null),
-                state.map(SuspendedConversation::getForm).map(this::toFormData).orElse(null),
+                state.map(SuspendedConversation::getForm).map(SpringConversationController::toFormData).orElse(null),
                 createdAt,
                 updatedAt,
                 messages.size(),
@@ -586,18 +598,18 @@ public class SpringConversationController {
         };
     }
 
-    private FormDataDto toFormData(FormData formData) {
+    private static FormDataDto toFormData(FormData formData) {
         return new FormDataDto(
                 formData.getId(),
                 formData.getTitle(),
                 formData.getDescription(),
-                formData.getFields().stream().map(this::toFormField).toList(),
+                formData.getFields().stream().map(SpringConversationController::toFormField).toList(),
                 formData.getSubmitLabel(),
                 formData.getCancelLabel()
         );
     }
 
-    private FormFieldDto toFormField(FormData.FormField field) {
+    private static FormFieldDto toFormField(FormData.FormField field) {
         return new FormFieldDto(
                 field.getName(),
                 field.getLabel(),

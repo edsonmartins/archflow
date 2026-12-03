@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  *
  * <p>Maps a workflow-JSON node to an executable {@link FlowStep}: an {@link OrchestrateStep} for
  * {@code type="ORCHESTRATE"} (design-0004 step 2), a {@link HumanApprovalStep} for {@code type="APPROVAL"}
- * (the human-in-the-loop gate), an isolated {@code McpAgentComponent} per {@code mcp-agent} node and the
+ * (the human-in-the-loop gate), a {@link FormStep} for {@code type="form"} (the form asked inside a conversation), an isolated {@code McpAgentComponent} per {@code mcp-agent} node and the
  * Knowledge-base search for {@code vector-search}/{@code rag} with a base; everything else is decided by
  * the portable factory, in the same order as before.</p>
  *
@@ -70,6 +70,23 @@ public class DefaultFlowStepFactory extends PortableFlowStepFactory {
         if (knowledgeService != null) {
             server.knowledgeService = knowledgeService::getIfAvailable;
         }
+    }
+
+    /**
+     * As conversas do nó Formulário (RCHFLW-253). Resolvido na execução, como o motor: quem implementa depende da fila
+     * de aprovações, que depende do motor — e o motor desta fábrica. Sem o bean o nó falha dizendo que precisa das
+     * conversas do servidor.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setConversationForms(ObjectProvider<ConversationForms> conversationForms) {
+        if (conversationForms != null) {
+            server.conversationForms = conversationForms::getIfAvailable;
+        }
+    }
+
+    /** O mesmo, com as conversas já em mãos (testes). */
+    public void useConversationForms(ConversationForms forms) {
+        server.conversationForms = () -> forms;
     }
 
     /** O mesmo, com o serviço já em mãos (testes). */
@@ -173,6 +190,9 @@ public class DefaultFlowStepFactory extends PortableFlowStepFactory {
         // falha dizendo que as bases não estão disponíveis, em vez de cair no adapter.
         private Supplier<br.com.archflow.api.knowledge.KnowledgeService> knowledgeService = () -> null;
 
+        // Conversas do nó Formulário (RCHFLW-253), resolvidas na execução.
+        private Supplier<ConversationForms> conversationForms = () -> null;
+
         private ServerSteps(DynamicWorkflowService dynamicWorkflowService, EventStreamRegistry streamRegistry,
                             StateManager stateManager, ObjectProvider<FlowEngine> flowEngine) {
             this.dynamicWorkflowService = dynamicWorkflowService;
@@ -194,6 +214,13 @@ public class DefaultFlowStepFactory extends PortableFlowStepFactory {
         public FlowStep approval(Request r) {
             return new HumanApprovalStep(r.id(), r.connections(), r.config(),
                     flowEngine == null ? null : flowEngine::getObject);
+        }
+
+        @Override
+        public FlowStep form(Request r) {
+            Object label = r.node().get("label");
+            return new FormStep(r.id(), label == null ? null : label.toString(), r.connections(), r.config(),
+                    flowEngine == null ? null : flowEngine::getObject, () -> conversationForms.get());
         }
 
         @Override

@@ -6,7 +6,7 @@ import {
     IconTool, IconCode,
     IconSearch, IconDatabase, IconWaveSine, IconBooks, IconArchive,
     IconFileText, IconAlignLeft, IconLogin2, IconLogout2,
-    IconBook2, IconHandStop, IconStackPush, IconPlug,
+    IconBook2, IconHandStop, IconForms, IconStackPush, IconPlug,
     IconSend, IconHeadset,
     IconTransform,
     IconFilter, IconFunctionFilled,
@@ -38,6 +38,7 @@ const ICON_MAP: Record<string, ComponentType<{ size?: number; stroke?: number }>
     'loop':             IconRotate,
     'parallel':         IconArrowsSplit2,
     'approval':         IconHandStop,
+    'form':             IconForms,
     'decision':         IconScale,
     'subflow':          IconStackPush,
 
@@ -106,6 +107,7 @@ const IMAGE_MAP: Record<string, string> = {
     'loop':             'loop',
     'switch':           'switch',
     'approval':         'approval',
+    'form':             'form',
     'decision':         'decision',
     'subflow':          'subflow',
 

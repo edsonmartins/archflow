@@ -133,6 +133,8 @@ public final class HumanApprovalStep implements FlowStep {
 
         // Cada chave abaixo descreve só ESTE pedido. Sem valor próprio, um pedido não pode
         // exibir o título, a descrição ou o prazo do portão anterior do mesmo fluxo.
+        // Um pedido de aprovação, não um formulário: a marca de um nó Formulário anterior não vale aqui (RCHFLW-253).
+        setOrClear(context, ExecutionKeys.APPROVAL_KIND, null);
         setOrClear(context, ExecutionKeys.APPROVAL_TITLE, text("approvalTitle", "title"));
         setOrClear(context, ExecutionKeys.APPROVAL_DESCRIPTION, text("approvalDescription", "description"));
         Duration timeout = timeoutOf();

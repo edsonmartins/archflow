@@ -203,6 +203,11 @@ public class ApprovalQueueService {
         }
     }
 
+    /** O prazo <b>global</b> ({@link Duration#ZERO} = sem prazo) — o que a conversa de um nó Formulário espera. */
+    public Duration timeout() {
+        return timeout;
+    }
+
     /**
      * {@code true} quando há prazo <b>global</b> configurado. Um nó pode ter o próprio prazo
      * ({@link ExecutionKeys#APPROVAL_TIMEOUT}) mesmo sem o global — por isso a varredura não
@@ -254,6 +259,8 @@ public class ApprovalQueueService {
                 // Expirada não é acionável: não deve ser oferecida a decisão.
                 // O sweeper a resolve; enquanto não roda, ela some da fila.
                 .filter(state -> !isExpired(state))
+                // O formulário de um nó Formulário espera dados, que só a conversa tem (RCHFLW-253).
+                .filter(state -> !isForm(state))
                                 .map(state -> toResponse(state, "PENDING"))
                                 .filter(Objects::nonNull),
                         pendenciasDoLaco(tenantId))
@@ -423,6 +430,14 @@ public class ApprovalQueueService {
         FlowState state = findPendingByRequestId(requestId)
                 .filter(s -> inScope(tenantScope, s.getTenantId()))
                 .orElseThrow(() -> new NoSuchElementException("Approval not found: " + requestId));
+        if (isForm(state)) {
+            // "Aprovar" daqui seguiria o fluxo sem os dados que os nós seguintes leem (RCHFLW-253).
+            Object proposal = rawVariable(state, ExecutionKeys.APPROVAL_PROPOSAL);
+            Object conversation = proposal instanceof Map<?, ?> m ? m.get("conversationId") : null;
+            throw new IllegalStateException("O pedido " + requestId + " é um formulário"
+                    + (conversation != null ? " da conversa " + conversation : "")
+                    + ": ele é respondido no chat da conversa, com os dados, e não na fila de aprovações");
+        }
         if (isExpired(state)) {
             // Uma proposta vencida descreve um mundo que já mudou. Executá-la
             // agora pode ser pior do que não fazer nada — quem decide precisa
@@ -942,6 +957,20 @@ public class ApprovalQueueService {
     private boolean isExpired(FlowState state) {
         Instant deadline = expiresAt(state);
         return deadline != null && clock.instant().isAfter(deadline);
+    }
+
+    /**
+     * Se o último portão em que a execução parou é um nó Formulário — pendente ou já respondido. A conversa usa isto
+     * para não dizer "aguarda outra decisão humana" quando o que a execução pediu foi outro formulário.
+     */
+    public boolean pausedAtForm(String flowId) {
+        FlowState state = flowId == null || flowId.isBlank() ? null : stateManager.loadState(flowId);
+        return state != null && isForm(state);
+    }
+
+    /** Se o pedido pendente é o de um nó Formulário ({@link ExecutionKeys#APPROVAL_KIND}). */
+    private static boolean isForm(FlowState state) {
+        return ExecutionKeys.APPROVAL_KIND_FORM.equals(variable(state, ExecutionKeys.APPROVAL_KIND));
     }
 
     private static boolean matchesTenant(FlowState state, String tenantId) {

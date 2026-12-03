@@ -923,6 +923,33 @@
                     "completedIn": "[{{ts}}] Completed in {{ms}}ms",
                     "running": "[{{ts}}] Running...",
                     "awaiting": "[{{ts}}] Awaiting a decision in the Approvals queue"
+                },
+                "formRunsWhen": "Runs only inside a conversation: the run input must carry {\"conversationId\": \"<conversation id>\"}. When the flow reaches this node it pauses, the form shows up in that conversation chat and, once submitted, the flow continues with the data in {{ref}}. Without a conversation (editor Run without conversationId, API or trigger) the node fails saying so; the Approvals queue does not answer forms.",
+                "formTitle": "Form title",
+                "formTitleHint": "Shown at the top of the form in the chat. Empty: the node name.",
+                "formDescription": "Description",
+                "formDescriptionHint": "What the user is filling in. The text is shown as written, without variable substitution.",
+                "formSubmitLabel": "Submit button text",
+                "formSubmitLabelPlaceholder": "Empty: \"Submit\"",
+                "formFields": "Form fields",
+                "formFieldsHint": "Each submitted field is available to the next nodes as {{ref}}.",
+                "formNoFields": "Without fields the flow does not run: add at least one.",
+                "formFieldName": "Name (reference)",
+                "formFieldLabel": "Displayed label",
+                "formFieldType": "Type",
+                "formFieldRequired": "Required",
+                "formFieldOptions": "Options",
+                "formFieldOptionsHint": "Type each option and press Enter.",
+                "formAddField": "Add field",
+                "formRemoveField": "Remove field",
+                "formFieldNoName": "Name the field: the next nodes read the value by it.",
+                "formFieldDuplicate": "Repeated name: each field needs its own name.",
+                "formSelectNoOptions": "Select without options: add at least one.",
+                "formFieldTypes": {
+                    "text": "Text",
+                    "number": "Number",
+                    "email": "E-mail",
+                    "select": "Select"
                 }
             }
         }
@@ -2055,7 +2082,10 @@
             "text": "Gate {{step}} is waiting for a decision in the Approvals queue.",
             "open": "Open in the Approvals queue",
             "expiredTitle": "Approval deadline passed",
-            "expiredText": "The deadline of gate {{step}} has passed: nobody can decide it anymore, and the system records the automatic rejection."
+            "expiredText": "The deadline of gate {{step}} has passed: nobody can decide it anymore, and the system records the automatic rejection.",
+            "formTitle": "Waiting for the form in the conversation",
+            "formText": "The Form node {{step}} is waiting for the user to submit the form in the conversation chat. The Approvals queue does not answer forms.",
+            "openConversation": "Open the conversation"
         },
         "stepsHint": "In execution order; failed steps open expanded",
         "noStepsTitle": "No steps recorded",
@@ -2862,6 +2892,7 @@
         "output":           { "label": "Output",          "description": "Workflow exit point" },
         "skills":           { "label": "Skills",          "description": "Activate and read playbook skills" },
         "approval":         { "label": "Human approval",  "description": "Pause for a human decision (HITL)" },
+        "form":             { "label": "Form",           "description": "Ask the user for a form inside the conversation" },
         "decision":         { "label": "Decision",        "description": "Typed decision with confidence and route" },
         "subflow":          { "label": "Subflow",         "description": "Invoke another workflow as a step" },
         "mcp-tool":         { "label": "MCP tool",        "description": "Call a tool on a registered MCP server" },

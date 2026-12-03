@@ -6,7 +6,7 @@ import { NODE_TYPE_TO_CATEGORY, PALETTE_NODES } from '../constants'
 
 const COM_ARTE = [
     'agent', 'assistant', 'llm-chat', 'llm-streaming', 'orchestrate', 'condition', 'parallel',
-    'loop', 'switch', 'approval', 'decision', 'subflow', 'mcp-tool', 'reduce', 'tool', 'custom', 'transform', 'map', 'filter', 'merge', 'function', 'vector-search', 'vector-store',
+    'loop', 'switch', 'approval', 'form', 'decision', 'subflow', 'mcp-tool', 'reduce', 'tool', 'custom', 'transform', 'map', 'filter', 'merge', 'function', 'vector-search', 'vector-store',
     'embedding', 'rag', 'memory', 'prompt-template', 'prompt-chunk', 'input', 'output',
     'skills', 'linktor-send', 'linktor-escalate', 'sticky-note', 'group-frame', 'section-divider',
 ]

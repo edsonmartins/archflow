@@ -21,8 +21,16 @@ export function refExpression(id: string, field?: string): string {
  * então a referência é o próprio `${id}`. Antes a decisão sugeria só `route`, e um switch montado com ela
  * mandava tudo ao default: com o provedor `llm` a rota nunca passa de REVIEW (RCHFLW-219).
  */
-export function referenceFields(nodeType: string): (string | undefined)[] {
+export function referenceFields(nodeType: string, config?: Record<string, unknown>): (string | undefined)[] {
   if (nodeType === 'decision') return ['decision', 'route']
+  // O Formulário entrega os campos enviados no chat (RCHFLW-253): cada um é uma referência.
+  if (nodeType === 'form') {
+    const names = Array.isArray(config?.formFields)
+      ? config.formFields.map(f => (typeof f === 'object' && f !== null ? (f as { name?: unknown }).name : undefined))
+        .filter((n): n is string => typeof n === 'string' && n.trim() !== '').map(n => n.trim())
+      : []
+    return names.length > 0 ? names : [undefined]
+  }
   if (nodeType === 'condition' || nodeType === 'switch') return ['branch']
   return [undefined]
 }
@@ -66,7 +74,7 @@ export function upstreamRefs(
   return ordem.flatMap(id => {
     const n = byId.get(id)
     if (!n) return []
-    return referenceFields(n.data.nodeType).map(field => ({
+    return referenceFields(n.data.nodeType, n.data.config).map(field => ({
       id,
       label:   n.data.label || id,
       snippet: refExpression(id, field),

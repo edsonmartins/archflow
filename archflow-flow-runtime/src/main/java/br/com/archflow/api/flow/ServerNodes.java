@@ -56,6 +56,15 @@ public interface ServerNodes {
     /** {@code type="APPROVAL"}. */
     FlowStep approval(Request request);
 
+    /**
+     * {@code type="form"} (RCHFLW-253): suspende a execução como o portão de aprovação e mostra o formulário na
+     * conversa da execução. O padrão {@code null} faz a fábrica tratar o nó como só do servidor — quem implementava
+     * esta interface antes do nó continua compilando, e o nó é recusado em vez de cair num substituto.
+     */
+    default FlowStep form(Request request) {
+        return null;
+    }
+
     /** {@code componentId="mcp-agent"} — uma instância por passo, com a config do nó. */
     FlowStep mcpAgent(Request request);
 

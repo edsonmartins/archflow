@@ -31,6 +31,8 @@ export const REQUIRED_NODE_FIELDS: Readonly<Record<string, readonly RequiredFiel
     { key: 'switchCases', labelKey: 'editor.properties.fields.switchCases' },
   ],
   decision: [{ key: 'questions', labelKey: 'editor.properties.fields.decisionQuestions' }],
+  // O Formulário sem campos é recusado pelo motor antes do primeiro passo (FormStep, RCHFLW-253).
+  form: [{ key: 'formFields', labelKey: 'editor.properties.fields.formFields' }],
 }
 
 /**

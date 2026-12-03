@@ -220,6 +220,26 @@ class StandaloneRunnerExecutionTest {
     }
 
     @Test
+    @DisplayName("nó Formulário (o tipo do designer, 'form') recusa o fluxo no standalone: a conversa é do servidor "
+            + "(RCHFLW-253)")
+    void formularioPrecisaDoServidor() {
+        String fluxo = """
+                {"id": "cadastro", "metadata": {"name": "Cadastro"},
+                 "steps": [
+                   {"id": "responde", "type": "llm-chat", "componentId": "llm-chat",
+                    "connections": [{"sourceId": "responde", "targetId": "dados"}]},
+                   {"id": "dados", "type": "form", "componentId": "form", "label": "Seus dados",
+                    "config": {"formFields": [{"name": "email", "type": "email", "required": true}]}}
+                 ]}
+                """;
+
+        assertThatThrownBy(() -> rodar(fluxo, ambienteComChave(), "oi"))
+                .isInstanceOf(FlowValidationException.class)
+                .hasMessageContaining("o nó \"Seus dados\" (dados) precisa do servidor archflow (formulário");
+        assertThat(corpos).as("o llm-chat anterior não pode ter rodado").isEmpty();
+    }
+
+    @Test
     @DisplayName("decisão com o provedor 'llm' (só do servidor) recusa o fluxo antes — não termina pelo ramo "
             + "ESCALATE")
     void decisaoComProvedorDoServidorFalhaAntes() {

@@ -24,6 +24,7 @@ import { KnowledgeBaseField } from './PropertyPanel/fields/KnowledgeBaseField'
 import { MEMORY_OPERATIONS, MEMORY_ROLES, knowledgeBaseOf } from './FlowCanvas/dataNodeKeys'
 import { ServerConnectionField, VectorStoreFields } from './PropertyPanel/fields/VectorStoreFields'
 import { ApprovalFields } from './PropertyPanel/fields/ApprovalFields'
+import { FormFields } from './PropertyPanel/fields/FormFields'
 import { ExecutionLogs, OutputPreview } from './PropertyPanel/fields/ExecutionPanels'
 import { NodeIdField, UpstreamRefs } from './PropertyPanel/fields/NodeReferences'
 import { IoSchemaField } from './PropertyPanel/fields/IoSchemaField'
@@ -164,6 +165,7 @@ function NodeFields({ nodeId, nodeData, readOnly }: { nodeId: string; nodeData: 
   // ── New node families backed by existing backend surface ──────
   const isMcpTool         = nodeData.nodeType === 'mcp-tool'
   const isApproval        = nodeData.nodeType === 'approval'
+  const isForm            = nodeData.nodeType === 'form'
   const isDecision        = nodeData.nodeType === 'decision'
   const isSubflow         = nodeData.nodeType === 'subflow'
   const isSkills          = nodeData.nodeType === 'skills'
@@ -684,6 +686,7 @@ function NodeFields({ nodeId, nodeData, readOnly }: { nodeId: string; nodeData: 
       {isDecision && <DecisionFields nodeData={nodeData} update={update} />}
 
       {isApproval && <ApprovalFields nodeData={nodeData} update={update} />}
+      {isForm && <FormFields nodeId={nodeId} nodeData={nodeData} update={update} />}
 
       {/* ════════════════════════════════════════════════════════ */}
       {/*  SUBFLOW                                               */}

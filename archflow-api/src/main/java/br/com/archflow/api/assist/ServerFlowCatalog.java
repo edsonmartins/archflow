@@ -41,7 +41,7 @@ public class ServerFlowCatalog {
             "tool", "function", "custom",
             "vector-search", "vector-store", "embedding", "rag", "memory",
             "prompt-template", "prompt-chunk", "input", "output",
-            "skills", "approval", "decision", "subflow", "mcp-tool",
+            "skills", "approval", "form", "decision", "subflow", "mcp-tool",
             "linktor-send", "linktor-escalate");
 
     /**
