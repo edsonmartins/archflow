@@ -6,6 +6,7 @@
     { "id": "code-reviewer", "file": "code-reviewer.json" },
     { "id": "content-writer", "file": "content-writer.json" },
     { "id": "web-research", "file": "web-research.json" },
-    { "id": "email-triage", "file": "email-triage.json" }
+    { "id": "email-triage", "file": "email-triage.json" },
+    { "id": "support-triage", "file": "support-triage.json" }
   ]
 }

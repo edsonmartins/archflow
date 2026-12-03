@@ -1,0 +1,79 @@
+{
+  "id": "support-triage",
+  "name": "Customer support triage",
+  "icon": "🧭",
+  "summary": "A typed decision routes each ticket: confident answers go out from the help center, the rest go to a human.",
+  "description": "Triage classifies the customer message with a Decision node (intent + needs a human?) and branches on its route. AUTO searches the help center and writes the reply; REVIEW asks the customer for the order details inside the conversation and sends the ticket to a support lead; ESCALATE goes straight to the lead. Choose the knowledge base on the Search help center node before running.",
+  "category": "customer_support",
+  "tags": ["triage", "decision", "rag", "human-in-the-loop", "form"],
+  "complexity": "intermediate",
+  "steps": [
+    { "id": "s1", "type": "input", "componentId": "input", "label": "Customer message", "category": "io", "position": { "x": 0, "y": 200 }, "config": {} },
+    { "id": "s2", "type": "decision", "componentId": "decision", "label": "Triage", "category": "control", "position": { "x": 260, "y": 200 }, "config": {
+      "provider": "llm",
+      "model": "anthropic/claude-sonnet-4.5",
+      "questions": {
+        "intent": {
+          "type": "choice",
+          "instructions": "What does the customer want?",
+          "criteria": {
+            "order_status": "where is my order, delivery date, tracking",
+            "refund": "refund, return, double charge",
+            "how_to": "how to use a product or the account",
+            "other": "anything else"
+          }
+        },
+        "needs_human": {
+          "type": "noul",
+          "instructions": "Does this ticket need a person?",
+          "criteria": {
+            "true": "angry customer, legal threat, account security, damaged item",
+            "false": "a routine question the help center answers"
+          }
+        }
+      },
+      "primary": "intent",
+      "gate": ["intent", "needs_human"],
+      "thresholds": { "auto": 0.85, "review": 0.5 },
+      "onError": "ESCALATE"
+    } },
+    { "id": "s3", "type": "rag", "componentId": "rag", "label": "Search help center", "category": "vector", "position": { "x": 520, "y": 40 }, "config": { "retrieverMaxResults": 5 } },
+    { "id": "s4", "type": "llm-chat", "componentId": "llm-chat", "label": "Write reply", "category": "agent", "position": { "x": 780, "y": 40 }, "config": {
+      "systemPrompt": "You are a friendly support agent. Answer only from the help center excerpts, in at most 4 sentences. If they do not cover the question, say a teammate will follow up.",
+      "userMessage": "Customer: ${s1}\n\nHelp center: ${s3}"
+    } },
+    { "id": "s5", "type": "form", "componentId": "form", "label": "Ask order details", "category": "control", "position": { "x": 520, "y": 360 }, "config": {
+      "formTitle": "Order details",
+      "formDescription": "A few details so our team can look into it.",
+      "formSubmitLabel": "Send details",
+      "formTimeoutMinutes": 30,
+      "formFields": [
+        { "name": "order_number", "label": "Order number", "type": "text", "required": true },
+        { "name": "email", "label": "Email used on the order", "type": "email", "required": true },
+        { "name": "issue", "label": "What happened?", "type": "select", "required": true, "options": [
+          { "value": "late", "label": "Late delivery" },
+          { "value": "damaged", "label": "Damaged item" },
+          { "value": "wrong_item", "label": "Wrong item" },
+          { "value": "other", "label": "Something else" }
+        ] }
+      ]
+    } },
+    { "id": "s6", "type": "approval", "componentId": "approval", "label": "Support lead review", "category": "control", "position": { "x": 780, "y": 200 }, "config": {
+      "approvalTitle": "Ticket needs a support lead",
+      "approvalDescription": "Triage could not answer this one on its own. Review the message and the details before replying.",
+      "approvalTimeoutMinutes": 240
+    } },
+    { "id": "s7", "type": "output", "componentId": "output", "label": "Reply to customer", "category": "io", "position": { "x": 1040, "y": 200 }, "config": {} }
+  ],
+  "connections": [
+    { "id": "c1", "sourceId": "s1", "targetId": "s2", "isErrorPath": false },
+    { "id": "c2", "sourceId": "s2", "targetId": "s3", "isErrorPath": false, "branch": "AUTO" },
+    { "id": "c3", "sourceId": "s2", "targetId": "s6", "isErrorPath": false, "branch": "ESCALATE" },
+    { "id": "c4", "sourceId": "s2", "targetId": "s5", "isErrorPath": false, "branch": "REVIEW" },
+    { "id": "c5", "sourceId": "s3", "targetId": "s4", "isErrorPath": false },
+    { "id": "c6", "sourceId": "s4", "targetId": "s7", "isErrorPath": false },
+    { "id": "c7", "sourceId": "s5", "targetId": "s6", "isErrorPath": false },
+    { "id": "c8", "sourceId": "s6", "targetId": "s7", "isErrorPath": false }
+  ],
+  "variables": { "company_name": "Acme" }
+}

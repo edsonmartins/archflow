@@ -30,6 +30,32 @@ Build, visualize, and orchestrate AI agent workflows with a drag-and-drop design
 
 ---
 
+## Screenshots
+
+All screens below show one example flow, **Customer support triage**: a Decision node classifies the
+customer message and routes it — `AUTO` searches the help center and writes the reply, `REVIEW` asks the
+customer for order details through a form inside the conversation, `ESCALATE` goes straight to a support lead
+for approval. It ships as a template: open it from **Templates → Customer support triage**
+([`support-triage.json`](archflow-ui/public/templates/support-triage.json)).
+
+![Workflow editor: the triage flow on the canvas, with the Decision node's properties open](docs/images/telas/editor.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/telas/workflows.png" alt="Workflow list"><br><sub><b>Workflows</b> — published version, lifecycle and the runs that need attention.</sub></td>
+    <td width="50%"><img src="docs/images/telas/execution.png" alt="Execution detail"><br><sub><b>Execution detail</b> — every step with its output, the decision's route and confidence, tokens and cost.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/telas/conversation.png" alt="Conversation with a form"><br><sub><b>Conversation linked to a flow</b> — the Form node pauses the run and asks the customer inside the chat.</sub></td>
+    <td width="50%"><img src="docs/images/telas/observability.png" alt="Observability overview"><br><sub><b>Observability</b> — executions, success rate, latency and the most active personas.</sub></td>
+  </tr>
+</table>
+
+<sub>The screens are the real UI with a mocked API (no backend or LLM key needed). Regenerate them with
+`cd archflow-ui && npm run screenshots:readme`.</sub>
+
+---
+
 ## Features
 
 ### Visual Workflow Designer
