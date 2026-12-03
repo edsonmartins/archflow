@@ -2715,6 +2715,10 @@
         "notFoundHint": "This conversation does not exist or is not available in your workspace. The link may be outdated.",
         "refreshError": "Could not refresh the conversation: {{reason}}. The details show the last record loaded.",
         "noMetadata": "No metadata.",
+        "linkedBadge": "Workflow: {{name}}",
+        "linkedHint": "Conversation linked to this workflow: each message runs it and its output is the reply. Click to open the workflow.",
+        "linkedDeleted": "{{id}} (workflow deleted)",
+        "linkedDeletedHint": "The workflow linked to this conversation was deleted: new messages stay in the history but are not processed. Start a new conversation with another workflow.",
         "section": {
             "tenant": "Tenant",
             "user": "User",
@@ -2722,12 +2726,22 @@
             "created": "Created",
             "updated": "Updated",
             "workflow": "Workflow",
+            "linkedWorkflow": "Linked workflow",
             "raw": "Raw"
         }
     },
     "conversations": {
         "subtitle": "Conversations opened in archflow — chats with an agent and those waiting for a form. Open one to follow the live transcript. WhatsApp and other Linktor channels live in Administration → Linktor Inbox.",
         "new": "New conversation",
+        "newDialogTitle": "New conversation",
+        "newWorkflow": "Workflow (optional)",
+        "newNoWorkflow": "No workflow — the assistant replies",
+        "newWorkflowsLoading": "Loading workflows…",
+        "newWithWorkflowHint": "Each message runs this workflow (with the message in ${input}) and its output comes back as the reply.",
+        "newWithoutWorkflowHint": "Without a workflow, the assistant replies. Pick a workflow to have each message run it.",
+        "newNoMatch": "No workflow found",
+        "newWorkflowsError": "Could not load workflows; the conversation can be started without one.",
+        "newStart": "Start conversation",
         "listTitle": "All conversations",
         "listHint": "Most recent first — click a row to open the transcript",
         "emptyHint": "Conversations show up here when someone opens one in archflow (New conversation) or a flow asks for a form. WhatsApp and other Linktor channel messages live in the Linktor Inbox.",

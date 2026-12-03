@@ -2715,6 +2715,10 @@
         "notFoundHint": "Esta conversa não existe ou não está disponível no seu workspace. O link pode ser antigo.",
         "refreshError": "Não foi possível atualizar a conversa: {{reason}}. Os detalhes mostram o último registro carregado.",
         "noMetadata": "Sem metadados.",
+        "linkedBadge": "Fluxo: {{name}}",
+        "linkedHint": "Conversa ligada a este fluxo: cada mensagem o executa e a saída dele é a resposta. Clique para abrir o fluxo.",
+        "linkedDeleted": "{{id}} (fluxo apagado)",
+        "linkedDeletedHint": "O fluxo ligado a esta conversa foi apagado: as novas mensagens ficam no histórico, mas não são processadas. Abra uma conversa nova com outro fluxo.",
         "section": {
             "tenant": "Tenant",
             "user": "Usuário",
@@ -2722,12 +2726,22 @@
             "created": "Criada em",
             "updated": "Atualizada em",
             "workflow": "Fluxo",
+            "linkedWorkflow": "Fluxo ligado",
             "raw": "Bruto"
         }
     },
     "conversations": {
         "subtitle": "Conversas abertas no archflow — o chat com um agente e as que esperam um formulário. Abra uma para acompanhar a transcrição ao vivo. As do WhatsApp e dos outros canais do Linktor ficam em Administração → Inbox Linktor.",
         "new": "Nova conversa",
+        "newDialogTitle": "Nova conversa",
+        "newWorkflow": "Fluxo (opcional)",
+        "newNoWorkflow": "Sem fluxo — responde o assistente",
+        "newWorkflowsLoading": "Carregando fluxos…",
+        "newWithWorkflowHint": "Cada mensagem executa este fluxo (com a mensagem em ${input}) e a saída dele volta como resposta.",
+        "newWithoutWorkflowHint": "Sem fluxo, quem responde é o assistente. Escolha um fluxo para que cada mensagem o execute.",
+        "newNoMatch": "Nenhum fluxo encontrado",
+        "newWorkflowsError": "Não foi possível carregar os fluxos; a conversa pode ser iniciada sem fluxo.",
+        "newStart": "Iniciar conversa",
         "listTitle": "Todas as conversas",
         "listHint": "Mais recentes primeiro — clique numa linha para abrir a transcrição",
         "emptyHint": "As conversas aparecem aqui quando alguém abre uma pelo archflow (Nova conversa) ou um fluxo pede um formulário. Mensagens do WhatsApp e dos outros canais do Linktor ficam no Inbox Linktor.",

@@ -75,6 +75,10 @@ export interface Conversation {
     updatedAt: string;
     messageCount?: number;
     lastMessage?: string;
+    /** Fluxo a que a conversa está ligada: cada mensagem do usuário o executa e a saída dele é a resposta. */
+    linkedWorkflowId?: string | null;
+    /** Nome do fluxo ligado; ausente quando o fluxo foi apagado. */
+    linkedWorkflowName?: string | null;
 }
 
 export interface ConversationListParams {
@@ -114,8 +118,9 @@ function buildQuery(params: Record<string, string | number | undefined>): string
 }
 
 export const conversationApi = {
-    createConversation: () =>
-        api.post<{ id: string }>('/conversations', {}),
+    /** Sem `workflowId`, a conversa responde pelo assistente; com ele, cada mensagem executa o fluxo. */
+    createConversation: (workflowId?: string | null) =>
+        api.post<{ id: string }>('/conversations', workflowId ? { workflowId } : {}),
 
     listConversations: (params?: ConversationListParams) =>
         api.get<PagedResult<Conversation>>(

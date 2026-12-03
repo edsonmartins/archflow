@@ -19,7 +19,6 @@ import br.com.archflow.model.error.ExecutionError;
 import br.com.archflow.model.enums.ExecutionStatus;
 import br.com.archflow.model.flow.FlowResult;
 import br.com.archflow.model.tenant.DefaultTenant;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -66,7 +65,6 @@ public class ConversationResumeService implements ConversationForms {
     private final ApprovalQueueService approvals;
     private final WorkflowRuntimeStore executions;
     private final EventStreamRegistry registry;
-    private final ObjectMapper json = new ObjectMapper();
 
     public ConversationResumeService(ConversationController conversations,
                                      ConversationService conversationService,
@@ -264,7 +262,7 @@ public class ConversationResumeService implements ConversationForms {
             // A resposta dele ainda vai ao chat (a fala fica no histórico, que não depende do estado
             // da suspensa), e quem enviou recebe um erro que diz isso — um 404 "token expirado" o
             // faria reenviar um formulário que o fluxo já recebeu.
-            run.whenComplete((result, err) -> deliver(conversationId, tenantId, executionId, result, err));
+            run.whenComplete((result, err) -> deliverRun(conversationId, tenantId, executionId, result, err, true));
             log.error("A execução {} continuou com o formulário da conversa {}, mas a conversa não pôde ser "
                     + "marcada como retomada", executionId, conversationId, e);
             throw new IllegalStateException("A execução " + executionId + " continuou com os dados do "
@@ -276,7 +274,7 @@ public class ConversationResumeService implements ConversationForms {
         if (run != null) {
             // Ligado depois da retomada da conversa: um fluxo que termina na hora não publica a resposta
             // antes do "Form submitted" que a precede.
-            run.whenComplete((result, err) -> deliver(conversationId, tenantId, executionId, result, err));
+            run.whenComplete((result, err) -> deliverRun(conversationId, tenantId, executionId, result, err, true));
         } else {
             replies.replyAsync(conversationId, tenantId);
         }
@@ -381,19 +379,26 @@ public class ConversationResumeService implements ConversationForms {
         return status != null && TERMINAL.contains(status.toString()) ? status.toString() : null;
     }
 
-    /** A resposta do fluxo continuado, no chat: a saída dele, ou o que impediu que houvesse uma. */
-    private void deliver(String conversationId, String tenantId, String executionId,
-                         FlowResult result, Throwable err) {
+    /**
+     * O desfecho de uma execução, no chat: a saída dela como a fala do assistente, ou o que impediu que houvesse uma.
+     * Vale para a execução continuada pelo formulário e para a iniciada por uma fala numa conversa ligada a um fluxo
+     * ({@link ConversationFlowService}) — o mesmo formato e o mesmo canal da resposta do agente.
+     *
+     * @param continued {@code true} quando a execução foi continuada pelo envio de um formulário (muda só a frase)
+     */
+    public void deliverRun(String conversationId, String tenantId, String executionId,
+                           FlowResult result, Throwable err, boolean continued) {
         try {
             if (err != null || result == null) {
                 Throwable cause = err instanceof CompletionException && err.getCause() != null ? err.getCause() : err;
                 replies.publishFailure(conversationId, tenantId, "A execução " + executionId
-                        + " falhou ao continuar: " + (cause == null ? "sem resultado" : messageOf(cause)));
+                        + (continued ? " falhou ao continuar: " : " falhou: ")
+                        + (cause == null ? "sem resultado" : rootMessage(cause)));
                 return;
             }
             ExecutionStatus status = result.getStatus();
             if (status == ExecutionStatus.COMPLETED) {
-                String text = result.getOutput().map(this::text).orElse(null);
+                String text = result.getOutput().map(FlowReplyText::of).orElse(null);
                 replies.publishReply(conversationId, tenantId, isBlank(text)
                         ? ConversationMessage.system(conversationId,
                                 "A execução " + executionId + " terminou sem saída para responder.")
@@ -405,10 +410,13 @@ public class ConversationResumeService implements ConversationForms {
                     // Parou num nó Formulário: o formulário novo já foi ao chat, e o aviso "aguarda outra decisão"
                     // mandaria a pessoa procurar a fila de Aprovações (RCHFLW-253). Lido do estado, e não da
                     // conversa: quem responde rápido já pode ter enviado o formulário novo quando este aviso sai.
+                    // Só o fim da espera: sem ele o chat seguia "digitando" ao lado do formulário.
+                    replies.publishEnd(conversationId, tenantId);
                     return;
                 }
                 replies.publishReply(conversationId, tenantId, ConversationMessage.system(conversationId,
-                        "A execução " + executionId + " parou de novo e aguarda outra decisão humana."));
+                        "A execução " + executionId + (continued ? " parou de novo e aguarda outra decisão humana."
+                                : " parou e aguarda uma decisão humana na fila de Aprovações.")));
                 return;
             }
             replies.publishFailure(conversationId, tenantId, "A execução " + executionId + " terminou com "
@@ -419,16 +427,16 @@ public class ConversationResumeService implements ConversationForms {
         }
     }
 
-    /** Texto como veio; qualquer outra saída, como JSON — é o que o fluxo devolveu, sem reinterpretar. */
-    private String text(Object output) {
-        if (output instanceof String s) {
-            return s;
+    /**
+     * A razão da falha, não o invólucro: o motor embrulha a exceção ({@code CompletionException} →
+     * {@code FlowEngineException("Error executing flow: …")}) — a mesma regra do registro da execução.
+     */
+    private static String rootMessage(Throwable t) {
+        Throwable cause = t;
+        while (cause.getCause() != null && cause.getCause() != cause) {
+            cause = cause.getCause();
         }
-        try {
-            return json.writeValueAsString(output);
-        } catch (Exception e) {
-            return String.valueOf(output);
-        }
+        return messageOf(cause);
     }
 
     private static String errorsOf(List<ExecutionError> errors) {

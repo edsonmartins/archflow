@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code conversation_messages} e sobrevive a um restart. Antes o serviço guardava as mensagens num mapa
  * próprio: as tabelas ficavam com 0 linhas e toda conversa sumia ao reiniciar o processo.
  *
- * <p>O schema é o das migrations reais (V2_1, V2_2), e o "restart" é um serviço novo — manager, stores
+ * <p>O schema é o das migrations reais (V2_1, V2_2, V2_3), e o "restart" é um serviço novo — manager, stores
  * e repositório novos — sobre o mesmo banco.</p>
  */
 @DisplayName("Transcrição durável das conversas (RCHFLW-181)")
@@ -47,6 +47,7 @@ class TranscricaoDuravelTest {
         try (Connection conn = dataSource.getConnection(); Statement st = conn.createStatement()) {
             st.execute("RUNSCRIPT FROM 'classpath:db/migration/V2_1__create_conversations.sql'");
             st.execute("RUNSCRIPT FROM 'classpath:db/migration/V2_2__create_suspended_conversations.sql'");
+            st.execute("RUNSCRIPT FROM 'classpath:db/migration/V2_3__add_workflow_to_conversations.sql'");
         }
     }
 

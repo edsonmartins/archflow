@@ -43,7 +43,8 @@ class JdbcConversationRepositoryTest {
                     persona     VARCHAR(128),
                     metadata    TEXT,
                     created_at  TIMESTAMP    NOT NULL,
-                    updated_at  TIMESTAMP    NOT NULL
+                    updated_at  TIMESTAMP    NOT NULL,
+                    workflow_id VARCHAR(128)
                 )
             """);
             conn.createStatement().execute("""
@@ -86,6 +87,22 @@ class JdbcConversationRepositoryTest {
         assertThat(found.get().channel()).isEqualTo("WHATSAPP");
         assertThat(found.get().persona()).isEqualTo("support");
         assertThat(found.get().metadata()).containsEntry("origin", "campaign-42");
+    }
+
+    @Test
+    @DisplayName("o fluxo ligado à conversa sobrevive à gravação e à atualização; sem fluxo, nulo")
+    void workflowLigadoIdaEVolta() {
+        Conversation semFluxo = Conversation.start("acme", "user-1", "API");
+        repo.save(semFluxo);
+        assertThat(repo.findById("acme", semFluxo.id()).orElseThrow().workflowId()).isNull();
+
+        repo.save(semFluxo.withWorkflowId("wf-pedido"));
+        assertThat(repo.findById("acme", semFluxo.id()).orElseThrow().workflowId()).isEqualTo("wf-pedido");
+
+        // Trocar o status não desliga o fluxo.
+        Conversation lida = repo.findById("acme", semFluxo.id()).orElseThrow();
+        repo.save(lida.withStatus(Conversation.ConversationStatus.CLOSED));
+        assertThat(repo.findByIdAcrossTenants(semFluxo.id()).orElseThrow().workflowId()).isEqualTo("wf-pedido");
     }
 
     @Test

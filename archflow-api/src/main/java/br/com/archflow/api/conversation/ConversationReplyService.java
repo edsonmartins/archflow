@@ -199,6 +199,15 @@ public class ConversationReplyService {
         broadcast(tenant, conversationId, ArchflowEventType.END, Map.of("conversationId", conversationId));
     }
 
+    /**
+     * Só o fim da espera ({@code chat/end}), sem fala: a execução que a fala disparou parou num formulário, que já
+     * foi ao chat — sem isto o "digitando" seguia ao lado dele até o envio.
+     */
+    void publishEnd(String conversationId, String tenantId) {
+        broadcast(channelTenant(tenantId), conversationId, ArchflowEventType.END,
+                Map.of("conversationId", conversationId));
+    }
+
     /** Persiste e publica uma falha que encerra a espera do chat ({@code chat/error}). */
     void publishFailure(String conversationId, String tenantId, String message) {
         String tenant = channelTenant(tenantId);

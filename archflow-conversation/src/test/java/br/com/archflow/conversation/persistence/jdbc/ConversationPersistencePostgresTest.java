@@ -43,13 +43,15 @@ class ConversationPersistencePostgresTest {
         ds.setPassword(postgres.getPassword());
         dataSource = ds;
 
-        String ddl;
-        try (var in = ConversationPersistencePostgresTest.class.getResourceAsStream(
-                "/db/migration/V2_1__create_conversations.sql")) {
-            ddl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        }
-        try (Connection conn = dataSource.getConnection()) {
-            conn.createStatement().execute(ddl);
+        for (String migration : new String[] {"/db/migration/V2_1__create_conversations.sql",
+                "/db/migration/V2_3__add_workflow_to_conversations.sql"}) {
+            String ddl;
+            try (var in = ConversationPersistencePostgresTest.class.getResourceAsStream(migration)) {
+                ddl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            try (Connection conn = dataSource.getConnection()) {
+                conn.createStatement().execute(ddl);
+            }
         }
     }
 

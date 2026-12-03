@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * In-memory CRUD controller for workflows.
@@ -397,11 +398,28 @@ public class SpringWorkflowCrudController {
     @PostMapping("/{id}/execute")
     public ResponseEntity<Map<String, Object>> execute(@PathVariable String id,
                                                         @RequestBody(required = false) Map<String, Object> input) {
+        StartedRun run = startRun(tenant(), id, input);
+        return run == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(run.body());
+    }
+
+    /**
+     * Uma execução iniciada: o corpo que o {@code /execute} responde e o desfecho do motor — que completa depois de o
+     * registro da execução ter sido atualizado com ele.
+     */
+    public record StartedRun(String executionId, Map<String, Object> body, CompletableFuture<FlowResult> outcome) {}
+
+    /**
+     * Inicia uma execução de {@code id} no tenant {@code tenantId}, assíncrona, como o {@code /execute} — que é só
+     * isto. Público para a conversa ligada a um fluxo (cada fala do usuário executa o fluxo) usar o mesmo caminho,
+     * e não um segundo: versão em produção, registro, desserialização, contexto, auditoria e conclusão.
+     *
+     * @return {@code null} quando o fluxo não existe no tenant
+     */
+    public StartedRun startRun(String tenantId, String id, Map<String, Object> input) {
         // Um tenant só, do começo ao fim: o mesmo que filtra o workflow é o dono da execução e o do
         // contexto do motor (estado, aprovações, chaves).
-        String tenantId = tenant();
         var draft = store.getWorkflow(tenantId, id);
-        if (draft == null) return ResponseEntity.notFound().build();
+        if (draft == null) return null;
         var version = productionVersion(tenantId, id);
         // Compatibility window: legacy workflows without a deployment still run
         // their draft. Every new publish pins subsequent executions to a snapshot.
@@ -439,7 +457,7 @@ public class SpringWorkflowCrudController {
                 Map.of("executionId", executionId));
 
         // Fire-and-track: return immediately, update status when the run finishes.
-        flowEngine.execute(flow, ctx).whenComplete((result, err) ->
+        CompletableFuture<FlowResult> outcome = flowEngine.execute(flow, ctx).whenComplete((result, err) ->
                 store.completeExecution(executionId, statusOf(result, err), errorOf(err)));
 
         Map<String, Object> body = new LinkedHashMap<>();
@@ -452,7 +470,7 @@ public class SpringWorkflowCrudController {
         body.put("workflowDraft", execution.get("workflowDraft"));
         body.put("workflowVersionNumber", execution.get("workflowVersionNumber"));
         body.put("startedAt", execution.get("startedAt"));
-        return ResponseEntity.ok(body);
+        return new StartedRun(executionId, body, outcome);
     }
 
     private static String statusOf(FlowResult result, Throwable err) {

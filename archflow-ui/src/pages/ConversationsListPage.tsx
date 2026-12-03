@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Button, Group, Select, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import { Alert, Button, Group, Modal, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import {
     IconAlertTriangle,
@@ -27,6 +27,7 @@ import { selo } from '../components/VTable/tokens';
 import { usePermissions } from '../lib/permissions';
 import { mensagemDoErro } from '../lib/errorMessage';
 import { PermissionTooltip } from '../components/PermissionTooltip';
+import { workflowApi, type WorkflowSummary } from '../services/api';
 
 const STATUS_VALUES: ConversationListParams['status'][] =
     ['ALL', 'ACTIVE', 'AWAITING_HUMAN', 'SUSPENDED', 'ESCALATED', 'CLOSED', 'COMPLETED', 'CANCELLED'];
@@ -63,6 +64,29 @@ export default function ConversationsListPage() {
     const [total, setTotal] = useState<number | null>(null);
     const [status, setStatus] = useState<ConversationListParams['status']>('ALL');
 
+    // "Nova conversa" abre a escolha do fluxo (opcional): com um fluxo, cada mensagem o executa e a saída dele é a
+    // resposta; sem fluxo, responde o assistente, como antes.
+    const [newOpen, setNewOpen] = useState(false);
+    const [workflows, setWorkflows] = useState<WorkflowSummary[] | null>(null);
+    const [workflowsError, setWorkflowsError] = useState<string | null>(null);
+    const [chosenWorkflow, setChosenWorkflow] = useState<string | null>(null);
+    const [createError, setCreateError] = useState<string | null>(null);
+    const openNew = () => {
+        setChosenWorkflow(null);
+        setCreateError(null);
+        setNewOpen(true);
+        if (workflows === null) {
+            setWorkflowsError(null);
+            workflowApi
+                .list()
+                .then((list) => setWorkflows(list))
+                .catch((err: unknown) => {
+                    setWorkflows([]);
+                    setWorkflowsError(mensagemDoErro(err, t('conversations.newWorkflowsError')));
+                });
+        }
+    };
+
     // Uma conversa por clique (RCHFLW-236): o duplo clique criava duas, 5 ms uma da outra, e uma ficava órfã
     // na lista. A trava é síncrona — o `loading` do botão só chega no próximo render.
     const [creating, setCreating] = useState(false);
@@ -71,10 +95,14 @@ export default function ConversationsListPage() {
         if (creatingRef.current) return;
         creatingRef.current = true;
         setCreating(true);
+        setCreateError(null);
         conversationApi
-            .createConversation()
-            .then(({ id }) => navigate(`/conversations/${id}`))
-            .catch((err: unknown) => setError(mensagemDoErro(err, t('conversations.createError'))))
+            .createConversation(chosenWorkflow)
+            .then(({ id }) => {
+                setNewOpen(false);
+                navigate(`/conversations/${id}`);
+            })
+            .catch((err: unknown) => setCreateError(mensagemDoErro(err, t('conversations.createError'))))
             .finally(() => {
                 creatingRef.current = false;
                 setCreating(false);
@@ -173,9 +201,8 @@ export default function ConversationsListPage() {
                             <Button
                                 leftSection={<IconPlus size={16} />}
                                 disabled={!canStart}
-                                loading={creating}
                                 data-testid="conversation-new"
-                                onClick={startConversation}
+                                onClick={openNew}
                             >
                                 {t('conversations.new', 'Nova conversa')}
                             </Button>
@@ -183,6 +210,51 @@ export default function ConversationsListPage() {
                     </>
                 }
             />
+
+            <Modal
+                opened={newOpen}
+                onClose={() => { if (!creating) setNewOpen(false); }}
+                title={t('conversations.newDialogTitle')}
+                data-testid="conversation-new-modal"
+            >
+                <Stack gap="sm">
+                    <Select
+                        label={t('conversations.newWorkflow')}
+                        placeholder={workflows === null
+                            ? t('conversations.newWorkflowsLoading')
+                            : t('conversations.newNoWorkflow')}
+                        description={chosenWorkflow
+                            ? t('conversations.newWithWorkflowHint')
+                            : t('conversations.newWithoutWorkflowHint')}
+                        data={(workflows ?? []).map((w) => ({ value: w.id, label: w.name || w.id }))}
+                        value={chosenWorkflow}
+                        onChange={setChosenWorkflow}
+                        disabled={workflows === null}
+                        searchable
+                        clearable
+                        nothingFoundMessage={t('conversations.newNoMatch')}
+                        comboboxProps={{ withinPortal: false }}
+                        data-testid="conversation-new-workflow"
+                    />
+                    {workflowsError && (
+                        <Text size="xs" c="red" data-testid="conversation-new-workflows-error">{workflowsError}</Text>
+                    )}
+                    {createError && (
+                        <Alert color="red" variant="light" icon={<IconAlertTriangle size={16} />}
+                               data-testid="conversation-new-error">
+                            {createError}
+                        </Alert>
+                    )}
+                    <Group justify="flex-end" gap="xs">
+                        <Button variant="default" onClick={() => setNewOpen(false)} disabled={creating}>
+                            {t('common.cancel')}
+                        </Button>
+                        <Button loading={creating} onClick={startConversation} data-testid="conversation-new-start">
+                            {t('conversations.newStart')}
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
 
             <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
                 <StatCard

@@ -105,6 +105,17 @@ public class SpringConversationController {
 
     private AuditTrail auditTrail = AuditTrail.noop();
 
+    /**
+     * Conversa ligada a um fluxo: a fala do usuário executa o fluxo em vez de pedir a resposta ao agente. Opcional
+     * — sem ela (testes, instalações que montam o controller à mão), toda conversa responde pelo agente, como antes.
+     */
+    private br.com.archflow.api.conversation.ConversationFlowService flows;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setConversationFlows(br.com.archflow.api.conversation.ConversationFlowService flows) {
+        this.flows = flows;
+    }
+
     /** Trilha de auditoria (RCHFLW-237); opcional, no-op sem ela. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setAuditTrail(AuditTrail auditTrail) {
@@ -113,15 +124,38 @@ public class SpringConversationController {
         }
     }
 
+    /** Cria uma conversa sem fluxo — a que responde pelo agente. */
+    public ResponseEntity<Map<String, String>> create() {
+        return create(null);
+    }
+
     /**
      * Cria uma conversa vazia (registrada por uma mensagem de sistema) e
      * devolve o id — dá à UI um caminho para iniciar conversas.
+     *
+     * <p>Com {@code workflowId}, a conversa nasce ligada a esse fluxo do tenant: cada fala do usuário o executa e a
+     * saída dele é a resposta (ver {@link #sendMessage}). O fluxo é conferido antes de criar qualquer coisa — o de
+     * outro tenant, ou inexistente, é 400 e não deixa conversa nenhuma.</p>
      */
     @PostMapping
-    public ResponseEntity<Map<String, String>> create() {
+    public ResponseEntity<Map<String, String>> create(@RequestBody(required = false) CreateConversationRequest request) {
+        String workflowId = request == null || request.workflowId() == null || request.workflowId().isBlank()
+                ? null : request.workflowId().strip();
+        String tenantId = TenantContext.currentTenantId();
+        if (workflowId != null) {
+            if (flows == null) {
+                throw new IllegalArgumentException("Esta instalação não liga conversas a fluxos");
+            }
+            flows.requireWorkflow(tenantId, workflowId);
+        }
         String id = java.util.UUID.randomUUID().toString();
-        conversationService.addMessage(openingMessage(id, ConversationMessage.Role.SYSTEM, "Conversa iniciada"));
-        auditTrail.record(AuditAction.CREATE, "conversation", id, true, null, null);
+        conversationService.addMessage(openingMessage(id, ConversationMessage.Role.SYSTEM, workflowId == null
+                ? "Conversa iniciada" : "Conversa iniciada, ligada ao fluxo " + workflowId));
+        if (workflowId != null) {
+            flows.link(id, workflowId);
+        }
+        auditTrail.record(AuditAction.CREATE, "conversation", id, true, null,
+                workflowId == null ? null : Map.of("workflowId", workflowId));
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
     }
 
@@ -313,21 +347,58 @@ public class SpringConversationController {
                                            @RequestBody SendMessageRequest request) {
         String tenantId = TenantContext.currentTenantId();
         ConversationMessage message;
+        String workflowId = null;
         if (exists(id)) {
             if (!belongsToCaller(id)) {
                 throw notFound(id);
             }
             requireNotCancelled(id);
+            workflowId = flows == null ? null : flows.linkedWorkflow(id).orElse(null);
+            if (workflowId != null) {
+                requireCanRunLinkedFlow(id, workflowId);
+            }
             message = ConversationMessage.user(id, request.content());
         } else {
             message = openingMessage(id, ConversationMessage.Role.USER, request.content());
         }
         conversationService.addMessage(message);
         replyService.publishUserMessage(id, tenantId, message);
-        // Dispara a resposta do agente (assíncrona) — entregue via SSE em
-        // GET /api/stream/{tenant}/{conversationId}, no canal do tenant dono.
-        replyService.replyAsync(id, tenantId);
+        if (workflowId != null) {
+            // Conversa ligada a um fluxo: a fala executa o fluxo, no tenant da conversa, e a saída dele volta ao
+            // chat pelo mesmo stream (assíncrona, como o /execute).
+            flows.runAsync(id, tenantId, workflowId, request.content());
+        } else {
+            // Dispara a resposta do agente (assíncrona) — entregue via SSE em
+            // GET /api/stream/{tenant}/{conversationId}, no canal do tenant dono.
+            replyService.replyAsync(id, tenantId);
+        }
         return new SendMessageResponse(message.id());
+    }
+
+    /**
+     * A fala numa conversa ligada a um fluxo executa o fluxo, então exige o que o {@code POST /api/workflows/{id}/execute}
+     * exige ({@code workflow:execute}) de quem envia — conferido aqui também, e não só pelo interceptor de
+     * {@code /api/conversations/**}: é esta regra que não pode afrouxar se a das conversas mudar. E, enquanto a conversa
+     * espera o formulário de uma execução, a fala livre é recusada (409): uma nova execução tentaria pedir outro
+     * formulário na mesma conversa e falharia. Nos dois casos nada é gravado.
+     */
+    private void requireCanRunLinkedFlow(String conversationId, String workflowId) {
+        if (authEnabled) {
+            Optional<Map<String, Object>> refusal = WorkflowPermissionInterceptor.refusal(currentRequest(),
+                    ApiKeyScope.WORKFLOW_EXECUTE.getPermission());
+            if (refusal.isPresent()) {
+                Map<String, Object> body = new LinkedHashMap<>(refusal.get());
+                body.put("message", "Esta conversa está ligada ao fluxo " + workflowId + ": cada mensagem executa o "
+                        + "fluxo, o que exige a permissão " + ApiKeyScope.WORKFLOW_EXECUTE.getPermission()
+                        + ", que você não tem. Peça a um administrador.");
+                throw new PermissionDeniedException(body);
+            }
+        }
+        if (conversationService.getById(conversationId)
+                .filter(s -> s.getStatus() == SuspendedConversation.ConversationStatus.WAITING).isPresent()) {
+            throw new IllegalStateException("A conversa " + conversationId + " espera o envio do formulário; "
+                    + "preencha-o para o fluxo continuar.");
+        }
     }
 
     /**
@@ -523,11 +594,17 @@ public class SpringConversationController {
 
         Map<String, Object> context = state.map(SuspendedConversation::getContext).orElse(Map.of());
         String lastMessage = messages.isEmpty() ? null : messages.get(messages.size() - 1).content();
+        String linkedWorkflowId = record.map(Conversation::workflowId).orElse(null);
+        String owner = ownerOf(record, state, messages);
+        // O nome só para mostrar o vínculo; nulo com o fluxo apagado — a tela diz isso, em vez de um link para 404.
+        String linkedWorkflowName = linkedWorkflowId == null || flows == null
+                ? null : flows.workflowName(owner, linkedWorkflowId);
 
         return Optional.of(new ConversationDto(
                 conversationId,
-                state.map(SuspendedConversation::getWorkflowId).orElse(stringValue(context.get("workflowId"))),
-                ownerOf(record, state, messages),
+                state.map(SuspendedConversation::getWorkflowId)
+                        .orElse(firstNonBlank(stringValue(context.get("workflowId")), linkedWorkflowId)),
+                owner,
                 firstNonBlank(stringValue(context.get("userId")), openedBy(messages)),
                 stringValue(context.getOrDefault("channel", "API")),
                 statusOf(record, state),
@@ -539,7 +616,9 @@ public class SpringConversationController {
                 updatedAt,
                 messages.size(),
                 lastMessage,
-                state.map(SuspendedConversation::getWorkflowExecutionId).filter(id -> !id.isBlank()).orElse(null)
+                state.map(SuspendedConversation::getWorkflowExecutionId).filter(id -> !id.isBlank()).orElse(null),
+                linkedWorkflowId,
+                linkedWorkflowName
         ));
     }
 
@@ -670,8 +749,18 @@ public class SpringConversationController {
              * A execução que o formulário pendente continua, ou {@code null}. Com ela, enviar o formulário
              * exige {@code execution:manage}, como decidir na fila de aprovações (ver {@link #resume}).
              */
-            String executionId
+            String executionId,
+            /**
+             * O fluxo a que a conversa está ligada — cada fala do usuário o executa —, ou {@code null} na conversa
+             * que responde pelo agente.
+             */
+            String linkedWorkflowId,
+            /** O nome do fluxo ligado; {@code null} quando ele não existe mais no tenant (apagado). */
+            String linkedWorkflowName
     ) {}
+
+    /** Corpo opcional do {@code POST /api/conversations}: o fluxo a que a conversa nasce ligada. */
+    public record CreateConversationRequest(String workflowId) {}
 
     public record FormDataDto(
             String id,

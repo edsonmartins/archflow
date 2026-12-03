@@ -21,7 +21,7 @@ import java.util.Optional;
 /**
  * Implementação JDBC do {@link ConversationRepository} — conversas e mensagens
  * persistidas nas tabelas {@code conversations} e {@code conversation_messages}
- * (ver migration {@code V2_1__create_conversations.sql}).
+ * (ver migrations {@code V2_1__create_conversations.sql} e {@code V2_3__add_workflow_to_conversations.sql}).
  *
  * <p>Todas as consultas filtram por {@code tenant_id}, preservando o contrato
  * de isolamento da interface. SQL ANSI portável (PostgreSQL, H2, MySQL);
@@ -46,13 +46,13 @@ public class JdbcConversationRepository implements ConversationRepository {
     public Conversation save(Conversation conversation) {
         String updateSql = """
             UPDATE conversations SET user_id = ?, channel = ?, status = ?, persona = ?,
-                   metadata = ?, updated_at = ?
+                   metadata = ?, updated_at = ?, workflow_id = ?
             WHERE id = ? AND tenant_id = ?
             """;
         String insertSql = """
             INSERT INTO conversations (id, tenant_id, user_id, channel, status, persona,
-                                       metadata, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                       metadata, created_at, updated_at, workflow_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
         try (Connection conn = dataSource.getConnection()) {
@@ -64,8 +64,9 @@ public class JdbcConversationRepository implements ConversationRepository {
                 ps.setString(4, conversation.persona());
                 ps.setString(5, JdbcSupport.toJson(conversation.metadata()));
                 ps.setTimestamp(6, Timestamp.from(conversation.updatedAt()));
-                ps.setString(7, conversation.id());
-                ps.setString(8, conversation.tenantId());
+                ps.setString(7, conversation.workflowId());
+                ps.setString(8, conversation.id());
+                ps.setString(9, conversation.tenantId());
                 updated = ps.executeUpdate();
             }
             if (updated == 0) {
@@ -79,6 +80,7 @@ public class JdbcConversationRepository implements ConversationRepository {
                     ps.setString(7, JdbcSupport.toJson(conversation.metadata()));
                     ps.setTimestamp(8, Timestamp.from(conversation.createdAt()));
                     ps.setTimestamp(9, Timestamp.from(conversation.updatedAt()));
+                    ps.setString(10, conversation.workflowId());
                     ps.executeUpdate();
                 }
             }
@@ -302,7 +304,8 @@ public class JdbcConversationRepository implements ConversationRepository {
                 rs.getString("persona"),
                 JdbcSupport.fromJson(rs.getString("metadata")),
                 rs.getTimestamp("created_at").toInstant(),
-                rs.getTimestamp("updated_at").toInstant());
+                rs.getTimestamp("updated_at").toInstant(),
+                rs.getString("workflow_id"));
     }
 
     private Message mapMessage(ResultSet rs) throws SQLException {
