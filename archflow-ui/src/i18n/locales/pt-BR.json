@@ -108,7 +108,7 @@
         "knowledge": "Conhecimento",
         "marketplace": "Marketplace",
         "agentLab": "Agent lab",
-        "dynamicFlow": "Workflow Dinâmico",
+        "dynamicFlow": "Fluxo dinâmico",
         "aguiRunner": "AG-UI Runner",
         "copilot": "Copilot",
         "voice": "Voz",
@@ -277,7 +277,7 @@
         "resultsHint": "Resultados confirmados e o trace da execução",
         "running": "Executando — decompondo, distribuindo e verificando…",
         "emptyTitle": "Nada executado ainda",
-        "title": "Workflow Dinâmico",
+        "title": "Fluxo dinâmico",
         "subtitle": "Decompõe um objetivo, distribui em agentes do catálogo, verifica adversarialmente e itera até convergir — limitado por orçamento.",
         "goal": "Objetivo",
         "goalPlaceholder": "Ex.: auditar o serviço de pagamentos em busca de segredos vazados",
@@ -293,7 +293,7 @@
         "confirmedCount": "Confirmados: {{count}}",
         "results": "Resultados confirmados",
         "trace": "Trace da execução",
-        "empty": "Configure e execute um workflow dinâmico para ver os resultados."
+        "empty": "Configure e execute um fluxo dinâmico para ver os resultados."
     },
     "header": {
         "lightMode": "Modo claro",
@@ -304,7 +304,7 @@
     "workflows": {
         "runBlockedPublished": "O problema está na versão publicada v{{number}}, que é a que o Rodar executa — corrija no editor e publique de novo.",
         "stats": {
-            "total": "Workflows",
+            "total": "Fluxos",
             "published": "Publicados",
             "unpublished": "Só rascunho",
             "attention": "Pedem atenção"
@@ -316,7 +316,7 @@
             "unpublished": "O Rodar executa o rascunho salvo",
             "attention": "A última execução falhou ou espera aprovação"
         },
-        "showing": "{{shown}} de {{total}} workflows",
+        "showing": "{{shown}} de {{total}} fluxos",
         "publishVsActivate": "Publicar (no editor) fixa a versão que o Rodar executa; Ativar só marca o fluxo como ativo nesta lista e não muda o que roda.",
         "lifecycleHint": "Rótulo do Ativar: organiza a lista e não muda o que o Rodar executa — para isso, publique no editor.",
         "toggleError": "Não foi possível mudar o rótulo do fluxo",
@@ -340,7 +340,7 @@
         "createWorkflow": "Criar Fluxo",
         "browseTemplates": "Ver templates",
         "createModal": {
-            "title": "Criar workflow",
+            "title": "Criar fluxo",
             "blank": "Começar do zero",
             "blankHint": "Abra um canvas em branco e monte nó a nó",
             "ai": "Gerar com IA",
@@ -466,9 +466,9 @@
             "execStarted": "Execução iniciada",
             "execStartedMsg": "ID da execução: {{id}}",
             "execFinished": "Execução concluída",
-            "execFinishedMsg": "O workflow terminou com sucesso",
+            "execFinishedMsg": "O fluxo terminou com sucesso",
             "execFailed": "Execução falhou",
-            "execFailedMsg": "O workflow terminou com erro",
+            "execFailedMsg": "O fluxo terminou com erro",
             "execStopped": "Execução interrompida",
             "execStoppedMsg": "A execução foi cancelada",
             "execStopUnconfirmed": "Cancelamento não confirmado",
@@ -554,8 +554,8 @@
         "edgeAlreadyExists": "Essa ligação já existe. Para levar outro caso de um switch ao mesmo nó, declare o caso no switch primeiro: a nova aresta ganha o primeiro caso ainda livre.",
         "publish": {
             "button": "Publicar",
-            "title": "Publicar este workflow",
-            "subtitle": "Chame este workflow do seu produto: REST fire-and-track, streaming ao vivo via AG-UI, ou incorpore o canvas.",
+            "title": "Publicar este fluxo",
+            "subtitle": "Chame este fluxo do seu produto: REST fire-and-track, streaming ao vivo via AG-UI, ou incorpore o canvas.",
             "comment": "Comentário da versão",
             "commentPlaceholder": "O que mudou nesta versão?",
             "createVersion": "Criar versão e publicar",
@@ -586,16 +586,16 @@
             "baseVersion": "Versão base",
             "targetVersion": "Versão alvo",
             "restHint": "Inicia uma execução e retorna o executionId. Consulte GET /api/executions/{id} para status e resultados por passo.",
-            "streamHint": "Executa o workflow e transmite eventos AG-UI (RUN_STARTED, STEP_STARTED/FINISHED, mensagens) via SSE em uma única requisição.",
-            "embedHint": "Incorpora o canvas do workflow numa página via o web component <archflow-designer> (servido pelo build deste app). A origem do site precisa estar em ARCHFLOW_CORS_ORIGINS; sem isso o navegador bloqueia o script e a área fica vazia.",
-            "mcpHint": "Conecte qualquer cliente MCP (Claude, IDEs, agentes) a este servidor — o workflow aparece como a tool \"{{tool}}\".",
+            "streamHint": "Executa o fluxo e transmite eventos AG-UI (RUN_STARTED, STEP_STARTED/FINISHED, mensagens) via SSE em uma única requisição.",
+            "embedHint": "Incorpora o canvas do fluxo numa página via o web component <archflow-designer> (servido pelo build deste app). A origem do site precisa estar em ARCHFLOW_CORS_ORIGINS; sem isso o navegador bloqueia o script e a área fica vazia.",
+            "mcpHint": "Conecte qualquer cliente MCP (Claude, IDEs, agentes) a este servidor — o fluxo aparece como a tool \"{{tool}}\".",
             "apiKeyHint": "Autentique com uma API key com escopo —",
             "apiKeyLink": "gerenciar API keys"
         },
         "ai": {
             "button": "Gerar com IA",
-            "title": "Gerar workflow com IA",
-            "goalLabel": "O que este workflow deve fazer?",
+            "title": "Gerar fluxo com IA",
+            "goalLabel": "O que este fluxo deve fazer?",
             "goalPlaceholder": "ex.: responder tickets de suporte: classificar a intenção, buscar na base de conhecimento e redigir a resposta — escalar para humano em caso de dúvida",
             "generate": "Gerar",
             "started": "O copilot está montando seu fluxo",
@@ -613,7 +613,7 @@
             "casesWithoutEdge": "Em {{node}}, os casos {{cases}} não têm aresta: um valor num deles termina o fluxo sem resposta.",
             "doneGaps": "Fluxo montado sem parte do pedido",
             "gaps": "Ficou de fora por falta de integração no archflow: {{items}}.",
-            "promptTemplate": "Monte um workflow no canvas do editor para o objetivo a seguir. Se o objetivo não descreve nenhum processo (texto sem sentido, palavras soltas, nada que diga o que entra, o que fazer e o que sai), não chame nenhuma ferramenta e não monte um fluxo genérico: responda só com uma pergunta pedindo que o usuário descreva o processo; um pedido curto que descreve um processo (\"resumir e-mails\", \"triagem de chamados\") continua sendo montado. Crie cada nó com a ferramenta addNode, usando os tipos de nó disponíveis e um rótulo curto e descritivo; o addNode devolve o id do nó criado. Configure cada nó com o que o objetivo pede (prompt e modelo de um llm-chat, expressão de um condition…), no parâmetro config do addNode ou com configureNode, usando só as chaves de config listadas para o tipo do nó. Depois ligue os nós em ordem lógica com connectNodes, usando exatamente os ids devolvidos pelo addNode (nunca invente ids). Para corrigir um nó que você criou ou uma ligação errada, use removeNode/removeEdge em vez de criar outro nó; não remova nós que já estavam no fluxo, a menos que o objetivo peça (o usuário terá de confirmar). Para classificar e ramificar, use um nó decision com provider llm (o LLM da plataforma; sem model, herda o padrão) e uma pergunta cuja RESPOSTA é o critério do ramo (noul para sim/não, choice com a opção), e ramifique pela resposta com um condition ou switch logo depois dele, como nos exemplos das regras de ramificação do contexto: o route do decision mede a confiança da resposta, não diz a categoria. A expressão de um condition ou switch lê a saída de um nó anterior pelo id dele (${id.campo}), nunca uma palavra solta — uma expressão ou config recusada pela ferramenta deve ser corrigida, não deixada para trás. Para pôr um nó antes de outro já existente, use addNode com insertBefore. O fluxo que você monta é o que está aberto no editor: comece pelo addNode, sem createFlow. Vários casos de um switch podem ir para o mesmo nó (uma aresta por caso, cada uma com o seu branch); o ramo default, onde cai a decisão que falhou, vai só para o humano. A aprovação não é o fim do fluxo: aprovar retoma a execução no nó seguinte, então ligue a aprovação ao passo que responde ao cliente (um llm-chat com userMessage ${<id da Entrada>}) — sem ele o pedido aprovado nunca recebe resposta. Cada ramo leva a um único nó: para mudar um ramo de destino, remova antes a aresta dele com removeEdge passando o branch. O systemPrompt e os textos da aprovação vão como estão escritos, nunca resolvem ${...}: ponha as referências no userMessage do llm-chat (ou no state do decision). No knowledgeBaseId use o id de uma base de conhecimento listada no contexto; se nenhuma serve ou o objetivo não diz qual, pergunte ao usuário em vez de inventar. Um llm-chat só gera texto e um output só devolve o resultado: se o objetivo pede um efeito que nenhum tipo de nó disponível faz (enviar e-mail, registrar num CRM como o Salesforce, chamar outro sistema), não monte um nó que finja fazê-lo — deixe o passo de fora, registre-o com a ferramenta reportGap (uma chamada por integração que faltar) e diga no resumo que essa integração não está disponível. Ao terminar, responda com um resumo curto do que ficou no canvas, sem afirmar o que nenhum nó faz e sem dizer que já estava no canvas um nó que você criou nesta conversa. Objetivo: {{goal}}",
+            "promptTemplate": "Monte um fluxo no canvas do editor para o objetivo a seguir. Se o objetivo não descreve nenhum processo (texto sem sentido, palavras soltas, nada que diga o que entra, o que fazer e o que sai), não chame nenhuma ferramenta e não monte um fluxo genérico: responda só com uma pergunta pedindo que o usuário descreva o processo; um pedido curto que descreve um processo (\"resumir e-mails\", \"triagem de chamados\") continua sendo montado. Crie cada nó com a ferramenta addNode, usando os tipos de nó disponíveis e um rótulo curto e descritivo; o addNode devolve o id do nó criado. Configure cada nó com o que o objetivo pede (prompt e modelo de um llm-chat, expressão de um condition…), no parâmetro config do addNode ou com configureNode, usando só as chaves de config listadas para o tipo do nó. Depois ligue os nós em ordem lógica com connectNodes, usando exatamente os ids devolvidos pelo addNode (nunca invente ids). Para corrigir um nó que você criou ou uma ligação errada, use removeNode/removeEdge em vez de criar outro nó; não remova nós que já estavam no fluxo, a menos que o objetivo peça (o usuário terá de confirmar). Para classificar e ramificar, use um nó decision com provider llm (o LLM da plataforma; sem model, herda o padrão) e uma pergunta cuja RESPOSTA é o critério do ramo (noul para sim/não, choice com a opção), e ramifique pela resposta com um condition ou switch logo depois dele, como nos exemplos das regras de ramificação do contexto: o route do decision mede a confiança da resposta, não diz a categoria. A expressão de um condition ou switch lê a saída de um nó anterior pelo id dele (${id.campo}), nunca uma palavra solta — uma expressão ou config recusada pela ferramenta deve ser corrigida, não deixada para trás. Para pôr um nó antes de outro já existente, use addNode com insertBefore. O fluxo que você monta é o que está aberto no editor: comece pelo addNode, sem createFlow. Vários casos de um switch podem ir para o mesmo nó (uma aresta por caso, cada uma com o seu branch); o ramo default, onde cai a decisão que falhou, vai só para o humano. A aprovação não é o fim do fluxo: aprovar retoma a execução no nó seguinte, então ligue a aprovação ao passo que responde ao cliente (um llm-chat com userMessage ${<id da Entrada>}) — sem ele o pedido aprovado nunca recebe resposta. Cada ramo leva a um único nó: para mudar um ramo de destino, remova antes a aresta dele com removeEdge passando o branch. O systemPrompt e os textos da aprovação vão como estão escritos, nunca resolvem ${...}: ponha as referências no userMessage do llm-chat (ou no state do decision). No knowledgeBaseId use o id de uma base de conhecimento listada no contexto; se nenhuma serve ou o objetivo não diz qual, pergunte ao usuário em vez de inventar. Um llm-chat só gera texto e um output só devolve o resultado: se o objetivo pede um efeito que nenhum tipo de nó disponível faz (enviar e-mail, registrar num CRM como o Salesforce, chamar outro sistema), não monte um nó que finja fazê-lo — deixe o passo de fora, registre-o com a ferramenta reportGap (uma chamada por integração que faltar) e diga no resumo que essa integração não está disponível. Ao terminar, responda com um resumo curto do que ficou no canvas, sem afirmar o que nenhum nó faz e sem dizer que já estava no canvas um nó que você criou nesta conversa. Objetivo: {{goal}}",
             "doneNoEdges": "Fluxo montado sem ligações",
             "doneNoEdgesMsg": "Os nós vão rodar um depois do outro, na ordem em que foram criados. Ligue-os no canvas se o fluxo precisa de ramos ou de outra ordem."
         },
@@ -928,7 +928,7 @@
         }
     },
     "executions": {
-        "subtitle": "Cada execução de workflow, com status, tempo e erros. Clique numa linha para ver etapa por etapa.",
+        "subtitle": "Cada execução de fluxo, com status, tempo e erros. Clique numa linha para ver etapa por etapa.",
         "listTitle": "Execuções",
         "listHint": "Mais recentes primeiro",
         "stats": {
@@ -939,7 +939,7 @@
         },
         "hints": {
             "total": "Carregadas nesta lista",
-            "filtered": "Do workflow selecionado",
+            "filtered": "Do fluxo selecionado",
             "successRate": "{{pct}}% de sucesso",
             "noneFinished": "Nenhuma terminou ainda",
             "none": "Nenhuma execução ainda",
@@ -951,7 +951,7 @@
         "allWorkflows": "Todos os fluxos",
         "empty": "Nenhuma execução ainda",
         "emptyHint": "Execute um fluxo para ver resultados aqui",
-        "emptyCta": "Ir para os workflows",
+        "emptyCta": "Ir para os fluxos",
         "cols": {
             "id": "ID da execução",
             "workflow": "Fluxo",
@@ -1767,11 +1767,11 @@
                 "scopeOpensNothing": "ainda não abre nenhum endpoint",
                 "scopesOpenNothing": "Estes escopos ainda não abrem nenhum endpoint: {{scopes}}. Uma chave só com eles recebe 403 em toda chamada.",
                 "scopeNames": {
-                    "WORKFLOW_READ": "Ler workflows",
-                    "WORKFLOW_CREATE": "Criar workflows",
-                    "WORKFLOW_UPDATE": "Alterar e publicar workflows",
-                    "WORKFLOW_DELETE": "Excluir workflows",
-                    "WORKFLOW_EXECUTE": "Executar workflows",
+                    "WORKFLOW_READ": "Ler fluxos",
+                    "WORKFLOW_CREATE": "Criar fluxos",
+                    "WORKFLOW_UPDATE": "Alterar e publicar fluxos",
+                    "WORKFLOW_DELETE": "Excluir fluxos",
+                    "WORKFLOW_EXECUTE": "Executar fluxos",
                     "AGENT_READ": "Ler agentes",
                     "AGENT_MANAGE": "Gerenciar agentes",
                     "EXECUTION_READ": "Ler execuções",
@@ -2080,7 +2080,7 @@
         "steps": "Passos",
         "noSteps": "Nenhum dado de passo registrado para esta execução.",
         "summary": {
-            "workflow": "Workflow",
+            "workflow": "Fluxo",
             "started": "Início",
             "completed": "Término",
             "duration": "Duração"
