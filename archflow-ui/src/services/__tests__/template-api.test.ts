@@ -48,7 +48,7 @@ const customerSupport: BackendTemplate = {
 beforeEach(() => {
   vi.clearAllMocks()
   templateApi._resetCache()
-  // public/templates indisponível: o catálogo local vem do pacote (as mesmas 6 receitas).
+  // public/templates indisponível: o catálogo local vem do pacote (as mesmas 7 receitas).
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
 })
 
@@ -101,7 +101,7 @@ describe('mergeCatalogs', () => {
 })
 
 describe('templateApi.list', () => {
-  it('com o backend no ar, a galeria mostra os templates dele E os 6 locais, todos marcados', async () => {
+  it('com o backend no ar, a galeria mostra os templates dele E os 7 locais, todos marcados', async () => {
     apiMock.get.mockResolvedValue([customerSupport])
     apiMock.post.mockImplementation(async (_path: string, body: Record<string, unknown[]>) =>
       Object.fromEntries(Object.keys(body).map((id) => [id, id === 'sac-basic' ? ['agent', 'tool'] : []])))
@@ -111,9 +111,9 @@ describe('templateApi.list', () => {
     const ids = list.map((t) => t.id)
     expect(ids).toEqual(expect.arrayContaining([
       'customer-support', 'sac-basic', 'rag-doc-qa', 'code-reviewer', 'content-writer', 'web-research',
-      'email-triage',
+      'email-triage', 'support-triage',
     ]))
-    expect(ids).toHaveLength(7)
+    expect(ids).toHaveLength(8)
     expect(list.find((t) => t.id === 'customer-support')?.steps).toHaveLength(3)
     expect(list.find((t) => t.id === 'customer-support')?.unsupportedNodeTypes)
       .toEqual(['input', 'llm', 'vector-search'])
