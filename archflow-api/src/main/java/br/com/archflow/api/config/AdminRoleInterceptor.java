@@ -41,9 +41,21 @@ public class AdminRoleInterceptor implements HandlerInterceptor {
     }
 
     public AdminRoleInterceptor(boolean authEnabled, boolean writesOnly) {
+        this(authEnabled, writesOnly, false);
+    }
+
+    /**
+     * @param platformOnly só o admin da plataforma (SUPERADMIN, ou ADMIN do tenant padrão — {@link TenantScope}):
+     *                     tenants e configuração global valem para todos os tenants, e o ADMIN de um tenant cliente
+     *                     criava tenants e desligava modelos da plataforma (RCHFLW-232, depois do #190).
+     */
+    public AdminRoleInterceptor(boolean authEnabled, boolean writesOnly, boolean platformOnly) {
         this.authEnabled = authEnabled;
         this.writesOnly = writesOnly;
+        this.platformOnly = platformOnly;
     }
+
+    private final boolean platformOnly;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
@@ -60,6 +72,21 @@ public class AdminRoleInterceptor implements HandlerInterceptor {
             return true;
         }
         Object roles = request.getAttribute(JwtAuthenticationFilter.ATTR_ROLES);
+        if (platformOnly) {
+            if (TenantScope.isPlatformAdmin(request)) {
+                return true;
+            }
+            log.warn("Denying platform administration {} {} to a tenant admin (roles: {}, tenant: {})",
+                    request.getMethod(), request.getRequestURI(), roles,
+                    request.getAttribute(JwtAuthenticationFilter.ATTR_TENANT));
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType("application/json");
+            response.getWriter().write(json.writeValueAsString(Map.of(
+                    "error", "FORBIDDEN",
+                    "message", "Platform administration requires the platform ADMIN role",
+                    "status", 403)));
+            return false;
+        }
         if (roles instanceof Collection<?> collection) {
             for (Object role : collection) {
                 if (isAdminRole(String.valueOf(role))) {

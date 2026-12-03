@@ -359,7 +359,9 @@ public class WebSocketConfiguration implements WebSocketConfigurer {
         if (expected.equals(pathTenant)) {
             return null;
         }
-        if (impersonationEnabled && ImpersonationFilter.rolesMayImpersonate(principal.roleSet())) {
+        // Personificar é do admin da plataforma (RCHFLW-232), como no ImpersonationFilter.
+        if (impersonationEnabled && ImpersonationFilter.rolesMayImpersonate(principal.roleSet())
+                && TenantScope.isPlatformAdmin(principal.roleSet(), expected)) {
             return null;
         }
         log.warn("Rejecting realtime session for another tenant: path={} token={}", pathTenant, expected);

@@ -93,16 +93,19 @@ class AdminRoleInterceptorTest {
         new AdminSecurityConfiguration(true).addInterceptors(registry);
 
         List<Object> registered = registry.interceptors();
-        // O segundo é o de escritas de admin (catálogo de extensões); o terceiro, o
-        // WorkflowPermissionInterceptor (RCHFLW-74), nos paths de fluxos, execuções e demais escritas.
-        assertThat(registered).hasSize(3);
+        // O segundo é o da plataforma (tenants e configuração global, RCHFLW-232); o terceiro, o de escritas de
+        // admin (catálogo de extensões); o quarto, o WorkflowPermissionInterceptor (RCHFLW-74).
+        assertThat(registered).hasSize(4);
         // MappedInterceptor embrulha o nosso quando há path patterns.
         Object first = registered.get(0);
         assertThat(first).isInstanceOf(org.springframework.web.servlet.handler.MappedInterceptor.class);
         var mapped = (org.springframework.web.servlet.handler.MappedInterceptor) first;
         assertThat(mapped.getInterceptor()).isInstanceOf(AdminRoleInterceptor.class);
-        assertThat(mapped.matches(withParsedPath("/api/admin/global/models"))).isTrue();
-        assertThat(mapped.matches(withParsedPath("/api/admin/tenants/t-1"))).isTrue();
+        // Tenants e configuração global saíram daqui para o interceptor da plataforma (RCHFLW-232).
+        assertThat(mapped.matches(withParsedPath("/api/admin/global/models"))).isFalse();
+        var plataforma = (org.springframework.web.servlet.handler.MappedInterceptor) registered.get(1);
+        assertThat(plataforma.matches(withParsedPath("/api/admin/global/models"))).isTrue();
+        assertThat(plataforma.matches(withParsedPath("/api/admin/tenants/t-1"))).isTrue();
         // RCHFLW-85: convidar/trocar papel/remover mudam o acesso real do login — só ADMIN.
         assertThat(mapped.matches(withParsedPath("/api/admin/workspace/users/invite"))).isTrue();
         assertThat(mapped.matches(withParsedPath("/api/admin/workspace/summary"))).isTrue();
@@ -112,7 +115,7 @@ class AdminRoleInterceptorTest {
         assertThat(mapped.matches(withParsedPath("/api/admin/linktor/inbox/conversations"))).isTrue();
         assertThat(mapped.matches(withParsedPath("/api/admin/brainsentry"))).isTrue();
 
-        var escritas = (org.springframework.web.servlet.handler.MappedInterceptor) registered.get(1);
+        var escritas = (org.springframework.web.servlet.handler.MappedInterceptor) registered.get(2);
         assertThat(escritas.getInterceptor()).isInstanceOf(AdminRoleInterceptor.class);
         assertThat(escritas.matches(withParsedPath("/api/extensions/install"))).isTrue();
         assertThat(escritas.matches(withParsedPath("/api/admin/linktor"))).isFalse();

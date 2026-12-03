@@ -65,6 +65,7 @@ class SessaoAbertaDoRealtimeTest {
         users = new InMemoryUserRepository();
         usuario("u-bia", "bia", "tenant_b", Role.createExecutorRole());
         usuario("u-root", "root", "tenant_a", Role.createAdminRole());
+        usuario("u-plat", "plat", TenantContext.DEFAULT_TENANT, Role.createAdminRole());
         auth = new AuthService(jwtService, passwords, users, new InMemoryTokenBlacklist());
     }
 
@@ -184,10 +185,10 @@ class SessaoAbertaDoRealtimeTest {
     @Test
     @DisplayName("superadmin personificando: rebaixado, perde a sessão no tenant personificado")
     void personificacaoReconferida() throws Exception {
-        Sessao sessao = new Sessao(true, true, "tenant_b", login("root"));
+        Sessao sessao = new Sessao(true, true, "tenant_b", login("plat"));
         assertThat(sessao.fala()).isTrue();
 
-        rebaixarParaViewer("u-root");
+        rebaixarParaViewer("u-plat");
         relogio.avanca(INTERVALO);
 
         assertThat(sessao.fala()).isFalse();

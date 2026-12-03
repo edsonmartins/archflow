@@ -177,13 +177,23 @@ public class TenantScope {
      */
     static boolean callerIsPlatformAdmin() {
         RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
-        if (!(attrs instanceof ServletRequestAttributes sra)) {
-            return false;
-        }
-        HttpServletRequest http = sra.getRequest();
+        return attrs instanceof ServletRequestAttributes sra && isPlatformAdmin(sra.getRequest());
+    }
+
+    /** A mesma regra, com o request na mão (filtros e interceptors). */
+    static boolean isPlatformAdmin(HttpServletRequest http) {
         if (!(http.getAttribute(JwtAuthenticationFilter.ATTR_ROLES) instanceof Collection<?> roles)) {
             return false;
         }
+        Object claim = http.getAttribute(JwtAuthenticationFilter.ATTR_TENANT);
+        return isPlatformAdmin(roles, claim instanceof String s ? s : null);
+    }
+
+    /**
+     * SUPERADMIN, ou ADMIN cujo tenant de identidade é o padrão. {@code identityTenant} nulo ou em branco = o padrão
+     * (token sem a claim). Usado também pelo handshake do WebSocket de voz.
+     */
+    static boolean isPlatformAdmin(Collection<?> roles, String identityTenant) {
         boolean admin = false;
         for (Object role : roles) {
             String r = String.valueOf(role).trim().toUpperCase(java.util.Locale.ROOT);
@@ -193,12 +203,9 @@ public class TenantScope {
             }
             admin |= AdminRoleInterceptor.isAdminRole(String.valueOf(role));
         }
-        if (!admin) {
-            return false;
-        }
-        Object claim = http.getAttribute(JwtAuthenticationFilter.ATTR_TENANT);
-        String tokenTenant = claim instanceof String s && !s.isBlank() ? s.trim() : TenantContext.DEFAULT_TENANT;
-        return TenantContext.DEFAULT_TENANT.equals(tokenTenant);
+        String tenant = identityTenant == null || identityTenant.isBlank() ? TenantContext.DEFAULT_TENANT
+                : identityTenant.trim();
+        return admin && TenantContext.DEFAULT_TENANT.equals(tenant);
     }
 
     private static boolean callerIsAdmin() {

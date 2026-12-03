@@ -21,7 +21,7 @@ public class AdminSecurityConfiguration implements WebMvcConfigurer {
      * visualizador se promoveria a ADMIN.
      */
     static final String[] ADMIN_PATHS = {
-        "/api/admin/global/**", "/api/admin/tenants/**", "/api/admin/workspace/**",
+        "/api/admin/workspace/**",
         // QA2 P2: a configuração do Linktor grava o comando que o servidor executa (mcpCommand) e o destino
         // para onde a chave guardada é enviada; a do Brain Sentry, a URL e a chave. Abertas a qualquer
         // autenticado, um VIEWER executava código no servidor e desviava a credencial. A inbox e o
@@ -31,6 +31,14 @@ public class AdminSecurityConfiguration implements WebMvcConfigurer {
         // tenant no ambiente) e devolve o catálogo de tools/prompts/resources. Ficou de fora quando o
         // RCHFLW-137 fechou /api/admin/linktor. O editor não depende dela: lê /api/workflow/mcp-servers.
         "/api/admin/mcp", "/api/admin/mcp/**"
+    };
+
+    /**
+     * Paths da plataforma inteira — tenants e configuração global: só o admin da plataforma (SUPERADMIN, ou ADMIN do
+     * tenant padrão). O ADMIN de um tenant cliente administra o próprio workspace, não a plataforma (RCHFLW-232).
+     */
+    static final String[] PLATFORM_PATHS = {
+        "/api/admin/global", "/api/admin/global/**", "/api/admin/tenants", "/api/admin/tenants/**"
     };
 
     /**
@@ -63,6 +71,8 @@ public class AdminSecurityConfiguration implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new AdminRoleInterceptor(authEnabled))
                 .addPathPatterns(ADMIN_PATHS);
+        registry.addInterceptor(new AdminRoleInterceptor(authEnabled, false, true))
+                .addPathPatterns(PLATFORM_PATHS);
         registry.addInterceptor(new AdminRoleInterceptor(authEnabled, true))
                 .addPathPatterns(ADMIN_WRITE_PATHS);
         registry.addInterceptor(new WorkflowPermissionInterceptor(authEnabled))

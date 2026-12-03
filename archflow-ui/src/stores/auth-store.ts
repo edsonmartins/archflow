@@ -6,17 +6,33 @@ import { onSessionEnded } from './workflow-store';
 import { clearLastRunInputs } from '../lib/runInput';
 
 /**
- * Maps backend role names (ADMIN/DESIGNER/EXECUTOR/VIEWER, with or without
- * ROLE_ prefix) to the UI role model. The backend has no SUPERADMIN role, so
- * ADMIN gets full UI access.
+ * Papéis do backend (ADMIN/DESIGNER/EXECUTOR/VIEWER, com ou sem ROLE_) → papel da UI. ADMIN é o superadmin (telas
+ * de tenants e Configuração global) só quando o token é do tenant padrão; o ADMIN de um tenant cliente administra o
+ * próprio workspace (RCHFLW-232 — o servidor recusa a ele as rotas da plataforma).
  */
-function mapRolesToUserRole(roles: string[]): UserRole {
+export function mapRolesToUserRole(roles: string[], tokenTenant: string | null = null): UserRole {
     const normalized = roles.map((r) => r.replace(/^ROLE_/i, '').toLowerCase());
-    if (normalized.includes('superadmin') || normalized.includes('admin')) return 'superadmin';
+    if (normalized.includes('superadmin') || normalized.includes('super_admin')) return 'superadmin';
+    if (normalized.includes('admin')) {
+        return tokenTenant === null || tokenTenant === DEFAULT_TENANT_ID ? 'superadmin' : 'tenant_admin';
+    }
     if (normalized.includes('tenant_admin')) return 'tenant_admin';
     if (normalized.includes('designer') || normalized.includes('executor') || normalized.includes('editor')) return 'editor';
     return 'viewer';
 }
+
+/** A claim `tenantId` do access token; null sem ela (tenant padrão) ou com token ilegível. */
+function tenantDoToken(token: string): string | null {
+    try {
+        const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return typeof payload?.tenantId === 'string' && payload.tenantId.trim() ? payload.tenantId.trim() : null;
+    } catch {
+        return null;
+    }
+}
+
+/** O tenant padrão do servidor (DefaultTenant.ID): token sem a claim também é dele. */
+const DEFAULT_TENANT_ID = '__default__';
 
 interface User {
     id: string;
@@ -127,7 +143,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 return;
             }
             set({ user: { ...res, name: res.username, email: res.email ?? '' }, loading: false });
-            useTenantStore.getState().setRole(mapRolesToUserRole(res.roles ?? []));
+            useTenantStore.getState().setRole(mapRolesToUserRole(res.roles ?? [], tenantDoToken(token)));
         } catch {
             set(get().token === token ? { user: null, loading: false } : { loading: false });
         }
