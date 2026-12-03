@@ -3,6 +3,7 @@ package br.com.archflow.api.flow;
 import br.com.archflow.model.config.LLMConfigPatch;
 import br.com.archflow.model.engine.ExecutionContext;
 import br.com.archflow.model.flow.FlowStep;
+import br.com.archflow.model.flow.RequiresRunInput;
 import br.com.archflow.model.flow.StepConnection;
 import br.com.archflow.model.flow.StepResult;
 import br.com.archflow.model.flow.StepType;
@@ -24,15 +25,38 @@ import java.util.concurrent.CompletableFuture;
  * <p>Os campos do painel (campos esperados, JSON Schema) documentam o contrato e não são validados
  * aqui: validar seria inventar uma regra que ninguém definiu. Sem entrada, a saída é vazia — o passo
  * não fabrica um valor.</p>
+ *
+ * <p>A exceção é o interruptor "Rejeitar execução se a entrada estiver ausente" da Entrada
+ * ({@code inputRequired}, RCHFLW-246): o passo o declara por {@link RequiresRunInput}, e o motor recusa a
+ * execução sem entrada antes do primeiro passo. Na Saída a chave não tem efeito.</p>
  */
-public final class PassThroughStep implements FlowStep {
+public final class PassThroughStep implements FlowStep, RequiresRunInput {
 
     private final String id;
     private final List<StepConnection> connections;
+    private final boolean inputRequired;
+    private final String label;
 
     public PassThroughStep(String id, List<StepConnection> connections) {
+        this(id, connections, false, null);
+    }
+
+    /**
+     * @param inputRequired a Entrada com {@code inputRequired: true}
+     * @param label         o rótulo do nó, para a recusa nomeá-lo como o usuário o vê no canvas
+     */
+    public PassThroughStep(String id, List<StepConnection> connections, boolean inputRequired, String label) {
         this.id = id;
         this.connections = connections == null ? List.of() : List.copyOf(connections);
+        this.inputRequired = inputRequired;
+        this.label = label;
+    }
+
+    @Override public boolean requiresRunInput() { return inputRequired; }
+
+    @Override
+    public String displayName() {
+        return label == null || label.isBlank() ? "'" + id + "'" : "\"" + label.trim() + "\" (" + id + ")";
     }
 
     @Override public String getId() { return id; }

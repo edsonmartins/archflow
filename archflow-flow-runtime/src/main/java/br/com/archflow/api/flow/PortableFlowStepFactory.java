@@ -252,7 +252,9 @@ public class PortableFlowStepFactory implements FlowStepFactory {
         // Entrada e Saída do designer repassam a entrada (RCHFLW-11): antes caíam no catálogo e o
         // fluxo Entrada → Saída falhava com "component not found: input".
         if ("input".equals(kind) || "output".equals(kind)) {
-            return new PassThroughStep(id, connections);
+            // inputRequired só vale na Entrada (RCHFLW-246): o motor recusa a execução sem entrada.
+            boolean inputRequired = "input".equals(kind) && flag(config.get("inputRequired"));
+            return new PassThroughStep(id, connections, inputRequired, str(node.get("label"), null));
         }
 
         // componentId, falling back to the node "type" (the designer often uses
@@ -570,6 +572,11 @@ public class PortableFlowStepFactory implements FlowStepFactory {
     @SuppressWarnings("unchecked")
     private static List<Object> asList(Object v) {
         return v instanceof List<?> l ? (List<Object>) l : List.of();
+    }
+
+    /** {@code true} ou {@code "true"} (o YAML e a API podem gravar o texto); qualquer outra coisa é falso. */
+    private static boolean flag(Object v) {
+        return v instanceof Boolean b ? b : v != null && "true".equalsIgnoreCase(v.toString().trim());
     }
 
     /** O tipo do nó em minúsculas: o componentId, ou o type quando o designer não grava um. */

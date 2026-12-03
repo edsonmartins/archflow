@@ -211,7 +211,7 @@ propertySchemas:
   io:
     ioFields: { type: array, items: string, default: [] }
     ioSchema: { type: string, format: json }
-    inputRequired: { type: boolean, default: true, when: "type=input" }
+    inputRequired: { type: boolean, default: false, when: "type=input" }  # true: o motor recusa a execução sem entrada (RCHFLW-246)
   linktorSend:
     linktorConversationExpr: { type: string, default: "${context.conversationId}" }
     linktorMessageText: { type: string, required: true }

@@ -127,6 +127,26 @@ class PortableFlowStepFactoryTest {
         assertThat(factory.create(no("x", "x", "plugin-qualquer", Map.of()))).isInstanceOf(ComponentStep.class);
     }
 
+    @Test
+    @DisplayName("inputRequired da Entrada chega ao passo (RCHFLW-246); na Saída e sem a chave, não exige entrada")
+    void entradaObrigatoria() {
+        PortableFlowStepFactory factory = new PortableFlowStepFactory(new DefaultComponentCatalog(), null, null);
+        Map<String, Object> entrada = new java.util.HashMap<>(no("i", "input", "input",
+                Map.of("inputRequired", true)));
+        entrada.put("label", "Pedido");
+
+        var passo = (PassThroughStep) factory.create(entrada);
+        assertThat(passo.requiresRunInput()).isTrue();
+        assertThat(passo.displayName()).isEqualTo("\"Pedido\" (i)");
+        // O YAML e a API podem gravar o texto.
+        assertThat(((PassThroughStep) factory.create(no("i", "input", "input", Map.of("inputRequired", "true"))))
+                .requiresRunInput()).isTrue();
+        assertThat(((PassThroughStep) factory.create(no("i", "input", "input", Map.of()))).requiresRunInput())
+                .isFalse();
+        assertThat(((PassThroughStep) factory.create(no("o", "output", "output", Map.of("inputRequired", true))))
+                .requiresRunInput()).isFalse();
+    }
+
     /** Um nó de decisão com uma pergunta sim/não — o mínimo que o componente aceita. */
     private static Map<String, Object> decisao(String id, Map<String, Object> extra) {
         Map<String, Object> config = new java.util.HashMap<>(Map.of("questions",

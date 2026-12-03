@@ -175,6 +175,13 @@ describe('PropertyPanel — avisos de execução', () => {
     expect(view.getByTestId('io-pass-through-hint').textContent).toBe('editor.properties.fields.inputPassThroughHint')
     expect((view.getByLabelText('editor.properties.fields.rejectIfMissing') as HTMLInputElement).checked).toBe(false)
   })
+
+  it('"rejeitar se ausente" explica o que o motor faz (RCHFLW-246)', async () => {
+    const view = await panel(data('input', { inputRequired: true }))
+
+    expect((view.getByLabelText('editor.properties.fields.rejectIfMissing') as HTMLInputElement).checked).toBe(true)
+    expect(view.getByText('editor.properties.fields.rejectIfMissingHint')).toBeTruthy()
+  })
 })
 
 describe('DecisionFields — padrões reais do motor (RCHFLW-92)', () => {
@@ -239,5 +246,15 @@ describe('i18n', () => {
       expect(locale.editor.notif.runBlockedMissing).toContain('{{fields}}')
     }
     expect(ptBR.editor.properties.fields.defaultValue).toBe('padrão: {{value}}')
+  })
+
+  it('as dicas da Entrada dizem a verdade: o schema não é validado, o "rejeitar se ausente" é (RCHFLW-246)', () => {
+    for (const locale of [ptBR, en] as any[]) {
+      expect(locale.editor.properties.fields.rejectIfMissingHint).toBeTruthy()
+    }
+    expect(ptBR.editor.properties.fields.jsonSchemaHint).toContain('não o valida')
+    expect(en.editor.properties.fields.jsonSchemaHint).toContain('does not validate')
+    expect(ptBR.editor.properties.fields.inputPassThroughHint).toContain('Rejeitar execução se a entrada estiver ausente')
+    expect(en.editor.properties.fields.inputPassThroughHint).toContain('Reject execution if input is missing')
   })
 })
