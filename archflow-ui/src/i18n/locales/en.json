@@ -1740,6 +1740,12 @@
                 },
                 "editTooltip": "Edit role",
                 "revokeInvite": "Revoke invite",
+                "newLink": "Generate new link",
+                "newLinkTitle": "New invitation link",
+                "newLinkConfirm": "Generate a new invitation link for {{name}}? The previous link stops working and the deadline restarts.",
+                "newLinkCreated": "New link for {{email}}",
+                "newLinkHint": "The previous link no longer works. Send this one to the invited person: it is shown only now, works once and until {{when}}.",
+                "newLinkFailed": "Failed to generate the new invitation link",
                 "remove": "Remove"
             },
             "scopedKeys": {
@@ -2879,6 +2885,9 @@
         "tenantSuspended": "Tenant {{id}} is suspended.",
         "adminOnly": "Only administrators can do this.",
         "requiresPermission": "Your role does not have the {{permission}} permission for this action.",
-        "modelDisabled": "The model {{model}} was disabled by the platform administrator (global configuration). Choose another model in the node or in the flow default."
+        "modelDisabled": "The model {{model}} was disabled by the platform administrator (global configuration). Choose another model in the node or in the flow default.",
+        "mcpCommandNotAllowed": "The MCP command {{command}} is not on the allow-list. Permitted: {{allowed}}. To allow it, add it to the server's ARCHFLOW_MCP_ALLOWED_COMMANDS environment variable (comma-separated; * disables the check) and restart.",
+        "mcpEnvNotAllowed": "The environment variable {{variable}} is not allowed for MCP servers (it can inject code into the process).",
+        "mcpCommandEmpty": "Enter the MCP server command."
     }
 }

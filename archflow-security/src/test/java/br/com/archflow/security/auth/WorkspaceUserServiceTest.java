@@ -351,6 +351,41 @@ class WorkspaceUserServiceTest {
     }
 
     @Test
+    @DisplayName("QA8 RCHFLW-251: novo link — o anterior deixa de valer, o prazo recomeça, vale até para o vencido")
+    void novoLinkDoConvite() {
+        var convite = service.invite(TENANT, "ana@acme.com", "VIEWER");
+        clock.advance(Duration.ofHours(73));
+        assertThat(service.invitationStatus(convite.token())).isEqualTo(WorkspaceUserService.InvitationStatus.EXPIRED);
+
+        var novo = service.reissueInvitation(TENANT, convite.user().getId());
+
+        assertThat(novo.token()).isNotEqualTo(convite.token()).startsWith(convite.user().getId() + ".");
+        assertThat(novo.expiresAt()).isEqualTo(java.time.LocalDateTime.ofInstant(clock.instant(), clock.getZone())
+                .plusHours(72));
+        assertThat(service.invitationStatus(convite.token())).isEqualTo(WorkspaceUserService.InvitationStatus.INVALID);
+        assertThat(service.invitationStatus(novo.token())).isEqualTo(WorkspaceUserService.InvitationStatus.VALID);
+        assertThatThrownBy(() -> service.acceptInvitation(convite.token(), "senha-nova-123"))
+                .hasMessageContaining("invalid or has already been used");
+        assertThat(service.acceptInvitation(novo.token(), "senha-nova-123").isEnabled()).isTrue();
+    }
+
+    @Test
+    @DisplayName("QA8 RCHFLW-251: novo link só para convite pendente do próprio tenant")
+    void novoLinkRecusas() {
+        var convite = service.invite(TENANT, "ana@acme.com", "VIEWER");
+        assertThatThrownBy(() -> service.reissueInvitation("outro-tenant", convite.user().getId()))
+                .isInstanceOfSatisfying(WorkspaceUserException.class,
+                        e -> assertThat(e.code()).isEqualTo(WorkspaceUserException.Code.USER_NOT_FOUND));
+        service.acceptInvitation(convite.token(), "senha-nova-123");
+        assertThatThrownBy(() -> service.reissueInvitation(TENANT, convite.user().getId()))
+                .isInstanceOfSatisfying(WorkspaceUserException.class, e -> assertThat(e.code())
+                        .isEqualTo(WorkspaceUserException.Code.INVITATION_ALREADY_ACCEPTED));
+        assertThatThrownBy(() -> service.reissueInvitation(TENANT, admin.getId()))
+                .isInstanceOfSatisfying(WorkspaceUserException.class, e -> assertThat(e.code())
+                        .isEqualTo(WorkspaceUserException.Code.INVITATION_ALREADY_ACCEPTED));
+    }
+
+    @Test
     @DisplayName("RCHFLW-241: o estado do link sem consumi-lo — válido, usado/inválido, vencido")
     void estadoDoLink() {
         var convite = service.invite(TENANT, "caio@acme.com", "VIEWER");

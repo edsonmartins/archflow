@@ -254,6 +254,19 @@ public class WorkspaceControllerImpl implements WorkspaceController {
         auditar(AuditAction.DELETE, AUDIT_INVITATION, userId, tenantId, Map.of());
     }
 
+    /**
+     * Novo link para um convite pendente (QA8 RCHFLW-251): o anterior deixa de valer e o prazo recomeça. Auditado como
+     * {@code UPDATE} do convite — o token, como no convite, nunca vai para a trilha.
+     */
+    @Override
+    public InviteUserResponse reissueInvite(String userId) {
+        String tenantId = resolveTenantId();
+        WorkspaceUserService.Invitation invitation = users.reissueInvitation(tenantId, userId);
+        auditar(AuditAction.UPDATE, AUDIT_INVITATION, userId, tenantId,
+                detalhes("email", invitation.user().getEmail(), "change", "new-link"));
+        return new InviteUserResponse(toDto(invitation.user()), invitation.token(), iso(invitation.expiresAt()));
+    }
+
     /** Tipo de recurso dos eventos de convite e de usuário (filtros da tela de auditoria). */
     public static final String AUDIT_INVITATION = "invitation";
     public static final String AUDIT_USER = "user";

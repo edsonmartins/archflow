@@ -50,6 +50,8 @@ export default function UserManagement() {
   const [inviteRole, setInviteRole] = useState<string | null>(null)
   const [inviteError, setInviteError] = useState<string | null>(null)
   const [invitation, setInvitation] = useState<InviteUserResponse | null>(null)
+  // O link mostrado é de um "Gerar novo link" (não de um convite novo): muda o título e o aviso do diálogo.
+  const [reissued, setReissued] = useState(false)
   const [editingUser, setEditingUser] = useState<TenantUser | null>(null)
   const [editRole, setEditRole] = useState<string | null>(null)
   const [editError, setEditError] = useState<string | null>(null)
@@ -82,7 +84,31 @@ export default function UserManagement() {
     setInviteRole(null)
     setInviteError(null)
     setInvitation(null)
+    setReissued(false)
     setInviteOpen(true)
+  }
+
+  // Só o hash do token fica guardado, então o link de um convite não pode ser revisto: fechado o diálogo, o caminho
+  // é gerar outro, que invalida o anterior (QA8 RCHFLW-251). Mostrado no mesmo diálogo do convite, com Copiar.
+  const handleReissue = (user: TenantUser) => {
+    confirmAction({
+      title: t('admin.tenant.users.newLinkTitle'),
+      message: t('admin.tenant.users.newLinkConfirm', { name: user.name || user.email }),
+      confirmLabel: t('admin.tenant.users.newLink'),
+      danger: false,
+      onConfirm: async () => {
+        try {
+          const renewed = await userApi.reissue(user.id)
+          setUsers((prev) => prev.map((entry) => entry.id === renewed.user.id ? renewed.user : entry))
+          setInviteError(null)
+          setInvitation(renewed)
+          setReissued(true)
+          setInviteOpen(true)
+        } catch (e) {
+          setError(mensagemDeUsuarioDoWorkspace(e, t, t('admin.tenant.users.newLinkFailed')))
+        }
+      },
+    })
   }
 
   // Um convite por clique (RCHFLW-236): trava síncrona, o estado só desabilita o botão no próximo render.
@@ -167,6 +193,8 @@ export default function UserManagement() {
     colunaAcoes([
       { nome: 'edit', icone: 'pencil', rotulo: t('admin.tenant.users.editTooltip'),
         mostrar: (r) => r.id !== meuId },
+      { nome: 'reissue', icone: 'refresh', rotulo: t('admin.tenant.users.newLink'),
+        mostrar: (r) => r.status === 'invited' },
       { nome: 'revoke', icone: 'x', rotulo: t('admin.tenant.users.revokeInvite'), cor: 'red',
         mostrar: (r) => r.status === 'invited' },
       { nome: 'remove', icone: 'trash', rotulo: t('admin.tenant.users.remove'), cor: 'red',
@@ -225,6 +253,8 @@ export default function UserManagement() {
               setEditingUser(user)
               setEditRole(user.role)
               setEditError(null)
+            } else if (nome === 'reissue') {
+              handleReissue(user)
             } else {
               handleRemove(user)
             }
@@ -282,13 +312,14 @@ export default function UserManagement() {
         </SimpleGrid>
       </SectionCard>
 
-      <Modal opened={inviteOpen} onClose={() => setInviteOpen(false)} title={t('admin.tenant.users.inviteTitle')}
+      <Modal opened={inviteOpen} onClose={() => setInviteOpen(false)} title={t(reissued ? 'admin.tenant.users.newLinkTitle' : 'admin.tenant.users.inviteTitle')}
              centered size="lg">
         {invitation ? (
           <Stack gap="md" data-testid="invite-link">
             <Alert color="teal" variant="light" icon={<IconLink size={16} />}
-                   title={t('admin.tenant.users.inviteCreated', { email: invitation.user.email })}>
-              {t('admin.tenant.users.inviteLinkHint', {
+                   title={t(reissued ? 'admin.tenant.users.newLinkCreated' : 'admin.tenant.users.inviteCreated',
+                     { email: invitation.user.email })}>
+              {t(reissued ? 'admin.tenant.users.newLinkHint' : 'admin.tenant.users.inviteLinkHint', {
                 when: formatInstant(invitation.expiresAt, locale) })}
             </Alert>
             <Code block style={{ wordBreak: 'break-all' }} data-testid="invite-link-url">{link}</Code>

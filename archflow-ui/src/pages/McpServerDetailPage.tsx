@@ -11,6 +11,7 @@ import {
 import { mcpApi, type McpIntrospection } from '../services/mcp-api'
 import { JsonViewer } from '../components/JsonViewer'
 import { ApiError } from '../services/api'
+import { traduzirRecusa } from '../lib/serverMessages'
 import { PageHeader } from '../components/PageHeader'
 import { StatCard } from '../components/admin/StatCard'
 import EmptyState from '../components/EmptyState'
@@ -47,7 +48,7 @@ export default function McpServerDetailPage() {
             .then(setData)
             .catch(e => {
                 if (e instanceof ApiError && e.status === 404) setNotFound(true)
-                else setErr(e instanceof ApiError ? e.message : String(e))
+                else setErr(e instanceof ApiError ? traduzirRecusa(e.message, t) : String(e))
             })
             .finally(() => setLoading(false))
     }
@@ -132,7 +133,7 @@ export default function McpServerDetailPage() {
             )}
             {data?.error && (
                 <Alert color="yellow" variant="light" icon={<IconAlertTriangle size={16} />} title={t('mcp.detail.serverError')}>
-                    {data.error}
+                    {traduzirRecusa(data.error, t)}
                 </Alert>
             )}
 

@@ -99,7 +99,7 @@ describe('Linktor — comando MCP e a allow-list', () => {
         expect((ui.getByTestId('linktor-mcp-command') as HTMLInputElement).value).toBe('')
     })
 
-    it('o 400 da allow-list vira um toast com a frase do backend, sem o JSON', async () => {
+    it('o 400 da allow-list vira um toast com a frase traduzida, sem o JSON', async () => {
         rede({ status: 200, corpo: PADRAO_DO_SERVIDOR },
             { status: 400, corpo: { error: ERRO_DA_ALLOW_LIST, status: 400 } })
         const ui = await render()
@@ -112,7 +112,8 @@ describe('Linktor — comando MCP e a allow-list', () => {
         await waitFor(() => expect(notificationsMock.show).toHaveBeenCalled())
         const toast = notificationsMock.show.mock.calls.at(-1)![0]
         expect(toast.color).toBe('red')
-        expect(toast.message).toBe(ERRO_DA_ALLOW_LIST)
+        // A frase do backend é em inglês; a tela mostra a do idioma da UI (QA8). O mock de t devolve a chave.
+        expect(toast.message).toBe('serverErrors.mcpCommandNotAllowed')
     })
 
     it.each([['pt-BR', ptBR], ['en', en]] as const)('%s: a dica explica a allow-list e a variável', (_, locale) => {
@@ -122,5 +123,8 @@ describe('Linktor — comando MCP e a allow-list', () => {
         expect(c.mcpCommandHint).toMatch(/allow-list/)
         expect(c.installHint).toContain('<code>ARCHFLOW_MCP_ALLOWED_COMMANDS</code>')
         expect(c.installHint).toMatch(/allow-list/)
+        const recusa = (locale as any).serverErrors.mcpCommandNotAllowed
+        expect(recusa).toContain('{{command}}')
+        expect(recusa).toContain('ARCHFLOW_MCP_ALLOWED_COMMANDS')
     })
 })

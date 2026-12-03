@@ -127,6 +127,19 @@ public class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public synchronized boolean replaceInvitation(String userId, String currentTokenHash, String newTokenHash,
+                                                  LocalDateTime newExpiresAt) {
+        User user = userId == null ? null : usersById.get(userId);
+        if (user == null || currentTokenHash == null || !currentTokenHash.equals(user.getInvitationTokenHash())) {
+            return false;
+        }
+        user.setInvitationTokenHash(newTokenHash);
+        user.setInvitationExpiresAt(newExpiresAt);
+        user.setUpdatedAt(LocalDateTime.now());
+        return true;
+    }
+
+    @Override
     public synchronized void delete(User user) {
         usersById.remove(user.getId());
         usersByUsername.remove(user.getUsername());

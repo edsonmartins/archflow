@@ -20,6 +20,13 @@ const REGRAS: { padrao: RegExp; chave: string; campos?: string[] }[] = [
     // prefixo [LLM-MODELO] e, às vezes, embrulhada na falha do passo.
     { padrao: /Model '([^']+)' \(provider '[^']*'\) was disabled by the platform administrator/, chave:
         'serverErrors.modelDisabled', campos: ['model'] },
+    // Comando MCP fora da allow-list (McpCommandPolicy): no save do Linktor e, embrulhada em "connect/initialize
+    // failed", na inspeção de /admin/mcp. Sem âncora pelo mesmo motivo.
+    { padrao: /MCP command '([^']*)' is not on the allow-list\. Permitted: \[([^\]]*)\]/, chave:
+        'serverErrors.mcpCommandNotAllowed', campos: ['command', 'allowed'] },
+    { padrao: /Environment variable '([^']*)' is not allowed for MCP subprocesses/, chave:
+        'serverErrors.mcpEnvNotAllowed', campos: ['variable'] },
+    { padrao: /MCP command executable is empty/, chave: 'serverErrors.mcpCommandEmpty' },
 ]
 
 export function traduzirRecusa(mensagem: string, t: Traduzir): string {

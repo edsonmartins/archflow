@@ -20,6 +20,7 @@ import java.util.List;
  *   <li>PUT    /api/admin/workspace/users/{id}      — Update role</li>
  *   <li>DELETE /api/admin/workspace/users/{id}      — Remove user</li>
  *   <li>POST   /api/admin/workspace/users/{id}/revoke — Revoke invite</li>
+ *   <li>POST   /api/admin/workspace/users/{id}/reinvite — New link for a pending invite (returns the token once)</li>
  * </ul>
  *
  * <p>As chaves de API do workspace são as do {@code ApiKeyService} ({@code /api/apikeys}); a tela
@@ -35,4 +36,5 @@ public interface WorkspaceController {
     UserDto updateUserRole(String userId, UpdateRoleRequest request);
     void removeUser(String userId);
     void revokeInvite(String userId);
+    InviteUserResponse reissueInvite(String userId);
 }
