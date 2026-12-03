@@ -10,7 +10,7 @@ import {
     type TraceSummaryDto,
 } from '../../../services/observability-api';
 import { SectionCard } from '../../../components/SectionCard';
-import { VxTable, colunaApagada, colunaStatus, type Registro, type VxColumn } from '../../../components/VTable';
+import { VxTable, colunaApagada, colunaDupla, colunaStatus, type Registro, type VxColumn } from '../../../components/VTable';
 
 const PAGE_SIZE = 50;
 
@@ -75,8 +75,12 @@ export default function TracesPage() {
         { field: 'traceId', title: t('admin.observability.traces.cols.traceId'), width: 170,
           style: { fontWeight: 600 },
           fieldFormat: (r: Registro) => (r.traceId as string).slice(0, 12) },
-        { field: 'flowId', title: t('admin.observability.traces.cols.flow'), width: 'auto', minWidth: 140,
-          fieldFormat: (r: Registro) => (r.flowId as string | null) ?? '—' },
+        // O nome do fluxo, com o id embaixo (QA8 OB-06). Trace antigo, gravado sem o nome: só o id, como antes.
+        colunaDupla(
+            { field: 'flowId', title: t('admin.observability.traces.cols.flow'), width: 'auto', minWidth: 180 },
+            (r) => String(r.flowName || r.flowId || '—'),
+            (r) => (r.flowName && r.flowId ? String(r.flowId) : undefined),
+        ),
         colunaApagada({ field: 'tenantId', title: t('admin.observability.traces.cols.tenant'), width: 130,
           fieldFormat: (r: Registro) => (r.tenantId as string | null) ?? '—' }),
         colunaStatus(
@@ -157,6 +161,7 @@ export default function TracesPage() {
                     : t('admin.observability.traces.emptyHint')}
                 emptyIcon={<IconTimeline />}
                 emptyAccent="green"
+                rowHeight={54}
                 testid="traces-table"
                 rowTestId={(r) => `trace-row-${r.traceId as string}`}
             />

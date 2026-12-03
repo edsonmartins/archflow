@@ -268,6 +268,9 @@ test.describe('Auth and workflows', () => {
     });
 
     test('lists, searches, creates, executes and deletes workflows', async ({ page }) => {
+        // Percorre lista, editor e execução num teste só: ~27 s numa máquina folgada, perto do limite padrão de 30 s,
+        // e falhava por tempo em máquina carregada (QA8).
+        test.setTimeout(90_000);
         await mockApi(page);
         await authenticate(page);
 

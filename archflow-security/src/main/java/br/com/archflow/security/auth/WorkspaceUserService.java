@@ -300,6 +300,36 @@ public class WorkspaceUserService {
         log.info("Invitation revoked: id={} tenant={}", user.getId(), user.getTenantId());
     }
 
+    /**
+     * Gera um novo link para um convite ainda não aceito (QA8 RCHFLW-251): só o hash do token é guardado, então o link
+     * só existia na resposta do convite e, fechado o diálogo, não havia como revê-lo. Emite um segredo novo, invalida o
+     * anterior e renova o prazo como o convite original. Vale também para um convite vencido.
+     *
+     * @return o usuário pendente e o token do novo link — o token só existe nesta resposta
+     * @throws WorkspaceUserException {@code NOT_FOUND} fora do tenant, {@code CONFLICT} quando o convite já foi
+     *                                aceito (ou foi aceito/revogado enquanto o link era gerado)
+     */
+    public Invitation reissueInvitation(String tenantId, String userId) {
+        User user = memberOf(tenantId, userId);
+        if (!user.isInvitationPending()) {
+            throw alreadyAccepted();
+        }
+        String secret = generateSecret();
+        LocalDateTime expiresAt = now().plus(invitationTtl);
+        if (!users.replaceInvitation(user.getId(), user.getInvitationTokenHash(), hash(secret), expiresAt)) {
+            // O link antigo foi aceito (ou o convite revogado/renovado) entre a leitura e a troca.
+            throw alreadyAccepted();
+        }
+        User saved = users.findById(user.getId()).orElseThrow(WorkspaceUserService::alreadyAccepted);
+        log.info("Invitation renewed: id={} tenant={}", saved.getId(), saved.getTenantId());
+        return new Invitation(saved, saved.getId() + TOKEN_SEPARATOR + secret, expiresAt);
+    }
+
+    private static WorkspaceUserException alreadyAccepted() {
+        return new WorkspaceUserException(WorkspaceUserException.Code.INVITATION_ALREADY_ACCEPTED,
+                "This user has already accepted the invitation; remove the user instead");
+    }
+
     // ── helpers ──────────────────────────────────────────────────
 
     private User memberOf(String tenantId, String userId) {

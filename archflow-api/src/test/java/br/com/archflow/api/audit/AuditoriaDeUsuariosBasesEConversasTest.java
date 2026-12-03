@@ -115,6 +115,7 @@ class AuditoriaDeUsuariosBasesEConversasTest {
         requisicao(GAMA, admin.getId());
         controller.updateUserRole(convite.user().id(), new UpdateRoleRequest("DESIGNER"));
         var outro = controller.inviteUser(new InviteUserRequest("bia@gama.com", "VIEWER"));
+        var novoLink = controller.reissueInvite(outro.user().id());
         controller.revokeInvite(outro.user().id());
         controller.removeUser(convite.user().id());
 
@@ -125,13 +126,20 @@ class AuditoriaDeUsuariosBasesEConversasTest {
                         tuple(AuditAction.UPDATE, "invitation", convite.user().id()),
                         tuple(AuditAction.ROLE_ASSIGNED, "user", convite.user().id()),
                         tuple(AuditAction.CREATE, "invitation", outro.user().id()),
+                        tuple(AuditAction.UPDATE, "invitation", outro.user().id()),
                         tuple(AuditAction.DELETE, "invitation", outro.user().id()),
                         tuple(AuditAction.DELETE, "user", convite.user().id()));
         assertThat(eventos()).allSatisfy(e ->
                 assertThat(e.getContext()).containsEntry(AuditTrail.CONTEXT_TENANT, GAMA));
         // O token do link é credencial: nunca na trilha.
         assertThat(eventos()).allSatisfy(e ->
-                assertThat(e.getContext().values()).doesNotContain(convite.invitationToken()));
+                assertThat(e.getContext().values())
+                        .doesNotContain(convite.invitationToken(), novoLink.invitationToken()));
+        // O novo link (QA8 RCHFLW-251) se distingue do aceite, que também é UPDATE do convite.
+        assertThat(eventos()).filteredOn(e -> outro.user().id().equals(e.getResourceId())
+                        && e.getAction() == AuditAction.UPDATE).singleElement()
+                .satisfies(e -> assertThat(e.getContext()).containsEntry("change", "new-link")
+                        .containsEntry("email", "bia@gama.com"));
         assertThat(eventos()).filteredOn(e -> e.getAction() == AuditAction.ROLE_ASSIGNED).singleElement()
                 .satisfies(e -> assertThat(e.getContext()).containsEntry("role", "DESIGNER"));
     }

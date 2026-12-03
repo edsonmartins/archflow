@@ -75,8 +75,17 @@ public final class ObservabilityDtos {
             long durationMs,
             String status,
             int spanCount,
-            String error
-    ) {}
+            String error,
+            // Nome do fluxo (atributo flow.name do trace), para a coluna Fluxo não mostrar só o id (QA8 OB-06).
+            // Nulo em trace antigo, gravado sem o nome: a tela mostra o id, como antes.
+            String flowName
+    ) {
+        public TraceSummaryDto(String traceId, String tenantId, String personaId, String flowId, String executionId,
+                               Instant startedAt, long durationMs, String status, int spanCount, String error) {
+            this(traceId, tenantId, personaId, flowId, executionId, startedAt, durationMs, status, spanCount, error,
+                    null);
+        }
+    }
 
     /**
      * Drill-down view of a single trace with the full span tree.

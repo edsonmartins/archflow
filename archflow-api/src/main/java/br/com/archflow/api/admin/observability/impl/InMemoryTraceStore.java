@@ -128,7 +128,7 @@ public class InMemoryTraceStore {
             if (to != null && t.startedAt().isAfter(to)) continue;
             if (lowered != null) {
                 // O nome do fluxo entra na busca: é o que a pessoa conhece (RCHFLW-195 item 6).
-                String nome = t.attributes() == null ? null : t.attributes().get("flow.name");
+                String nome = t.attributes() == null ? null : t.attributes().get(TraceStoreRecorder.ATTR_FLOW_NAME);
                 String haystack = ((t.traceId() == null ? "" : t.traceId()) + " "
                         + (t.flowId() == null ? "" : t.flowId()) + " "
                         + (t.executionId() == null ? "" : t.executionId()) + " "
@@ -166,7 +166,8 @@ public class InMemoryTraceStore {
                 t.durationMs(),
                 t.status(),
                 spanCount,
-                t.error());
+                t.error(),
+                t.attributes() == null ? null : t.attributes().get(TraceStoreRecorder.ATTR_FLOW_NAME));
     }
 
     private void evictIfNeeded() {

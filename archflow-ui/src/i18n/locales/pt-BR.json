@@ -1740,6 +1740,12 @@
                 },
                 "editTooltip": "Editar função",
                 "revokeInvite": "Revogar convite",
+                "newLink": "Gerar novo link",
+                "newLinkTitle": "Novo link de convite",
+                "newLinkConfirm": "Gerar um novo link de convite para {{name}}? O link anterior deixa de valer e o prazo recomeça.",
+                "newLinkCreated": "Novo link para {{email}}",
+                "newLinkHint": "O link anterior deixou de valer. Envie este para a pessoa convidada: ele aparece só agora, vale uma vez e até {{when}}.",
+                "newLinkFailed": "Falha ao gerar o novo link do convite",
                 "remove": "Remover"
             },
             "scopedKeys": {
@@ -2879,6 +2885,9 @@
         "tenantSuspended": "O tenant {{id}} está suspenso.",
         "adminOnly": "Só administradores podem fazer isso.",
         "requiresPermission": "Seu papel não tem a permissão {{permission}} para esta ação.",
-        "modelDisabled": "O modelo {{model}} foi desligado pelo administrador da plataforma (Configuração global). Escolha outro modelo no nó ou no padrão do fluxo."
+        "modelDisabled": "O modelo {{model}} foi desligado pelo administrador da plataforma (Configuração global). Escolha outro modelo no nó ou no padrão do fluxo.",
+        "mcpCommandNotAllowed": "O comando MCP {{command}} não está na lista de comandos permitidos (allow-list). Permitidos: {{allowed}}. Para liberá-lo, acrescente-o à variável de ambiente ARCHFLOW_MCP_ALLOWED_COMMANDS do servidor (separada por vírgulas; * desliga a verificação) e reinicie.",
+        "mcpEnvNotAllowed": "A variável de ambiente {{variable}} não é permitida para servidores MCP (ela pode injetar código no processo).",
+        "mcpCommandEmpty": "Informe o comando do servidor MCP."
     }
 }

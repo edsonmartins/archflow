@@ -24,6 +24,17 @@ describe('traduzirRecusa', () => {
     expect(traduzirRecusa('Step s1 failed: ' + recusa, t)).toBe('serverErrors.modelDisabled{"model":"openai/gpt-6-luna"}')
   })
 
+  it('QA8: comando MCP fora da allow-list, com o nome e os permitidos, também embrulhado na inspeção', () => {
+    const recusa = "MCP command 'linktor-mcp' is not on the allow-list. Permitted: [npx, node]. "
+      + "Configure via -Darchflow.mcp.allowed-commands or ARCHFLOW_MCP_ALLOWED_COMMANDS "
+      + "(comma-separated; '*' disables the check)."
+    const esperado = 'serverErrors.mcpCommandNotAllowed{"command":"linktor-mcp","allowed":"npx, node"}'
+    expect(traduzirRecusa(recusa, t)).toBe(esperado)
+    expect(traduzirRecusa('connect/initialize failed: ' + recusa, t)).toBe(esperado)
+    expect(traduzirRecusa("Environment variable 'NODE_OPTIONS' is not allowed for MCP subprocesses (it can inject "
+      + 'code into the spawned server)', t)).toBe('serverErrors.mcpEnvNotAllowed{"variable":"NODE_OPTIONS"}')
+  })
+
   it('o resto segue como veio; sem frase, o fallback', () => {
     expect(traduzirRecusa('disk full', t)).toBe('disk full')
     expect(mensagemTraduzida({}, t, 'falhou')).toBe('falhou')
@@ -31,7 +42,8 @@ describe('traduzirRecusa', () => {
 
   it('toda chave existe no pt-BR', () => {
     for (const k of ['tenantNotFound', 'defaultNotSuspendable', 'tenantIdRequired', 'tenantSuspended', 'adminOnly',
-      'requiresPermission', 'authUnavailable', 'modelDisabled']) {
+      'requiresPermission', 'authUnavailable', 'modelDisabled', 'mcpCommandNotAllowed', 'mcpEnvNotAllowed',
+      'mcpCommandEmpty']) {
       expect((ptBR as any).serverErrors[k], k).toBeTruthy()
     }
   })

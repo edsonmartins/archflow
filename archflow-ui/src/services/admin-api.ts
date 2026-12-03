@@ -141,6 +141,8 @@ export const userApi = {
   update:  (id: string, role: string)   => request<TenantUser>('PUT', `/admin/workspace/users/${id}`, { role }),
   remove:  (id: string)                 => request<void>('DELETE', `/admin/workspace/users/${id}`),
   revoke:  (id: string)                 => request<void>('POST', `/admin/workspace/users/${id}/revoke`),
+  /** Novo link para um convite pendente; o anterior deixa de valer e o prazo recomeça (QA8 RCHFLW-251). */
+  reissue: (id: string)                 => request<InviteUserResponse>('POST', `/admin/workspace/users/${id}/reinvite`),
 }
 
 /** O link de aceite que o administrador repassa ao convidado. */

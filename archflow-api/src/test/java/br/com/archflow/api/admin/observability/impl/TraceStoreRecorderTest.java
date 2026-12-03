@@ -369,6 +369,24 @@ class TraceStoreRecorderTest {
         }
     }
 
+    @Test
+    @DisplayName("o resumo do trace leva o nome do fluxo; trace sem o nome fica com nome nulo (QA8 OB-06)")
+    void nomeDoFluxoNoResumo() {
+        recorder = new TraceStoreRecorder(store, (tenant, exec) -> "exec-com-nome".equals(exec)
+                ? java.util.Map.of("workflowId", "wf-1", "workflowName", "Triagem de pedidos")
+                : null);
+
+        recorder.onFlowEnd("exec-com-nome", "tenant-1", mockResult(ExecutionStatus.COMPLETED, List.of()), 10L);
+        recorder.onFlowEnd("exec-sem-nome", "tenant-1", mockResult(ExecutionStatus.COMPLETED, List.of()), 10L);
+
+        var resumos = store.query("tenant-1", null, null, null, null, null);
+        assertThat(resumos).filteredOn(r -> "wf-1".equals(r.flowId())).singleElement()
+                .satisfies(r -> assertThat(r.flowName()).isEqualTo("Triagem de pedidos"));
+        assertThat(resumos).filteredOn(r -> "exec-sem-nome".equals(r.executionId())
+                        || "exec-sem-nome".equals(r.flowId())).singleElement()
+                .satisfies(r -> assertThat(r.flowName()).isNull());
+    }
+
     // ── RCHFLW-210: cancelamento pedido × timeout/recusa ─────────
 
     private String statusDe(String execucao) {

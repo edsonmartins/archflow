@@ -178,6 +178,31 @@ public class JdbcUserRepository implements UserRepository {
         }
     }
 
+    @Override
+    public boolean replaceInvitation(String userId, String currentTokenHash, String newTokenHash,
+                                     LocalDateTime newExpiresAt) {
+        if (userId == null || currentTokenHash == null || newTokenHash == null) {
+            return false;
+        }
+        // Conferir o hash e trocá-lo no mesmo UPDATE: um aceite simultâneo do link antigo já o terá anulado.
+        String sql = """
+            UPDATE users SET invitation_token_hash = ?, invitation_expires_at = ?, updated_at = ?
+            WHERE id = ? AND invitation_token_hash = ?
+            """;
+        try (Connection conn = dataSource.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, newTokenHash);
+            ps.setTimestamp(2, timestamp(newExpiresAt));
+            ps.setTimestamp(3, timestamp(LocalDateTime.now()));
+            ps.setString(4, userId);
+            ps.setString(5, currentTokenHash);
+            return ps.executeUpdate() == 1;
+        } catch (SQLException e) {
+            log.error("Failed to renew the invitation of user {}", userId, e);
+            throw new RuntimeException("Failed to renew the invitation of user " + userId, e);
+        }
+    }
+
     /**
      * A coluna é NOT NULL: usuário sem tenant é o do tenant padrão, a mesma leitura de um token sem a
      * claim {@code tenantId}. Gravar o id explícito evita um terceiro valor ("vazio") no banco.

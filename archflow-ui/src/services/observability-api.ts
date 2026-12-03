@@ -51,6 +51,8 @@ export interface TraceSummaryDto {
     status: TraceStatus | string;
     spanCount: number;
     error: string | null;
+    /** Nome do fluxo; ausente em trace antigo, gravado antes de o nome ir ao resumo (QA8 OB-06). */
+    flowName?: string | null;
 }
 
 export interface SpanEventDto {

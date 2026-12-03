@@ -63,6 +63,10 @@ public class SpringWorkspaceController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revokeInvite(@PathVariable String id) { delegate.revokeInvite(id); }
 
+    /** Gera um novo link para o convite pendente; o anterior deixa de valer (QA8 RCHFLW-251). */
+    @PostMapping("/users/{id}/reinvite")
+    public InviteUserResponse reissueInvite(@PathVariable String id) { return delegate.reissueInvite(id); }
+
     /**
      * A recusa do serviço vira o status certo, com a frase dele — nunca um 500 cru. {@code code} é o
      * caso exato, para a UI mostrar a frase no idioma dela; {@code message} segue em inglês para

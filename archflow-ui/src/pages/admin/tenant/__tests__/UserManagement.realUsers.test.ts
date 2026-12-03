@@ -12,6 +12,7 @@ import { MantineProvider } from '@mantine/core'
 
 const userApiMock = vi.hoisted(() => ({
   list: vi.fn(), roles: vi.fn(), invite: vi.fn(), update: vi.fn(), remove: vi.fn(), revoke: vi.fn(),
+  reissue: vi.fn(),
 }))
 
 vi.mock('react-i18next', () => ({
@@ -28,6 +29,7 @@ vi.mock('@mantine/notifications', () => ({ notifications: { show: vi.fn(), hide:
 vi.mock('../../../../lib/confirm', () => ({ confirmAction: vi.fn() }))
 
 import UserManagement from '../UserManagement'
+import { confirmAction } from '../../../../lib/confirm'
 
 const ROLES = [
   { name: 'ADMIN', description: 'Full system access', permissions: ['*:*'] },
@@ -207,5 +209,52 @@ describe('UserManagement — duplo clique no convite (RCHFLW-236)', () => {
     // O último botão do grupo (à direita, onde estava o Enviar convite) é o Copiar link, não o Concluir.
     const botoes = byTestId('invite-link')!.querySelectorAll('button')
     expect(botoes[botoes.length - 1].getAttribute('data-testid')).toBe('invite-copy')
+  })
+})
+
+describe('UserManagement — gerar novo link de um convite pendente (QA8 RCHFLW-251)', () => {
+  const CONVIDADO = {
+    id: 'user-3', name: 'ana@acme.com', email: 'ana@acme.com', role: 'VIEWER', status: 'invited',
+    lastAccessAt: null, invitationExpiresAt: '2099-11-20T12:00:00Z',
+  }
+
+  it('a linha do convite oferece Gerar novo link; confirmado, o diálogo mostra o link novo com Copiar', async () => {
+    userApiMock.list.mockResolvedValue([ADMIN, CONVIDADO])
+    userApiMock.reissue.mockResolvedValue({
+      user: { ...CONVIDADO, invitationExpiresAt: '2099-11-30T12:00:00Z' },
+      invitationToken: 'user-3.NOVO', expiresAt: '2099-11-30T12:00:00Z',
+    })
+    vi.mocked(confirmAction).mockImplementation(({ onConfirm }) => { void onConfirm() })
+    await render()
+
+    const linhaAtiva = [...byTestId('user-row-user-1')!.querySelectorAll('button')].map((b) => b.textContent)
+    expect(linhaAtiva).not.toContain('admin.tenant.users.newLink')
+    const botao = [...byTestId('user-row-user-3')!.querySelectorAll('button')]
+      .find((b) => b.textContent === 'admin.tenant.users.newLink')
+    await click(botao ?? null)
+
+    expect(confirmAction).toHaveBeenCalledTimes(1)
+    expect(userApiMock.reissue).toHaveBeenCalledWith('user-3')
+    await waitFor('invite-link')
+    expect(byTestId('invite-link-url')!.textContent).toBe('http://localhost/accept-invite?token=user-3.NOVO')
+    expect(byTestId('invite-link')!.textContent).toContain('admin.tenant.users.newLinkCreated:ana@acme.com')
+    expect(byTestId('invite-copy')).not.toBeNull()
+  })
+
+  it('recusa do backend (convite já aceito) aparece na tela, sem diálogo de link', async () => {
+    userApiMock.list.mockResolvedValue([ADMIN, CONVIDADO])
+    userApiMock.reissue.mockRejectedValue(Object.assign(
+      new Error('This user has already accepted the invitation; remove the user instead'),
+      { code: 'INVITATION_ALREADY_ACCEPTED' }))
+    vi.mocked(confirmAction).mockImplementation(({ onConfirm }) => { void onConfirm() })
+    await render()
+
+    const botao = [...byTestId('user-row-user-3')!.querySelectorAll('button')]
+      .find((b) => b.textContent === 'admin.tenant.users.newLink')
+    await click(botao ?? null)
+
+    await waitFor('users-error')
+    expect(byTestId('users-error')!.textContent).toContain('workspaceUserErrors.INVITATION_ALREADY_ACCEPTED')
+    expect(byTestId('invite-link')).toBeNull()
   })
 })

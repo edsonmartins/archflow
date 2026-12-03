@@ -10,6 +10,7 @@ import {
 import { notifications } from '@mantine/notifications'
 import { linktorApi, type LinktorConfig } from '../services/linktor-api'
 import { ApiError } from '../services/api'
+import { traduzirRecusa } from '../lib/serverMessages'
 import { useIsAdmin } from '../lib/permissions'
 import { PermissionTooltip } from '../components/PermissionTooltip'
 import { PageHeader } from '../components/PageHeader'
@@ -71,7 +72,7 @@ export default function LinktorConfigPage() {
             .catch(e => {
                 setLoadFailed(true)
                 notifications.show({ color: 'red', title: 'Linktor',
-                    message: e instanceof ApiError ? e.message : String(e) })
+                    message: e instanceof ApiError ? traduzirRecusa(e.message, t) : String(e) })
             })
             .finally(() => setL(false))
     }, [])
@@ -85,7 +86,7 @@ export default function LinktorConfigPage() {
                 message: t('linktor.config.saved') })
         } catch (e) {
             notifications.show({ color: 'red', title: t('linktor.config.saveFailed'),
-                message: e instanceof ApiError ? e.message : String(e) })
+                message: e instanceof ApiError ? traduzirRecusa(e.message, t) : String(e) })
         } finally {
             setS(false)
         }

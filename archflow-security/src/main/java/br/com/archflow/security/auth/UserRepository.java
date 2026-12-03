@@ -56,6 +56,17 @@ public interface UserRepository {
     boolean consumeInvitation(String userId, String invitationTokenHash, String passwordHash);
 
     /**
+     * Troca o segredo de um convite ainda pendente numa única escrita — <b>só se</b> o hash guardado ainda for
+     * {@code currentTokenHash} (RCHFLW-251, "Gerar novo link"). O link anterior deixa de valer, porque só o hash novo
+     * fica guardado. Pela mesma razão de {@link #consumeInvitation}: ler, trocar e {@link #save} deixaria um aceite
+     * simultâneo do link antigo ser desfeito pela gravação do usuário ainda pendente.
+     *
+     * @return {@code true} se o convite foi trocado; {@code false} se ele já não estava pendente com esse hash
+     */
+    boolean replaceInvitation(String userId, String currentTokenHash, String newTokenHash,
+                              java.time.LocalDateTime newExpiresAt);
+
+    /**
      * Deletes a user.
      *
      * @param user The user to delete
