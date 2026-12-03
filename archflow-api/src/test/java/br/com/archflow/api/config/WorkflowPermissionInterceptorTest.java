@@ -213,6 +213,7 @@ class WorkflowPermissionInterceptorTest {
         List<Rota> semDono = new ArrayList<>();
         for (Rota r : escritas) {
             boolean admin = casa(AdminSecurityConfiguration.ADMIN_PATHS, r.path())
+                    || casa(AdminSecurityConfiguration.PLATFORM_PATHS, r.path())
                     || casa(AdminSecurityConfiguration.ADMIN_WRITE_PATHS, r.path());
             boolean permissao = casa(AdminSecurityConfiguration.WORKFLOW_PATHS, r.path())
                     && WorkflowPermissionInterceptor.requiredPermission(r.method(), r.path()).isPresent();

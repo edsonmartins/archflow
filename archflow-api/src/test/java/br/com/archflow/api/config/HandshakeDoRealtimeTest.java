@@ -51,6 +51,8 @@ class HandshakeDoRealtimeTest {
         users = new InMemoryUserRepository();
         usuario("u-bia", "bia", "tenant_b", Role.createExecutorRole());
         usuario("u-root", "root", "tenant_a", Role.createAdminRole());
+        // O admin da plataforma: ADMIN do tenant padrão (RCHFLW-232). O ADMIN do tenant_a não personifica mais.
+        usuario("u-plat", "plat", TenantContext.DEFAULT_TENANT, Role.createAdminRole());
         usuario("u-vera", "vera", "tenant_b", Role.createViewerRole());
         usuario("u-dani", "dani", "tenant_b", Role.createDesignerRole());
         auth = new AuthService(jwtService, passwords, users, new InMemoryTokenBlacklist());
@@ -162,10 +164,12 @@ class HandshakeDoRealtimeTest {
     @Test
     @DisplayName("outro tenant só para ADMIN com a personificação ligada — a mesma regra do REST")
     void personificacao() throws Exception {
-        String admin = login("root").accessToken();
+        String admin = login("plat").accessToken();
         String viewer = login("bia").accessToken();
 
         assertThat(handshake(true, false, "tenant_b", admin).status()).isEqualTo(403);
+        // RCHFLW-232: o ADMIN de um tenant cliente não entra noutro tenant, nem com a personificação ligada.
+        assertThat(handshake(true, true, "tenant_b", login("root").accessToken()).status()).isEqualTo(403);
         Handshake personificado = handshake(true, true, "tenant_b", admin);
         assertThat(personificado.aceito()).isTrue();
         assertThat(personificado.atributos()).containsEntry("tenantId", "tenant_b");
@@ -221,7 +225,7 @@ class HandshakeDoRealtimeTest {
     void personificandoOSuspenso() throws Exception {
         suspensos.add("tenant_b");
 
-        assertThat(handshake(true, true, "tenant_b", login("root").accessToken()).aceito()).isTrue();
+        assertThat(handshake(true, true, "tenant_b", login("plat").accessToken()).aceito()).isTrue();
     }
 
     @Test

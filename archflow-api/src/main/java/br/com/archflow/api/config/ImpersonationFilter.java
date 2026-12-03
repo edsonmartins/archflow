@@ -172,7 +172,8 @@ public class ImpersonationFilter implements Filter {
     private boolean callerCanImpersonate(HttpServletRequest http) {
         Object rolesAttr = http.getAttribute(JwtAuthenticationFilter.ATTR_ROLES);
         if (rolesAttr instanceof List<?> roles) {
-            return rolesMayImpersonate(roles);
+            // Personificar é agir noutro tenant: só o admin da plataforma (RCHFLW-232), não o ADMIN de um cliente.
+            return rolesMayImpersonate(roles) && TenantScope.isPlatformAdmin(http);
         }
         // Sem roles no request (auth desligada) → NEGA. "Sem autenticação =
         // pode impersonar" permitiria a qualquer cliente ler qualquer tenant
