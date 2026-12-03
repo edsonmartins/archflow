@@ -20,6 +20,11 @@ import br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl;
 import br.com.archflow.api.usage.InMemoryRepositorioDeUso;
 import br.com.archflow.api.usage.RegistroDeUso;
 import br.com.archflow.api.web.workflow.InMemoryWorkflowRuntimeStore;
+import br.com.archflow.conversation.ConversationManager;
+import br.com.archflow.conversation.message.ConversationMessage;
+import br.com.archflow.conversation.service.ConversationService;
+import br.com.archflow.conversation.service.DefaultConversationService;
+import br.com.archflow.conversation.state.InMemorySuspendedConversationStore;
 import br.com.archflow.engine.api.FlowEngine;
 import br.com.archflow.engine.lifecycle.FlowLifecycleListener;
 import br.com.archflow.engine.lifecycle.FlowLifecycleListeners;
@@ -48,6 +53,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -111,6 +117,11 @@ class PublicacaoDoFluxoNoLinktorTest {
 
     /** O motor como o Spring o monta: definições de fábrica sobre a configuração real, na ordem real. */
     private FlowEngine motor(LinktorConfigControllerImpl config) {
+        return motor(config, null);
+    }
+
+    /** Com {@code conversas}, o contexto tem as conversas do archflow, como o servidor. */
+    private FlowEngine motor(LinktorConfigControllerImpl config, ConversationService conversas) {
         spring = new AnnotationConfigApplicationContext();
         spring.getBeanFactory().setConversionService(ApplicationConversionService.getSharedInstance());
         var beans = spring.getBeanFactory();
@@ -128,6 +139,9 @@ class PublicacaoDoFluxoNoLinktorTest {
         beans.registerSingleton("registroDeUso",
                 new RegistroDeUso(new InMemoryRepositorioDeUso(), TabelaDePrecos.vazia()));
         beans.registerSingleton("linktorConfigController", config);
+        if (conversas != null) {
+            beans.registerSingleton("conversationService", conversas);
+        }
         // A ordem de ArchflowBeanConfiguration: flowEngine é declarado antes do publicador.
         spring.registerBeanDefinition("flowEngine", fabrica("flowEngine"));
         spring.registerBeanDefinition("linktorHttpClient", fabrica("linktorHttpClient"));
@@ -240,6 +254,23 @@ class PublicacaoDoFluxoNoLinktorTest {
                 LinktorFlowPublisher.CTX_AUTO_PUBLISH, false));
 
         assertThat(linktor.recebidas()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("execução de uma conversa do archflow (chat, nó Formulário) não veio do Linktor e não é publicada lá")
+    void conversaDoArchflowNaoPublica() throws Exception {
+        ConversationService conversas = new DefaultConversationService(
+                new ConversationManager(Duration.ofMinutes(30), new InMemorySuspendedConversationStore()));
+        conversas.addMessage(ConversationMessage.system("conv-do-chat", "Conversa iniciada"));
+        FlowEngine engine = motor(new LinktorConfigControllerImpl(ligadoNoFalso()), conversas);
+
+        FlowResult result = executar(engine, null, Map.of("input", "oi", "conversationId", "conv-do-chat"));
+        assertThat(result.getStatus()).isEqualTo(ExecutionStatus.COMPLETED);
+        assertThat(linktor.recebidas()).as("a conversa é do archflow").isEmpty();
+
+        // A do Linktor, no mesmo contexto, continua sendo publicada.
+        executar(engine, null, Map.of("input", "oi", "conversationId", "conv-1"));
+        assertPublicou();
     }
 
     @Test

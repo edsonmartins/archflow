@@ -90,10 +90,49 @@ class FormStepTest {
 
         assertThat(result.getOutput()).contains(Map.of("requestId", "req-1", "conversationId", "conv-1"));
         var ordem = inOrder(forms, engine);
-        ordem.verify(forms).suspend(eq("acme"), eq("conv-1"), eq("exec-1"), any());
+        ordem.verify(forms).suspend(eq("acme"), eq("conv-1"), eq("exec-1"), any(), eq(null));
         ordem.verify(engine).requestApproval(eq("exec-1"), eq("dados"), any());
         ordem.verify(forms).announce("acme", "conv-1");
         assertThat(ctx.get(ExecutionKeys.APPROVAL_KIND)).contains(ExecutionKeys.APPROVAL_KIND_FORM);
+    }
+
+    @Test
+    @DisplayName("formTimeoutMinutes inválido, zero ou negativo recusa o fluxo; vazio e positivo valem")
+    void prazoProprioValidado() {
+        List<Map<String, Object>> campos = List.of(Map.of("name", "email"));
+        for (Object ruim : List.of("abc", 0, -5, "0", "-1")) {
+            assertThat(step(Map.of("formFields", campos, "formTimeoutMinutes", ruim), null, null)
+                    .configurationProblems())
+                    .as("formTimeoutMinutes=%s", ruim)
+                    .singleElement().asString()
+                    .contains("formTimeoutMinutes").contains("maior que zero").contains("'" + ruim + "'");
+        }
+        for (Object bom : List.of("", "30", 45, 1.5)) {
+            assertThat(step(Map.of("formFields", campos, "formTimeoutMinutes", bom), null, null)
+                    .configurationProblems()).as("formTimeoutMinutes=%s", bom).isEmpty();
+        }
+        assertThat(step(Map.of("formFields", campos, "formTimeoutMinutes", "30"), null, null).timeoutOf())
+                .isEqualTo(java.time.Duration.ofMinutes(30));
+        assertThat(step(Map.of("formFields", campos, "formTimeoutMinutes", ""), null, null).timeoutOf()).isNull();
+    }
+
+    @Test
+    @DisplayName("com prazo próprio, ele vai ao estado da execução e à conversa; sem, o de um portão anterior é limpo")
+    void prazoProprioGravado() {
+        FlowEngine engine = mock(FlowEngine.class);
+        when(engine.requestApproval(anyString(), anyString(), any())).thenReturn("req-1");
+        ConversationForms forms = mock(ConversationForms.class);
+
+        ExecutionContext ctx = context(Map.of(ExecutionKeys.CONVERSATION_ID, "conv-1"));
+        step(Map.of("formFields", List.of(Map.of("name", "email")), "formTimeoutMinutes", 90), engine, forms)
+                .execute(ctx).join();
+        assertThat(ctx.get(ExecutionKeys.APPROVAL_TIMEOUT)).contains("PT1H30M");
+        verify(forms).suspend(eq("acme"), eq("conv-1"), eq("exec-1"), any(), eq(java.time.Duration.ofMinutes(90)));
+
+        ExecutionContext herdado = context(Map.of(ExecutionKeys.CONVERSATION_ID, "conv-1",
+                ExecutionKeys.APPROVAL_TIMEOUT, "PT5M"));
+        step(Map.of("formFields", List.of(Map.of("name", "email"))), engine, forms).execute(herdado).join();
+        assertThat(herdado.get(ExecutionKeys.APPROVAL_TIMEOUT)).as("vazio = prazo global").contains("");
     }
 
     @Test

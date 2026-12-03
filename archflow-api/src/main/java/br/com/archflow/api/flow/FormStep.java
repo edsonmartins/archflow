@@ -11,6 +11,7 @@ import br.com.archflow.model.flow.StepType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -52,12 +53,22 @@ import java.util.function.Supplier;
  * {@code textarea}, {@code checkbox} e {@code date}), {@code required}, {@code placeholder} e, na seleção,
  * {@code options} ({@code [{value, label}]} ou só os valores). Sem campos o fluxo é recusado antes do primeiro passo
  * ({@link SelfCheckingStep}).
+ *
+ * <p>{@code formTimeoutMinutes} — prazo próprio deste formulário, em minutos (como o {@code approvalTimeoutMinutes} do
+ * nó de aprovação). Vazio: o global ({@code archflow.approval.timeout}). Gravado no estado da execução
+ * ({@link ExecutionKeys#APPROVAL_TIMEOUT}), é o que a varredura de prazos lê — sobrevive a restart —, e a conversa
+ * espera o mesmo prazo. Vencido, a execução é recusada como qualquer pedido vencido. Ao contrário da aprovação, que cai
+ * no global com um aviso no log, um valor que não é número de minutos maior que zero recusa o fluxo antes do primeiro
+ * passo: quem pôs prazo num formulário esperava aquele prazo.</p>
  */
 public final class FormStep implements FlowStep, SelfCheckingStep {
 
     private static final Logger log = LoggerFactory.getLogger(FormStep.class);
 
     /** Os tipos de campo que o nó aceita — os que o formulário do chat ({@code FormRenderer}) desenha. */
+    /** Prazo próprio do formulário, em minutos (ver o javadoc da classe). */
+    static final String TIMEOUT_KEY = "formTimeoutMinutes";
+
     static final Set<String> FIELD_TYPES = Set.of("text", "number", "email", "select", "textarea", "checkbox", "date");
 
     private final String id;
@@ -126,19 +137,20 @@ public final class FormStep implements FlowStep, SelfCheckingStep {
 
         FormData form = formData();
         String tenantId = context.getTenantId();
+        Duration timeout = timeoutOf();
         try {
-            forms.suspend(tenantId, conversationId, flowId, form);
+            forms.suspend(tenantId, conversationId, flowId, form, timeout);
         } catch (RuntimeException e) {
             return failed("O nó Formulário " + name() + " não pôde mostrar o formulário na conversa "
                     + conversationId + ": " + messageOf(e), start);
         }
 
         // As chaves descrevem só ESTE pedido (o detalhe da execução mostra título e descrição do que espera); o
-        // prazo é o global — o nó não tem prazo próprio.
+        // prazo é o do nó (formTimeoutMinutes) ou, vazio, o global — limpo para não herdar o de um portão anterior.
         context.set(ExecutionKeys.APPROVAL_KIND, ExecutionKeys.APPROVAL_KIND_FORM);
         setOrClear(context, ExecutionKeys.APPROVAL_TITLE, form.getTitle());
         setOrClear(context, ExecutionKeys.APPROVAL_DESCRIPTION, form.getDescription());
-        setOrClear(context, ExecutionKeys.APPROVAL_TIMEOUT, null);
+        setOrClear(context, ExecutionKeys.APPROVAL_TIMEOUT, timeout != null ? timeout.toString() : null);
         Map<String, Object> proposal = new LinkedHashMap<>();
         proposal.put("conversationId", conversationId);
         proposal.put("formId", form.getId());
@@ -232,9 +244,40 @@ public final class FormStep implements FlowStep, SelfCheckingStep {
         return b.build();
     }
 
+    /**
+     * O prazo próprio do formulário ({@code formTimeoutMinutes}), ou {@code null} para o global. Só chamado depois de
+     * {@link #problems()} vazio: um valor inválido já recusou o fluxo.
+     */
+    Duration timeoutOf() {
+        Double minutes = timeoutMinutes();
+        if (minutes == null || !Double.isFinite(minutes) || Math.round(minutes * 60) < 1) {
+            return null;
+        }
+        return Duration.ofSeconds(Math.round(minutes * 60));
+    }
+
+    /** Os minutos de {@code formTimeoutMinutes}; {@code null} vazio; {@code NaN} quando não é número. */
+    private Double timeoutMinutes() {
+        Object raw = config.get(TIMEOUT_KEY);
+        if (raw == null || String.valueOf(raw).isBlank()) {
+            return null;
+        }
+        try {
+            return raw instanceof Number n ? n.doubleValue() : Double.parseDouble(String.valueOf(raw).trim());
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
     /** O que impede o formulário de existir — o validador recusa o fluxo com isto, nomeando o nó. */
     private List<String> problems() {
         List<String> problems = new ArrayList<>();
+        Double minutes = timeoutMinutes();
+        if (minutes != null && (minutes.isNaN() || minutes.isInfinite() || minutes <= 0
+                || Math.round(minutes * 60) < 1)) {
+            problems.add("o prazo do formulário (" + TIMEOUT_KEY + ") precisa ser um número de minutos maior que zero, "
+                    + "não '" + config.get(TIMEOUT_KEY) + "' — vazio usa o prazo global");
+        }
         List<Map<String, Object>> fields = fields();
         if (fields.isEmpty()) {
             problems.add("o formulário precisa de ao menos um campo (formFields)");
