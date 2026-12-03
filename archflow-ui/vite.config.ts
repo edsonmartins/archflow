@@ -39,6 +39,12 @@ export default defineConfig(({ mode }) => ({
         outDir: 'dist-app'
       },
   define: {
+    // A versão e o commit do build (QA8 RCHFLW-256): a barra lateral mostrava "v1.0" fixo. Vêm do Dockerfile
+    // (ARCHFLOW_VERSION no release, GIT_REVISION em todo build da imagem); fora dele, vazios → "dev".
+    __ARCHFLOW_BUILD__: JSON.stringify({
+      version: process.env.ARCHFLOW_VERSION ?? '',
+      revision: (process.env.GIT_REVISION ?? '').slice(0, 7),
+    }),
     __ARCHFLOW_VERSION__: JSON.stringify('1.0.0-beta.1'),
     // No modo lib o vite NÃO substitui `process.env.*` (deixa para quem consome a lib decidir).
     // Mas este bundle também é servido como está, direto ao navegador, pelo trecho de

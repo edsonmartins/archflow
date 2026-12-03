@@ -204,7 +204,9 @@ function statusColor(status: string): string {
 
 type TFn = (key: string, opts?: Record<string, unknown>) => string;
 
-function statusLabel(status: string, t: TFn): string {
+/** O rótulo do status do trace na tela — também no selo do detalhe, que mostrava "OK"/"ERROR" crus (QA8 OB-07). */
+export function statusLabel(status: string, t: TFn): string {
+    if (status === 'OK') return t('admin.observability.traces.statusOk');
     if (status === 'ERROR') return t('admin.observability.traces.statusError');
     if (status === 'PAUSED') return t('admin.observability.traces.statusPaused');
     if (status === 'CANCELLED') return t('admin.observability.traces.statusCancelled');

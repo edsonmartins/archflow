@@ -474,8 +474,9 @@ export default function ChatPanel({ conversationId, workflowId, onConversationCh
             optimisticUser.current.delete(userMessage.id);
             // O texto volta para o campo (QA8 EX-15): na falha ele era apagado, e "tente novamente" pedia redigitar.
             setInput((atual) => (atual.trim() === '' ? text : atual));
+            // A fala otimista sai da conversa (QA8 RCHFLW-253): ela ficava como enviada, e o texto já voltou ao campo.
             setMessages((prev) => [
-                ...prev,
+                ...prev.filter((m) => m.id !== userMessage.id),
                 {
                     id: crypto.randomUUID(),
                     role: 'system',

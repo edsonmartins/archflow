@@ -241,6 +241,10 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.VERSION }}
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          # A versão e o commit que a tela mostra (barra lateral) e o /actuator/info.
+          build-args: |
+            ARCHFLOW_VERSION=${{ steps.version.outputs.VERSION }}
+            GIT_REVISION=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

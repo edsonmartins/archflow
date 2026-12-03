@@ -71,10 +71,16 @@ public class SpringInvitationController {
     /**
      * {@code GET /api/auth/invitations/status?token=...} → {@code {"status": "VALID"|"INVALID"|"EXPIRED"}}. Pública
      * como o aceite: a página consulta ao abrir e avisa logo que o link já foi usado ou venceu (RCHFLW-241). Não
-     * consome o convite nem diz de quem ele é.
+     * consome o convite. Com o link válido, diz para quem ele é — e-mail mascarado e workspace (QA8 RCHFLW-251).
      */
     @GetMapping("/status")
     public Map<String, String> status(@RequestParam(name = "token", required = false) String token) {
-        return Map.of("status", users.invitationStatus(token).name());
+        Map<String, String> body = new java.util.LinkedHashMap<>();
+        body.put("status", users.invitationStatus(token).name());
+        users.invitationHint(token).ifPresent(hint -> {
+            if (hint.maskedEmail() != null) body.put("email", hint.maskedEmail());
+            if (hint.tenantId() != null) body.put("workspace", hint.tenantId());
+        });
+        return body;
     }
 }

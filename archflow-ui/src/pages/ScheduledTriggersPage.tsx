@@ -286,7 +286,7 @@ export default function ScheduledTriggersPage() {
         } catch (e) {
             notifications.show({ color: 'red', title: t('triggers.fireFailed'),
                 message: e instanceof ApiError && e.status === 404 ? t('triggers.alreadyDeleted', { name: trigger.name })
-                    : e instanceof ApiError ? e.message : String(e) })
+                    : e instanceof ApiError ? motivoDoDisparo(e.message, t) : String(e) })
             // O servidor grava a falha no gatilho (status "com falha", sem requestId). Sem reler, a linha
             // seguia com o desfecho e o "Ver resposta" do disparo anterior, como se ele fosse o último.
             await reload()
@@ -576,4 +576,13 @@ type NewDraft = {
 const blankDraft: NewDraft = {
     name: '', cronExpression: '', tenantId: '', agentId: '', operation: '',
     payloadJson: '{}', enabled: true,
+}
+
+/**
+ * "Failed to fire trigger trg-1: <motivo>" (502 do servidor, QA8 RCHFLW-253) vira a frase da tela com o motivo; o
+ * motivo vem do agente/servidor e passa como veio.
+ */
+export function motivoDoDisparo(mensagem: string, t: (k: string, o?: Record<string, unknown>) => string): string {
+    const m = /^Failed to fire trigger \S+: ([\s\S]*)$/.exec(mensagem.trim())
+    return m ? t('triggers.fireFailedReason', { reason: m[1].trim() || '—' }) : mensagem
 }

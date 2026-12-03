@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { statusLabel } from './TracesPage';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -185,9 +186,7 @@ export default function TraceDetailPage() {
                         )}
                         <Badge size="lg" variant="light"
                                color={failed ? 'red' : paused ? 'yellow' : cancelled ? 'gray' : rejected ? 'orange' : 'green'}>
-                            {paused ? t('admin.observability.traces.statusPaused')
-                                : cancelled ? t('admin.observability.traces.statusCancelled')
-                                : rejected ? t('admin.observability.traces.statusRejected') : trace.status}
+                            {statusLabel(paused ? 'PAUSED' : cancelled ? 'CANCELLED' : rejected ? 'REJECTED' : trace.status, t)}
                         </Badge>
                     </>
                 }

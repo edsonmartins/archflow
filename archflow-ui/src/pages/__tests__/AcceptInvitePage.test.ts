@@ -12,7 +12,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { MantineProvider } from '@mantine/core'
 
 const acceptMock = vi.hoisted(() => vi.fn())
-const statusMock = vi.hoisted(() => vi.fn(async () => 'VALID'))
+const statusMock = vi.hoisted(() => vi.fn(async (): Promise<{ status: string; email?: string; workspace?: string }> => ({ status: 'VALID' })))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -30,7 +30,7 @@ let container: HTMLDivElement
 
 beforeEach(() => {
   vi.clearAllMocks()
-  statusMock.mockResolvedValue('VALID')
+  statusMock.mockResolvedValue({ status: 'VALID' })
   ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
   window.matchMedia ??= ((q: string) => ({
     matches: false, media: q, onchange: null,
@@ -134,9 +134,19 @@ describe('AcceptInvitePage', () => {
   })
 })
 
+describe('AcceptInvitePage — para quem é o convite (QA8 RCHFLW-251)', () => {
+  it('link válido: mostra o e-mail mascarado e o workspace', async () => {
+    statusMock.mockResolvedValue({ status: 'VALID', email: 'j***@empresa.com', workspace: 'acme' })
+    await render('/accept-invite?token=u-1.segredo')
+    await act(async () => { await Promise.resolve() })
+
+    expect(byTestId('accept-invite-target')!.textContent).toBe('acceptInvite.targetWithWorkspace')
+  })
+})
+
 describe('AcceptInvitePage — RCHFLW-241', () => {
   it('link já usado: avisa ao abrir, sem mostrar o formulário de senha', async () => {
-    statusMock.mockResolvedValue('INVALID')
+    statusMock.mockResolvedValue({ status: 'INVALID' })
     await render('/accept-invite?token=u-1.segredo')
     await act(async () => { await Promise.resolve() })
 

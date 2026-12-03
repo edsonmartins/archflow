@@ -31,11 +31,17 @@ export default function AcceptInvitePage() {
     // O link é conferido ao abrir (RCHFLW-241): já usado ou vencido, a página diz logo, em vez de mostrar o
     // formulário e só recusar no envio. Falha na consulta (rede): segue com o formulário, e o envio decide.
     const [linkStatus, setLinkStatus] = useState<'VALID' | 'INVALID' | 'EXPIRED' | null>(null)
+    // Para quem é o convite (QA8 RCHFLW-251): e-mail mascarado e workspace, só com o link válido.
+    const [destino, setDestino] = useState<{ email?: string; workspace?: string }>({})
     useEffect(() => {
         if (!token) return
         let cancelled = false
         invitationStatus(token)
-            .then((status) => { if (!cancelled) setLinkStatus(status) })
+            .then(({ status, email, workspace }) => {
+                if (cancelled) return
+                setLinkStatus(status)
+                setDestino({ email, workspace })
+            })
             .catch(() => { if (!cancelled) setLinkStatus('VALID') })
         return () => { cancelled = true }
     }, [token])
@@ -105,6 +111,13 @@ export default function AcceptInvitePage() {
                     ) : (
                         <form onSubmit={handleSubmit}>
                             <Stack gap="md">
+                                {destino.email && (
+                                    <Text size="sm" fw={500} data-testid="accept-invite-target">
+                                        {destino.workspace
+                                            ? t('acceptInvite.targetWithWorkspace', { email: destino.email, workspace: destino.workspace })
+                                            : t('acceptInvite.target', { email: destino.email })}
+                                    </Text>
+                                )}
                                 <Text c="dimmed" size="sm" lh={1.6}>
                                     {t('acceptInvite.subtitle', { min: MIN_PASSWORD })}
                                 </Text>

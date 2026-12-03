@@ -257,6 +257,17 @@ export default function CopilotGenerateBridge() {
                         })
                         return
                     }
+                    // Nenhuma ligação: roda em sequência, na ordem de criação, mas provavelmente não é o que o pedido
+                    // descrevia (QA8 CP-05). Avisa sem dizer que não executa.
+                    if (semLigacoes()) {
+                        showGenerationOutcome({
+                            color: 'orange',
+                            autoClose: false,
+                            title: tRef.current('editor.ai.doneNoEdges'),
+                            message: withGaps([summary, tRef.current('editor.ai.doneNoEdgesMsg')].filter(Boolean).join(' — ')),
+                        })
+                        return
+                    }
                     // Roda, mas a decisão que falhar não vai só ao humano (RCHFLW-155), ou um caso declarado do switch
                     // ficou sem aresta e termina sem resposta (RCHFLW-149): não é "montado" sem ressalva.
                     const unsafe = failedDecisionWarning(t)
@@ -326,7 +337,9 @@ export function generatedFlowProblems(t: TFunction): string {
     // que criou os nós e não os ligou saía como "montado" (RCHFLW-150/189) — é a regra do aviso do canvas.
     const { nodes, edges } = useFlowStore.getState()
     const loose = disconnectedNodes(nodes, edges)
-    if (loose.length) {
+    // Sem NENHUMA aresta o servidor roda os nós na ordem de criação (ExecutableNodesValidator): não é "não executa"
+    // (QA8 CP-05 — o fluxo assim terminava COMPLETED sob esse título). Esse caso tem aviso próprio (semLigacoes).
+    if (loose.length && edges.length > 0) {
         const names = loose.map(n => (n.data?.label ? String(n.data.label) : n.id)).join(', ')
         parts.push(t('editor.disconnectedWarning.message', { names }))
     }
@@ -469,4 +482,10 @@ export function semMarkdown(texto: string): string {
         .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, '')
         .replace(/\s*\n+\s*/g, ' ')
         .trim()
+}
+
+/** Dois ou mais nós executáveis e nenhuma aresta: o servidor roda na ordem de criação (QA8 CP-05). */
+export function semLigacoes(): boolean {
+    const { nodes, edges } = useFlowStore.getState()
+    return edges.length === 0 && disconnectedNodes(nodes, edges).length >= 2
 }
