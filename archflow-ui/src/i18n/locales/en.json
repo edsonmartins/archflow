@@ -1562,7 +1562,9 @@
                     "debugMode": "No effect today: traces carry the same detail with this key on or off.",
                     "linktorNotifications": "No effect today: sending to Linktor depends on each tenant's Linktor settings, not on this key.",
                     "auditLog": "No effect today: the audit trail always records; turning this off does not stop it."
-                }
+                },
+                "modelIsDefault": "This is the platform default model (archflow.llm.model) and cannot be disabled: nodes without a model use it.",
+                "lastActiveModel": "At least one model must stay enabled."
             }
         },
         "tenant": {

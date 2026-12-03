@@ -23,7 +23,7 @@ class ToggleDeModeloComBarraTest {
     @Test
     @DisplayName("desliga openai/gpt-6-luna e google/gemma-4-31b-it:free; id sem barra continua funcionando")
     void desligaIdComBarra() throws Exception {
-        var global = new GlobalConfigControllerImpl("openrouter", "openai/gpt-6-luna,google/gemma-4-31b-it:free,x");
+        var global = new GlobalConfigControllerImpl("openrouter", "openai/gpt-6-luna,google/gemma-4-31b-it:free,x,fica-ligado");
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new SpringGlobalConfigController(global)).build();
 
         mvc.perform(put("/api/admin/global/models/openai/gpt-6-luna")
@@ -36,6 +36,6 @@ class ToggleDeModeloComBarraTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"active\": false}"))
                 .andExpect(status().isOk());
 
-        assertThat(global.activeModels()).extracting(LLMModelDto::id).isEmpty();
+        assertThat(global.activeModels()).extracting(LLMModelDto::id).containsExactly("fica-ligado");
     }
 }

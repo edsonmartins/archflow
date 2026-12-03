@@ -104,6 +104,13 @@ public class GlobalConfigControllerImpl implements GlobalConfigController {
         this.platformModels = parseModelList(platformModels);
     }
 
+    /** O modelo padrão da plataforma ({@code archflow.llm.model}): o que os nós sem modelo usam. */
+    private String platformDefaultModel;
+
+    public void setPlatformDefaultModel(String model) {
+        this.platformDefaultModel = model == null || model.isBlank() ? null : model.trim();
+    }
+
     /** Swaps the backing store (wired after construction via configuration). */
     public void setStore(GlobalConfigStore store) {
         if (store != null) {
@@ -170,6 +177,20 @@ public class GlobalConfigControllerImpl implements GlobalConfigController {
     public synchronized void toggleModel(String modelId, ToggleModelRequest request) {
         log.info("Toggle model {}: active={}", modelId, request.active());
         List<LLMModelDto> updated = new ArrayList<>(getModels());
+        // Decisão de 02/12 (QA8, RCHFLW-254): desligar o modelo padrão deixava todo nó sem modelo apontando para um
+        // modelo fora do seletor; desligar o último deixava o seletor vazio. Os dois são recusados.
+        if (!request.active()) {
+            if (modelId.equals(platformDefaultModel)) {
+                throw new IllegalArgumentException("MODEL_IS_DEFAULT: " + modelId
+                        + " is the platform default model (archflow.llm.model) and cannot be disabled");
+            }
+            long ligadosDepois = updated.stream()
+                    .filter(m -> !m.id().equals(modelId) && !STATUS_DEPRECATED.equals(m.status()))
+                    .count();
+            if (ligadosDepois == 0) {
+                throw new IllegalArgumentException("LAST_ACTIVE_MODEL: at least one model must stay enabled");
+            }
+        }
         // Por id: o mesmo id em dois providers (gpt-4o na OpenAI e na Azure) liga/desliga junto — a
         // rota é /models/{id}, e desligar "o gpt-4o" para metade da plataforma não é o que se pede.
         updated.replaceAll(m -> m.id().equals(modelId)
