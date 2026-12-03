@@ -8,8 +8,8 @@
   "tags": ["triage", "decision", "rag", "human-in-the-loop", "form"],
   "complexity": "intermediate",
   "steps": [
-    { "id": "s1", "type": "input", "componentId": "input", "label": "Customer message", "category": "io", "position": { "x": 0, "y": 200 }, "config": {} },
-    { "id": "s2", "type": "decision", "componentId": "decision", "label": "Triage", "category": "control", "position": { "x": 260, "y": 200 }, "config": {
+    { "id": "s1", "type": "input", "componentId": "input", "label": "Customer message", "category": "io", "position": { "x": 0, "y": 300 }, "config": {} },
+    { "id": "s2", "type": "decision", "componentId": "decision", "label": "Triage", "category": "control", "position": { "x": 270, "y": 300 }, "config": {
       "provider": "llm",
       "model": "anthropic/claude-sonnet-4.5",
       "questions": {
@@ -37,12 +37,12 @@
       "thresholds": { "auto": 0.85, "review": 0.5 },
       "onError": "ESCALATE"
     } },
-    { "id": "s3", "type": "rag", "componentId": "rag", "label": "Search help center", "category": "vector", "position": { "x": 520, "y": 40 }, "config": { "retrieverMaxResults": 5 } },
-    { "id": "s4", "type": "llm-chat", "componentId": "llm-chat", "label": "Write reply", "category": "agent", "position": { "x": 780, "y": 40 }, "config": {
+    { "id": "s3", "type": "rag", "componentId": "rag", "label": "Search help center", "category": "vector", "position": { "x": 540, "y": 40 }, "config": { "retrieverMaxResults": 5 } },
+    { "id": "s4", "type": "llm-chat", "componentId": "llm-chat", "label": "Write reply", "category": "agent", "position": { "x": 810, "y": 40 }, "config": {
       "systemPrompt": "You are a friendly support agent. Answer only from the help center excerpts, in at most 4 sentences. If they do not cover the question, say a teammate will follow up.",
       "userMessage": "Customer: ${s1}\n\nHelp center: ${s3}"
     } },
-    { "id": "s5", "type": "form", "componentId": "form", "label": "Ask order details", "category": "control", "position": { "x": 520, "y": 360 }, "config": {
+    { "id": "s5", "type": "form", "componentId": "form", "label": "Ask order details", "category": "control", "position": { "x": 540, "y": 560 }, "config": {
       "formTitle": "Order details",
       "formDescription": "A few details so our team can look into it.",
       "formSubmitLabel": "Send details",
@@ -58,12 +58,12 @@
         ] }
       ]
     } },
-    { "id": "s6", "type": "approval", "componentId": "approval", "label": "Support lead review", "category": "control", "position": { "x": 780, "y": 200 }, "config": {
+    { "id": "s6", "type": "approval", "componentId": "approval", "label": "Support lead review", "category": "control", "position": { "x": 810, "y": 300 }, "config": {
       "approvalTitle": "Ticket needs a support lead",
       "approvalDescription": "Triage could not answer this one on its own. Review the message and the details before replying.",
       "approvalTimeoutMinutes": 240
     } },
-    { "id": "s7", "type": "output", "componentId": "output", "label": "Reply to customer", "category": "io", "position": { "x": 1040, "y": 200 }, "config": {} }
+    { "id": "s7", "type": "output", "componentId": "output", "label": "Reply to customer", "category": "io", "position": { "x": 1100, "y": 300 }, "config": {} }
   ],
   "connections": [
     { "id": "c1", "sourceId": "s1", "targetId": "s2", "isErrorPath": false },

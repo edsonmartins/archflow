@@ -148,13 +148,14 @@ function get(path: string | RegExp, body: unknown): ApiHandler {
 }
 
 async function shot(page: Page, name: string, height?: number) {
+    const width = page.viewportSize()?.width ?? 1440;
     mkdirSync(OUT_DIR, { recursive: true });
     await page.mouse.move(0, 0);
     await page.waitForTimeout(400);
     await page.screenshot({
         path: resolve(OUT_DIR, `${name}.png`),
         // Recorte opcional quando a tela termina antes do fim da janela (sem uma faixa vazia na foto).
-        ...(height ? { clip: { x: 0, y: 0, width: 1440, height } } : {}),
+        ...(height ? { clip: { x: 0, y: 0, width, height } } : {}),
     });
 }
 
@@ -275,21 +276,15 @@ test('execution', async ({ page }) => {
         get(`/executions/${EXECUTION_ID}`, executionDetail),
         get(`/workflows/${WORKFLOW_ID}`, workflowDocument),
     ]);
+    await page.setViewportSize({ width: 1440, height: 1180 });
     await page.goto(`/executions/${EXECUTION_ID}`);
     await expect(page.getByTestId('execution-detail')).toBeVisible();
     await expect(page.getByTestId('execution-step-s2')).toBeVisible();
-    // A saída da triagem aberta (rota, confiança por pergunta) e a página rolada até o uso e os passos.
+    // Do topo: cabeçalho, uso e os primeiros passos com a saída da triagem aberta. Não cabe em 900 px, então só esta
+    // foto tem janela mais alta (sem rolar a página).
     await page.getByTestId('execution-step-s2').getByText('Triage (s2)').click();
     await expect(page.getByTestId('execution-step-s2')).toHaveAttribute('data-expanded', 'true');
-    await page.waitForTimeout(600); // o Collapse do passo termina de abrir antes de medir
-    // Rola até o card de uso ficar logo abaixo do cabeçalho fixo: a foto mostra custo e passos, não os cards do topo.
-    await page.evaluate(() => {
-        const card = document.querySelector('[data-testid="execution-usage"]')?.closest('.mantine-Paper-root');
-        const header = document.querySelector('header');
-        if (!card) return;
-        const top = card.getBoundingClientRect().top - (header?.getBoundingClientRect().bottom ?? 0) - 20;
-        window.scrollTo({ top: window.scrollY + top, behavior: 'instant' });
-    });
+    await page.waitForTimeout(600); // o Collapse do passo termina de abrir antes da foto
     await shot(page, 'execution');
 });
 
