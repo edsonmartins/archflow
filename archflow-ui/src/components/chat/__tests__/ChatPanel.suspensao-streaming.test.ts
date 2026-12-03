@@ -158,6 +158,34 @@ describe('ChatPanel — conversa suspensa (RCHFLW-67)', () => {
     expect(messageInput().disabled).toBe(true)
   })
 
+  it('o formulário de um nó Formulário do fluxo (RCHFLW-253) aparece com os campos do nó e o botão traduzido', async () => {
+    apiMock.getConversation.mockResolvedValue(record('ACTIVE'))
+    const ui = await render()
+
+    // O evento como o FormStep o publica: o mesmo do POST /suspend, com a execução e sem rótulo de envio próprio.
+    await emit(event('interaction', 'form', {
+      executionId: 'exec-1', formId: 'form-pedido', resumeToken: 'tok-fluxo', title: 'Seus dados',
+      description: 'Para abrir o pedido', submitLabel: '',
+      fields: [
+        { id: 'email', label: 'E-mail', type: 'EMAIL', required: true },
+        { id: 'plano', label: 'Plano', type: 'SELECT', required: true,
+          options: [{ value: 'pro', label: 'Pro' }, { value: 'free', label: 'Free' }] },
+        { id: 'qtd', label: 'Quantidade', type: 'NUMBER', required: false },
+      ],
+    }))
+
+    await waitFor(() => expect(ui.getByText('Seus dados')).toBeTruthy())
+    expect(ui.getByText('chat.form.submit')).toBeTruthy()
+    expect(ui.getByLabelText(/E-mail/)).toBeTruthy()
+    expect(ui.getByLabelText(/Quantidade/)).toBeTruthy()
+    expect(container.textContent).toContain('Plano')
+    expect(messageInput().disabled).toBe(true)
+
+    // Enviar sem os obrigatórios não chama o servidor.
+    await act(async () => { fireEvent.click(ui.getByText('chat.form.submit')) })
+    expect(apiMock.resumeConversation).not.toHaveBeenCalled()
+  })
+
   it('enviar retoma pelo token e a resposta do fluxo chega pelo stream, sem sumir com a resposta HTTP', async () => {
     apiMock.getConversation.mockResolvedValue(record('SUSPENDED', { formData: FORM, resumeToken: 'tok' }))
     let resolveResume: (r: unknown) => void = () => {}

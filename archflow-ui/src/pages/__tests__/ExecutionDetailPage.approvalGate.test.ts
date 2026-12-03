@@ -83,6 +83,21 @@ describe('ExecutionDetailPage — portão de aprovação', () => {
     expect(pending.querySelector('a')?.getAttribute('href')).toBe('/approvals/req-1?flowId=exec-1')
   })
 
+  it('nó Formulário à espera: leva à conversa, não à fila de Aprovações (RCHFLW-253)', async () => {
+    executionApiMock.get.mockResolvedValue({
+      ...base, status: 'PAUSED',
+      steps: [{ stepId: 'gate-a', status: 'PAUSED' }],
+      pendingApproval: { requestId: 'req-f', stepId: 'gate-a', kind: 'form', conversationId: 'conv-9' },
+    })
+    await render()
+
+    const pending = container.querySelector('[data-testid="execution-pending-approval"]')!
+    expect(pending.textContent).toContain('executionDetail.pendingApproval.formTitle')
+    expect(pending.textContent).toContain('executionDetail.pendingApproval.formText')
+    expect(pending.querySelector('a')?.getAttribute('href')).toBe('/conversations/conv-9')
+    expect(pending.innerHTML).not.toContain('/approvals/')
+  })
+
   it('mostra quem decidiu cada portão, e a recusa pelo prazo sem um "decisor"', async () => {
     executionApiMock.get.mockResolvedValue({
       ...base, status: 'STOPPED',

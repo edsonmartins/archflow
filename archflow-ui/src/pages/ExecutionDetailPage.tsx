@@ -9,6 +9,7 @@ import { notifications } from '@mantine/notifications'
 import {
     IconAlertCircle, IconAlertTriangle, IconBraces, IconChevronDown, IconChevronRight, IconCheck,
     IconCircleCheck, IconCircleDashed, IconClock, IconGavel, IconHourglass, IconListDetails, IconLoader2,
+    IconMessageCircle,
     IconMinus, IconPlayerPause, IconPlayerPlay, IconPlayerStop, IconSitemap, IconTimeline, IconTopologyRing,
     IconX, IconCoins,
 } from '@tabler/icons-react'
@@ -547,7 +548,10 @@ export default function ExecutionDetailPage() {
     const workflowName = String(data.workflowName ?? data.workflowId ?? '—')
     const decisions = Array.isArray(data.approvals) ? (data.approvals as ApprovalDecision[]) : []
     const pendingApproval = data.pendingApproval as
-        { requestId?: string; stepId?: string; expired?: boolean } | undefined
+        { requestId?: string; stepId?: string; expired?: boolean; kind?: string; conversationId?: string }
+        | undefined
+    // Um nó Formulário espera os dados na conversa, não uma decisão na fila (RCHFLW-253).
+    const pendingForm = pendingApproval?.kind === 'form' && !pendingApproval.expired
     // O que rodou, como o backend gravou na criação (RCHFLW-89). Um registro anterior a essa gravação não
     // diz nada, e a tela também não: deduzir pela versão em produção de hoje poderia nomear a errada.
     const ranVersion = data.workflowDraft === true
@@ -631,19 +635,29 @@ export default function ExecutionDetailPage() {
                 <Alert color={pendingApproval.expired ? 'gray' : 'violet'} variant="light"
                        icon={<IconHourglass size={16} />}
                        title={t(pendingApproval.expired ? 'executionDetail.pendingApproval.expiredTitle'
+                           : pendingForm ? 'executionDetail.pendingApproval.formTitle'
                            : 'executionDetail.pendingApproval.title')}
                        data-testid="execution-pending-approval">
                     <Group justify="space-between" gap="sm" wrap="wrap">
                         <Text size="sm">
                             {t(pendingApproval.expired ? 'executionDetail.pendingApproval.expiredText'
+                                : pendingForm ? 'executionDetail.pendingApproval.formText'
                                 : 'executionDetail.pendingApproval.text', {
                                 step: pendingApproval.stepId
                                     ? (stepLabels.get(pendingApproval.stepId) ?? pendingApproval.stepId) : '—' })}
                         </Text>
-                        <Button component={Link} to={`/approvals/${pendingApproval.requestId}?flowId=${encodeURIComponent(id)}`} size="xs"
-                                variant="light" color="violet" leftSection={<IconGavel size={14} />}>
-                            {t('executionDetail.pendingApproval.open')}
-                        </Button>
+                        {pendingForm ? (pendingApproval.conversationId && (
+                            <Button component={Link} to={`/conversations/${encodeURIComponent(pendingApproval.conversationId)}`}
+                                    size="xs" variant="light" color="violet" leftSection={<IconMessageCircle size={14} />}
+                                    data-testid="execution-pending-form-open">
+                                {t('executionDetail.pendingApproval.openConversation')}
+                            </Button>
+                        )) : (
+                            <Button component={Link} to={`/approvals/${pendingApproval.requestId}?flowId=${encodeURIComponent(id)}`} size="xs"
+                                    variant="light" color="violet" leftSection={<IconGavel size={14} />}>
+                                {t('executionDetail.pendingApproval.open')}
+                            </Button>
+                        )}
                     </Group>
                 </Alert>
             )}

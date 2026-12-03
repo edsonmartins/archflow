@@ -61,6 +61,7 @@ public final class ExecutableNodesValidator implements FlowValidator {
     static final String BRANCH_CODE = "BRANCH_NOT_DECLARED";
     static final String UNRESOLVED_CODE = "COMPONENT_NOT_RESOLVED";
     static final String EXPRESSION_MISSING_CODE = "CONTROL_EXPRESSION_MISSING";
+    static final String CONFIG_CODE = "NODE_CONFIG_INVALID";
 
     /** As rotas do {@code decision}, na ordem do seletor da aresta no designer. */
     private static final List<String> DECISION_ROUTES = List.of("AUTO", "REVIEW", "ESCALATE");
@@ -83,6 +84,7 @@ public final class ExecutableNodesValidator implements FlowValidator {
         }
         errors.addAll(unsupported(flow));
         errors.addAll(serverOnly(flow));
+        errors.addAll(selfChecks(flow));
         errors.addAll(controlExpressions(flow));
         errors.addAll(disconnected(flow));
         // Aresta em ramo não declarado (RCHFLW-147): só aviso no log, como o UNKNOWN_STEP. O editor recusa o
@@ -476,6 +478,32 @@ public final class ExecutableNodesValidator implements FlowValidator {
     /** {@code "Rótulo" (id)}, ou só o id quando o nó não tem rótulo. */
     private static String nodeName(String id, Map<String, String> rotulos) {
         return rotulos.containsKey(id) ? "\"" + rotulos.get(id) + "\" (" + id + ")" : id;
+    }
+
+    /**
+     * Um erro por problema de configuração que o próprio passo aponta ({@link SelfCheckingStep}) — o Formulário sem
+     * campos, por exemplo (RCHFLW-253) —, nomeando o nó pelo rótulo quando o documento o tem.
+     */
+    private static List<ValidationError> selfChecks(Flow flow) {
+        List<ValidationError> errors = new ArrayList<>();
+        Map<String, String> rotulos = null;
+        for (FlowStep step : flow.getSteps()) {
+            if (!(step instanceof SelfCheckingStep checking)) {
+                continue;
+            }
+            List<String> problems = checking.configurationProblems();
+            if (problems == null || problems.isEmpty()) {
+                continue;
+            }
+            if (rotulos == null) {
+                rotulos = labels(flow);
+            }
+            for (String problem : problems) {
+                errors.add(new ValidationError("step.config", "Nó " + nodeName(step.getId(), rotulos) + ": "
+                        + problem, CONFIG_CODE, Map.of("node", step.getId())));
+            }
+        }
+        return errors;
     }
 
     /** Um erro por nó que precisa do servidor, na ordem dos passos. */

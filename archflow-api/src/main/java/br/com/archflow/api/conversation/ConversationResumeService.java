@@ -7,7 +7,11 @@ import br.com.archflow.agent.streaming.EventStreamRegistry;
 import br.com.archflow.api.approval.impl.ApprovalQueueService;
 import br.com.archflow.api.conversation.dto.ConversationResponse;
 import br.com.archflow.api.conversation.dto.ResumeRequest;
+import br.com.archflow.api.flow.ConversationForms;
+import br.com.archflow.api.web.conversation.SpringConversationController;
 import br.com.archflow.api.web.workflow.WorkflowRuntimeStore;
+import br.com.archflow.conversation.domain.Conversation;
+import br.com.archflow.conversation.form.FormData;
 import br.com.archflow.conversation.message.ConversationMessage;
 import br.com.archflow.conversation.service.ConversationService;
 import br.com.archflow.conversation.state.SuspendedConversation;
@@ -20,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,9 +49,14 @@ import java.util.stream.Collectors;
  * com o formulário enviado no histórico.
  *
  * <p>Tudo pelo tenant da requisição, resolvido no servidor — nunca um tenant do corpo.
+ *
+ * <p>É também quem o nó Formulário de um fluxo usa para pôr a conversa à espera ({@link ConversationForms},
+ * RCHFLW-253). A suspensão pelo nó e o envio ({@link #resume}) se excluem pelo mesmo monitor: num fluxo com dois
+ * formulários seguidos, o segundo só suspende a conversa depois que o envio do primeiro a marcou como retomada — sem
+ * isso, a retomada do primeiro encontrava a conversa já presa ao segundo e respondia erro a quem enviou.</p>
  */
 @Service
-public class ConversationResumeService {
+public class ConversationResumeService implements ConversationForms {
 
     private static final Logger log = LoggerFactory.getLogger(ConversationResumeService.class);
 
@@ -273,6 +283,65 @@ public class ConversationResumeService {
         return response;
     }
 
+    /**
+     * A conversa à espera do formulário de um nó de fluxo (RCHFLW-253). Ela precisa existir no tenant da execução — a
+     * de outro tenant é "não encontrada", como no {@code POST /suspend} —, não pode estar cancelada nem esperando outro
+     * formulário. O prazo é o da fila de aprovações: a execução espera por ele, e a conversa não pode expirar antes e
+     * deixar uma execução esperando um formulário que ninguém mais vê.
+     */
+    @Override
+    public synchronized String suspend(String tenantId, String conversationId, String executionId, FormData form) {
+        String tenant = DefaultTenant.orDefault(tenantId);
+        java.util.Optional<Conversation> record = conversationService.getRecord(conversationId);
+        java.util.Optional<SuspendedConversation> state = conversationService.getById(conversationId);
+        List<ConversationMessage> messages = conversationService.getMessages(conversationId);
+        boolean exists = record.isPresent() || state.isPresent() || !messages.isEmpty();
+        if (!exists || !tenant.equals(SpringConversationController.ownerOf(record, state, messages))) {
+            throw new IllegalArgumentException("Conversa não encontrada neste tenant: " + conversationId);
+        }
+        if (record.filter(r -> r.status() == Conversation.ConversationStatus.CANCELLED).isPresent()) {
+            throw new IllegalStateException("A conversa " + conversationId + " foi cancelada e não recebe formulário");
+        }
+        if (state.filter(s -> s.getStatus() == SuspendedConversation.ConversationStatus.WAITING).isPresent()) {
+            String other = state.get().getWorkflowExecutionId();
+            throw new IllegalStateException("A conversa " + conversationId + " já espera outro formulário"
+                    + (isBlank(other) ? "" : " (da execução " + other + ")"));
+        }
+        Map<String, Object> execution = executions.getExecution(tenant, executionId);
+        String workflowId = execution != null && execution.get("workflowId") != null
+                ? execution.get("workflowId").toString() : null;
+        SuspendedConversation suspended = conversationService.suspend(conversationId, workflowId, executionId, form,
+                formTimeout(), Map.of(SpringConversationController.TENANT_METADATA, tenant));
+        log.info("Conversa {} suspensa com o formulário {} da execução {}", conversationId, form.getId(),
+                executionId);
+        return suspended.getResumeToken();
+    }
+
+    /** O formulário que a conversa espera, no chat aberto — o mesmo evento do {@code POST /suspend}. */
+    @Override
+    public void announce(String tenantId, String conversationId) {
+        conversationService.getById(conversationId)
+                .filter(state -> state.getStatus() == SuspendedConversation.ConversationStatus.WAITING)
+                .filter(state -> state.getForm() != null)
+                .ifPresent(state -> announceForm(DefaultTenant.orDefault(tenantId), conversationId,
+                        state.getResumeToken(), SpringConversationController.formEventOf(state.getForm(),
+                                state.getWorkflowExecutionId())));
+    }
+
+    @Override
+    public void withdraw(String conversationId, String reason) {
+        retirarFormulario(conversationId, reason);
+    }
+
+    /**
+     * Prazo da conversa à espera do formulário de um nó: o da fila de aprovações. Sem prazo lá
+     * ({@code archflow.approval.timeout=PT0S}), um longo — a conversa não aceita "nunca expira".
+     */
+    private Duration formTimeout() {
+        Duration timeout = approvals.timeout();
+        return timeout == null || timeout.isZero() || timeout.isNegative() ? Duration.ofDays(30) : timeout;
+    }
+
     /** O status terminal do registro da execução, ou {@code null} se ela ainda pode esperar uma decisão. */
     private String terminalStatus(String tenantId, String executionId) {
         Map<String, Object> record = executions.getExecution(tenantId, executionId);
@@ -300,6 +369,12 @@ public class ConversationResumeService {
                 return;
             }
             if (status == ExecutionStatus.PAUSED) {
+                if (approvals.pausedAtForm(executionId)) {
+                    // Parou num nó Formulário: o formulário novo já foi ao chat, e o aviso "aguarda outra decisão"
+                    // mandaria a pessoa procurar a fila de Aprovações (RCHFLW-253). Lido do estado, e não da
+                    // conversa: quem responde rápido já pode ter enviado o formulário novo quando este aviso sai.
+                    return;
+                }
                 replies.publishReply(conversationId, tenantId, ConversationMessage.system(conversationId,
                         "A execução " + executionId + " parou de novo e aguarda outra decisão humana."));
                 return;

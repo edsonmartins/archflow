@@ -166,6 +166,13 @@ export const NODE_CONFIG_KEYS: Readonly<Record<string, ConfigKeys>> = {
     approvalProposal: 'string',
     approvalTimeoutMinutes: 'number',
   },
+  // Formulário (RCHFLW-253): os campos são a lista do FormData — a forma é conferida em JSON_SHAPES.
+  form: {
+    formTitle: 'string',
+    formDescription: 'string',
+    formSubmitLabel: 'string',
+    formFields: 'json',
+  },
   decision: {
     provider: 'string',
     model: 'string',
@@ -361,9 +368,41 @@ function checkQuestion(id: string, q: unknown): string | undefined {
   return undefined
 }
 
+const FORM_FIELD_TYPES = ['text', 'number', 'email', 'select']
+const FORM_FIELD_KEYS = ['name', 'label', 'type', 'required', 'options', 'placeholder']
+
+/** Os campos do Formulário, como o FormStep os lê — o que ele recusaria, recusamos antes. */
+function checkFormFields(value: unknown): string | undefined {
+  if (!Array.isArray(value) || value.length === 0) return 'formFields must be a non-empty list of {name, label, type, required}'
+  const names = new Set<string>()
+  return firstProblem(value.map((f, i) => {
+    const where = `formFields[${i}]`
+    if (!isObject(f)) return `${where} must be an object {name, label, type, required}`
+    const extra = extraKeys(f, FORM_FIELD_KEYS)
+    if (extra.length) return `${where} has unknown keys ${extra.join(', ')} (allowed: ${FORM_FIELD_KEYS.join(', ')})`
+    if (typeof f.name !== 'string' || f.name.trim() === '') return `${where}.name is required`
+    if (names.has(f.name.trim())) return `${where}.name "${f.name}" is repeated`
+    names.add(f.name.trim())
+    const type = f.type === undefined ? 'text' : f.type
+    if (typeof type !== 'string' || !FORM_FIELD_TYPES.includes(type)) return `${where}.type must be ${FORM_FIELD_TYPES.join(', ')}`
+    if ('required' in f && typeof f.required !== 'boolean') return `${where}.required must be a boolean`
+    if (type === 'select') {
+      if (!Array.isArray(f.options) || f.options.length === 0) return `${where}.options must list the choices of the select`
+      if (!f.options.every(o => isObject(o) && typeof o.value === 'string')) return `${where}.options must be [{value, label}]`
+    }
+    return undefined
+  }))
+}
+
 const unitInterval = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1
 
 export const JSON_SHAPES: Readonly<Record<string, Readonly<Record<string, JsonShape>>>> = {
+  form: {
+    formFields: {
+      hint: '[{name, label, type:text|number|email|select, required, options:[{value,label}] (select only)}]',
+      check: v => checkFormFields(v),
+    },
+  },
   decision: {
     questions: {
       hint: '{"<id>":{type:choice|score|noul, instructions, criteria}} (choice criteria {"<option>":"<description>"}'
@@ -513,6 +552,8 @@ const LITERAL_TEXT_KEYS: Readonly<Record<string, Readonly<Record<string, string>
     agent: { systemPrompt: 'keep systemPrompt as plain instructions' },
     assistant: { systemPrompt: 'keep systemPrompt as plain instructions' },
     approval: { approvalTitle: approvalText, approvalDescription: approvalText, approvalProposal: approvalText },
+    // O FormStep mostra título e descrição como estão (RCHFLW-253).
+    form: { formTitle: 'write plain text', formDescription: 'write plain text' },
   }
 })()
 

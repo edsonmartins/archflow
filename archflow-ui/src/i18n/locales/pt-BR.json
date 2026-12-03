@@ -923,6 +923,33 @@
                     "completedIn": "[{{ts}}] Concluído em {{ms}}ms",
                     "running": "[{{ts}}] Executando...",
                     "awaiting": "[{{ts}}] Aguardando decisão na fila de Aprovações"
+                },
+                "formRunsWhen": "Roda só dentro de uma conversa: a execução precisa trazer {\"conversationId\": \"<id da conversa>\"} na entrada. Ao chegar aqui o fluxo pausa, o formulário aparece no chat dessa conversa e, enviado, o fluxo continua com os dados em {{ref}}. Sem conversa (Executar do editor sem conversationId, API ou gatilho) o nó falha dizendo isso; a fila de Aprovações não responde formulários.",
+                "formTitle": "Título do formulário",
+                "formTitleHint": "Aparece no topo do formulário no chat. Vazio: o nome do nó.",
+                "formDescription": "Descrição",
+                "formDescriptionHint": "O que o usuário está preenchendo. O texto vai como está, sem substituição de variáveis.",
+                "formSubmitLabel": "Texto do botão de envio",
+                "formSubmitLabelPlaceholder": "Vazio: \"Enviar\"",
+                "formFields": "Campos do formulário",
+                "formFieldsHint": "Cada campo enviado fica disponível aos nós seguintes como {{ref}}.",
+                "formNoFields": "Sem campos o fluxo não executa: adicione ao menos um.",
+                "formFieldName": "Nome (referência)",
+                "formFieldLabel": "Rótulo exibido",
+                "formFieldType": "Tipo",
+                "formFieldRequired": "Obrigatório",
+                "formFieldOptions": "Opções",
+                "formFieldOptionsHint": "Digite cada opção e tecle Enter.",
+                "formAddField": "Adicionar campo",
+                "formRemoveField": "Remover campo",
+                "formFieldNoName": "Dê um nome ao campo: é por ele que os nós seguintes leem o valor.",
+                "formFieldDuplicate": "Nome repetido: cada campo precisa de um nome próprio.",
+                "formSelectNoOptions": "Seleção sem opções: adicione ao menos uma.",
+                "formFieldTypes": {
+                    "text": "Texto",
+                    "number": "Número",
+                    "email": "E-mail",
+                    "select": "Seleção"
                 }
             }
         }
@@ -2061,7 +2088,10 @@
             "text": "O portão {{step}} espera uma decisão na fila de Aprovações.",
             "open": "Abrir na fila de Aprovações",
             "expiredTitle": "Prazo da aprovação vencido",
-            "expiredText": "O prazo do portão {{step}} venceu: ninguém decide mais, e o sistema registra a recusa automática."
+            "expiredText": "O prazo do portão {{step}} venceu: ninguém decide mais, e o sistema registra a recusa automática.",
+            "formTitle": "Aguardando o formulário na conversa",
+            "formText": "O nó Formulário {{step}} espera que o usuário envie o formulário no chat da conversa. A fila de Aprovações não responde formulários.",
+            "openConversation": "Abrir a conversa"
         },
         "stepsHint": "Na ordem de execução; etapas com falha já abrem expandidas",
         "noStepsTitle": "Nenhuma etapa registrada",
@@ -2868,6 +2898,7 @@
         "output":           { "label": "Saída",              "description": "Ponto de saída do fluxo" },
         "skills":           { "label": "Skills",             "description": "Ativa e lê playbooks de skills" },
         "approval":         { "label": "Aprovação humana",   "description": "Pausa para decisão humana (HITL)" },
+        "form":             { "label": "Formulário",     "description": "Pede um formulário ao usuário na conversa" },
         "decision":         { "label": "Decisão",         "description": "Decisão tipada com confiança e rota" },
         "subflow":          { "label": "Subfluxo",           "description": "Invoca outro fluxo como passo" },
         "mcp-tool":         { "label": "Ferramenta MCP",     "description": "Chama ferramenta em servidor MCP" },

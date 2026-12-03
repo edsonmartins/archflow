@@ -13,6 +13,12 @@ public enum ServerCapability {
     /** Nó {@code APPROVAL}: o pedido fica na fila do servidor e a decisão retoma o fluxo. */
     APPROVAL("aprovação humana: a fila de aprovação e a retomada do fluxo são do servidor"),
 
+    /**
+     * Nó {@code form} (RCHFLW-253): o formulário aparece na conversa do servidor, e o envio dele retoma o fluxo pela
+     * mesma suspensão do nó de aprovação.
+     */
+    FORM("formulário: a conversa que mostra o formulário e a retomada do fluxo são do servidor"),
+
     /** Nó {@code ORCHESTRATE}: planeja e delega a agentes do catálogo do servidor. */
     ORCHESTRATE("orquestração: o planejador e o catálogo de agentes são do servidor"),
 

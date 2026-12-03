@@ -100,6 +100,25 @@ public final class ExecutionKeys {
      */
     public static final String APPROVAL_TIMEOUT = "__archflow.approvalTimeout";
 
+    /**
+     * {@code String} — que tipo de portão pediu a decisão pendente. Ausente ou vazio é o nó de aprovação (a fila de
+     * Aprovações decide); {@link #APPROVAL_KIND_FORM} é o nó Formulário, que só a conversa responde, com os dados do
+     * formulário (RCHFLW-253). Sem a marca, a fila oferecia "Aprovar" num pedido que espera dados, e o fluxo seguia
+     * sem eles.
+     */
+    public static final String APPROVAL_KIND = "__archflow.approvalKind";
+
+    /** Valor de {@link #APPROVAL_KIND} do nó Formulário. */
+    public static final String APPROVAL_KIND_FORM = "form";
+
+    /**
+     * {@code String} — a conversa a que a execução pertence, como a entrada do run a traz
+     * ({@code {"conversationId": "..."}}). É a mesma chave que o publicador do Linktor lê. O nó Formulário a usa para
+     * saber em que conversa mostrar o formulário; sem ela, ele recusa rodar. Não é reservada ao motor: é quem
+     * dispara a execução que diz a que conversa ela pertence (no próprio tenant).
+     */
+    public static final String CONVERSATION_ID = "conversationId";
+
     /** {@code String} {@code APPROVED}|{@code REJECTED} — decisão humana registrada. */
     public static final String APPROVAL_DECISION = "__archflow.approvalDecision";
 

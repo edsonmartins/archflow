@@ -176,6 +176,16 @@ public class SpringExecutionController {
             if (stepId != null) {
                 pending.put("stepId", String.valueOf(stepId));
             }
+            // Um nó Formulário espera os dados na conversa, não uma decisão na fila (RCHFLW-253): o detalhe leva à
+            // conversa — a fila não o mostra nem o decide.
+            if (ExecutionKeys.APPROVAL_KIND_FORM.equals(
+                    String.valueOf(state.getVariables().get(ExecutionKeys.APPROVAL_KIND)))) {
+                pending.put("kind", ExecutionKeys.APPROVAL_KIND_FORM);
+                if (state.getVariables().get(ExecutionKeys.APPROVAL_PROPOSAL) instanceof Map<?, ?> proposal
+                        && proposal.get("conversationId") != null) {
+                    pending.put("conversationId", String.valueOf(proposal.get("conversationId")));
+                }
+            }
             // Vencido e ainda não varrido, o pedido já saiu da fila: o detalhe não pode continuar
             // dizendo "aguardando decisão" e mandando decidir lá (RCHFLW-126). Quem recusa é só o
             // sweeper; aqui só se diz o que a fila já diz.
