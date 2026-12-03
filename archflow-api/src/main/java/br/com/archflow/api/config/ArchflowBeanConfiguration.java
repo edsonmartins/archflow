@@ -1130,6 +1130,22 @@ public class ArchflowBeanConfiguration {
         return catalog;
     }
 
+    /**
+     * Agente genérico com o LLM da plataforma (RCHFLW-113): o sub-agente de propósito geral da orquestração
+     * dinâmica e um agente de verdade no seletor do gatilho. Entra no catálogo depois de todos os beans
+     * prontos, e só com LLM e chave — sem eles não é oferecido nem roteado.
+     */
+    @Bean
+    public org.springframework.beans.factory.SmartInitializingSingleton generalPurposeAgentRegistrar(
+            br.com.archflow.plugin.api.catalog.ComponentCatalog componentCatalog,
+            org.springframework.beans.factory.ObjectProvider<
+                    br.com.archflow.langchain4j.provider.LLMConfigResolver> llmConfigResolver,
+            org.springframework.beans.factory.ObjectProvider<
+                    br.com.archflow.model.config.ResolvedLLMConfig> platformDefaultLLMConfig) {
+        return () -> br.com.archflow.api.orchestration.GeneralPurposeAgent.registerIfAvailable(componentCatalog,
+                llmConfigResolver.getIfAvailable(), platformDefaultLLMConfig.getIfAvailable());
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public CatalogController catalogController(

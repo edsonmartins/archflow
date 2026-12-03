@@ -2,6 +2,7 @@ package br.com.archflow.agent.orchestration;
 
 import br.com.archflow.model.engine.ExecutionContext;
 import br.com.archflow.model.engine.ImmutableExecutionContext;
+import br.com.archflow.model.engine.ModelUsageListener;
 import br.com.archflow.model.flow.FlowState;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 
@@ -28,6 +29,12 @@ import java.util.stream.Collectors;
  * conversa serializada). Nenhum agente pode depender delas legitimamente: o
  * prefixo existe justamente para marcar "isto é interno". Variáveis de domínio
  * (ex.: {@code research_data}) continuam passando, porque agentes reais as leem.
+ *
+ * <h2>Contador de uso</h2>
+ * O {@link ModelUsageListener} do contexto ({@link ModelUsageListener#CONTEXT_KEY}) é a exceção ao
+ * recorte, em qualquer modo: é infraestrutura, não dado, e é por ele que um sub-agente com LLM relata o
+ * que gastou na chave do tenant (RCHFLW-113). Sem ele, o gasto do agente genérico não entraria no uso da
+ * execução. Ele vai só no contexto — não nas variáveis do estado.
  *
  * <h2>Memória</h2>
  * O sub-agente recebe uma {@link MessageWindowChatMemory} <b>nova e vazia</b>.
@@ -76,8 +83,19 @@ public final class SubAgentContext {
                 // original passaria por getState().getVariables() exatamente o
                 // que acabou de ser retirado.
                 narrowState(parent.getState(), variables),
-                variables,
+                withUsageListener(parent, variables),
                 parent.getMetrics());
+    }
+
+    /** As variáveis recortadas mais o ouvinte de uso do pai, quando ele tem um. */
+    private static Map<String, Object> withUsageListener(ExecutionContext parent, Map<String, Object> variables) {
+        return ModelUsageListener.from(parent)
+                .<Map<String, Object>>map(listener -> {
+                    Map<String, Object> withListener = new LinkedHashMap<>(variables);
+                    withListener.put(ModelUsageListener.CONTEXT_KEY, listener);
+                    return withListener;
+                })
+                .orElse(variables);
     }
 
     private static Map<String, Object> filterVariables(Map<String, Object> source,

@@ -492,6 +492,54 @@ class OrquestracaoComAgentesReaisTest {
                         .containsEntry("success", false));
     }
 
+    /**
+     * RCHFLW-113 de ponta a ponta: com o agente genérico no catálogo real (há LLM), o objetivo do Labs não
+     * tem mais "no agent matched" — as duas subtarefas que nenhum agente casava vão para ele — e as que
+     * casavam um agente de demonstração também: a saída fixa dele era rejeitada pelo verificador. O
+     * verificador aqui confirma o que for texto e rejeita o mapa de passos dos agentes de demonstração.
+     */
+    @Test
+    void withTheGeneralAgentTheLabsGoalHasNoUnmatchedSubtaskAndNoDemoDispatch() {
+        String plannerLines = String.join("\n",
+                "Definir os critérios de avaliação e o escopo do frete",
+                "Solicitar propostas comerciais aos três fornecedores",
+                "Mapear as necessidades de volume e prazos da empresa",
+                "Calcular o custo total de transporte por fornecedor");
+        LLMConfigResolver resolver = mock(LLMConfigResolver.class);
+        ResolvedLLMConfig platform = new ResolvedLLMConfig("test", "m", 0.0, 256, 30, Map.of());
+        ChatModel model = mock(ChatModel.class);
+        when(resolver.resolveModel(any())).thenReturn(model);
+        // O planejador manda só a mensagem do usuário; o agente genérico, a de sistema antes dela.
+        when(model.chat(org.mockito.ArgumentMatchers.<List<dev.langchain4j.data.message.ChatMessage>>any()))
+                .thenAnswer(inv -> {
+                    List<dev.langchain4j.data.message.ChatMessage> messages = inv.getArgument(0);
+                    boolean agent = messages.get(0) instanceof dev.langchain4j.data.message.SystemMessage;
+                    return ChatResponse.builder()
+                            .aiMessage(AiMessage.from(agent ? "resultado: "
+                                    + ((dev.langchain4j.data.message.UserMessage) messages.get(1)).singleText()
+                                    : plannerLines))
+                            .tokenUsage(new dev.langchain4j.model.output.TokenUsage(10, 5))
+                            .build();
+                });
+        catalog.register(new GeneralPurposeAgent(resolver, platform));
+        ConfidenceScorer scorer = mock(ConfidenceScorer.class);
+        when(scorer.score(any())).thenAnswer(inv -> String.valueOf(
+                        inv.<br.com.archflow.agent.confidence.ScoringContext>getArgument(0).response())
+                        .startsWith("resultado: ")
+                ? new ConfidenceResult(0.9, List.of(), false, "ok")
+                : new ConfidenceResult(0.1, List.of(), true, "passos prontos"));
+        DynamicWorkflowService service = new DynamicWorkflowService(resolver, platform, catalog, router, scorer);
+
+        DynamicWorkflowResponse response = service.run(request("Comparar três fornecedores de frete e recomendar um"));
+
+        assertThat(response.failures()).isEmpty();
+        assertThat(response.trace()).filteredOn(e -> e.type().equals("dispatched")).hasSize(4)
+                .extracting(e -> e.componentId()).containsOnly(GeneralPurposeAgent.COMPONENT_ID);
+        assertThat(response.confirmedCount()).isEqualTo(4);
+        // O gasto do agente entra no total, com o do planejador (15 tokens por chamada).
+        assertThat(response.tokensSpent()).isGreaterThanOrEqualTo(4 * 15L);
+    }
+
     private DynamicWorkflowService service(String plannerLines) {
         LLMConfigResolver resolver = mock(LLMConfigResolver.class);
         ChatModel model = mock(ChatModel.class);

@@ -34,6 +34,7 @@ import br.com.archflow.plugin.api.catalog.ComponentCatalog;
 import br.com.archflow.plugin.api.catalog.ComponentQueryRouter;
 import br.com.archflow.plugin.api.catalog.DefaultComponentQueryRouter;
 import br.com.archflow.plugin.api.catalog.ScopedComponentCatalog;
+import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.ChatModel;
@@ -206,22 +207,39 @@ public class DynamicWorkflowService {
      * {@code null} (desconhecido), não zero.</p>
      */
     static LlmPlanner.MeteredChat plannerChat(ChatModel model, ExecutionContext ctx, ResolvedLLMConfig config) {
+        return prompt -> {
+            ChatResponse response = meteredChat(model, ctx, config, List.of(UserMessage.from(prompt)));
+            Long total = totalTokens(response);
+            return new LlmPlanner.Reply(response.aiMessage().text(), total == null ? null : Usage.tokens(total));
+        };
+    }
+
+    /**
+     * Uma chamada ao modelo relatada ao {@link ModelUsageListener} do contexto, com o rótulo
+     * {@code provider/modelo} da configuração — a regra do planejador, que o agente genérico
+     * ({@link GeneralPurposeAgent}) também segue (RCHFLW-113).
+     */
+    static ChatResponse meteredChat(ChatModel model, ExecutionContext ctx, ResolvedLLMConfig config,
+                                    List<ChatMessage> messages) {
         String provedor = config == null || config.provider() == null || config.provider().isBlank()
                 ? null : config.provider();
         String rotulo = config == null || config.model() == null || config.model().isBlank() ? null
                 : provedor == null ? config.model() : provedor + "/" + config.model();
-        return prompt -> {
-            ChatResponse response = model.chat(List.of(UserMessage.from(prompt)));
-            TokenUsage tokens = response.tokenUsage();
-            Long entrada = tokens == null || tokens.inputTokenCount() == null
-                    ? null : tokens.inputTokenCount().longValue();
-            Long saida = tokens == null || tokens.outputTokenCount() == null
-                    ? null : tokens.outputTokenCount().longValue();
-            ModelUsageListener.from(ctx).ifPresent(l -> l.onModelCall(provedor, rotulo, entrada, saida));
-            Integer total = tokens == null ? null : tokens.totalTokenCount();
-            return new LlmPlanner.Reply(response.aiMessage().text(),
-                    total == null ? null : Usage.tokens(total.longValue()));
-        };
+        ChatResponse response = model.chat(messages);
+        TokenUsage tokens = response.tokenUsage();
+        Long entrada = tokens == null || tokens.inputTokenCount() == null
+                ? null : tokens.inputTokenCount().longValue();
+        Long saida = tokens == null || tokens.outputTokenCount() == null
+                ? null : tokens.outputTokenCount().longValue();
+        ModelUsageListener.from(ctx).ifPresent(l -> l.onModelCall(provedor, rotulo, entrada, saida));
+        return response;
+    }
+
+    /** O total de tokens que o provedor informou, ou {@code null} (desconhecido — não zero). */
+    static Long totalTokens(ChatResponse response) {
+        TokenUsage tokens = response.tokenUsage();
+        Integer total = tokens == null ? null : tokens.totalTokenCount();
+        return total == null ? null : total.longValue();
     }
 
     /**

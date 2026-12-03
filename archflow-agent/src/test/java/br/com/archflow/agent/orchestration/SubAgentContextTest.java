@@ -112,6 +112,21 @@ class SubAgentContextTest {
     }
 
     @Test
+    @DisplayName("o contador de uso passa, em qualquer recorte, e não vai para o estado (RCHFLW-113)")
+    void usageListenerPassesThrough() {
+        br.com.archflow.model.engine.ModelUsageListener listener = (provider, model, in, out) -> { };
+        parent.set(br.com.archflow.model.engine.ModelUsageListener.CONTEXT_KEY, listener);
+
+        for (ExecutionContext sub : List.of(SubAgentContext.of(parent), SubAgentContext.of(parent, List.of()))) {
+            assertThat(br.com.archflow.model.engine.ModelUsageListener.from(sub)).containsSame(listener);
+            assertThat(sub.getState() == null ? Map.of() : sub.getState().getVariables())
+                    .doesNotContainKey(br.com.archflow.model.engine.ModelUsageListener.CONTEXT_KEY);
+        }
+        // O resto do namespace interno continua fora.
+        assertThat(SubAgentContext.of(parent).get("__archflow.approvalProposal")).isEmpty();
+    }
+
+    @Test
     @DisplayName("contexto nulo não explode")
     void nullParentIsSafe() {
         assertThat(SubAgentContext.of(null)).isNull();

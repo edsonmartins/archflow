@@ -151,7 +151,10 @@ public class ConversationalAgent implements AIAgent, ComponentPlugin {
                         "maxContextMessages", String.valueOf(DEFAULT_MAX_CONTEXT_MESSAGES),
                         // Operação de um nó/invocação que não escolhe nenhuma: responder é o que se
                         // espera de um agente de conversa; só classificar (a 1ª declarada) não é.
-                        "defaultOperation", "generateResponse"
+                        "defaultOperation", "generateResponse",
+                        // Heurístico, sem LLM: na orquestração dinâmica perde para o agente genérico com LLM
+                        // (CatalogAgentWorker.ROUTING_ROLE, RCHFLW-113).
+                        "routingRole", "demo"
                 ),
                 Set.of("agent", "conversational", "customer-service"),
                 // keywords — para roteamento por query em linguagem natural, em pt-BR e en (RCHFLW-109).

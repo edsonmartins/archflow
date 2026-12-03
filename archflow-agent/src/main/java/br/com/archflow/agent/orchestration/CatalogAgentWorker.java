@@ -58,6 +58,20 @@ import java.util.Optional;
  * primeiro que {@link SubAgentEligibility} deixa rodar: a ordem entre os elegíveis não muda e não há
  * score mínimo novo. Quem foi excluído sai em {@link #excludedFromRouting()}, que o supervisor relata uma
  * vez no início. Sem nenhum elegível pontuado, a subtarefa falha com "no agent matched", como antes.
+ *
+ * <h2>Agente genérico e agentes de demonstração (RCHFLW-113)</h2>
+ * Os metadados de um agente podem declarar o papel dele no roteamento em {@value #ROUTING_ROLE}:
+ * <ul>
+ *   <li>{@value #ROLE_FALLBACK} — o agente de propósito geral, que resolve a subtarefa com o LLM da
+ *       plataforma. Não disputa o ranking (sem palavras-chave, casaria por acaso pela descrição): é o
+ *       escolhido quando nenhum agente especializado casa;</li>
+ *   <li>{@value #ROLE_DEMO} — os agentes embutidos heurísticos, sem LLM, que devolvem passos prontos.</li>
+ * </ul>
+ * A precedência é: <b>especializado que casou</b> (ordem do roteador) {@literal >} <b>genérico</b>
+ * {@literal >} <b>demonstração que casou</b> {@literal >} "no agent matched". O genérico fica acima dos de
+ * demonstração de propósito: a saída deles é um modelo fixo de passos que o verificador rejeita sempre,
+ * então escolhê-los havendo um agente com LLM garantia uma subtarefa não confirmada. Sem o genérico no
+ * catálogo (deployment sem LLM, ou fora do {@code allowedComponents} do fluxo), tudo segue como antes.
  */
 public final class CatalogAgentWorker implements SubtaskWorker {
 
@@ -72,6 +86,13 @@ public final class CatalogAgentWorker implements SubtaskWorker {
     /** Chave de {@code Result.metadata()} com os tokens gastos — o contrato que o worker lê. */
     static final String TOKENS_USED = "tokensUsed";
     static final String COST_USD = "costUsd";
+
+    /** Propriedade dos metadados com o papel do agente no roteamento da orquestração (RCHFLW-113). */
+    public static final String ROUTING_ROLE = "routingRole";
+    /** Agente de propósito geral: escolhido quando nenhum especializado casa. */
+    public static final String ROLE_FALLBACK = "fallback";
+    /** Agente de demonstração, sem LLM: só quando não há especializado nem genérico. */
+    public static final String ROLE_DEMO = "demo";
 
     private final ComponentQueryRouter router;
     private final ComponentCatalog catalog;
@@ -131,9 +152,11 @@ public final class CatalogAgentWorker implements SubtaskWorker {
         try {
             // rank, e não route: o melhor do roteador pode ser um componente que não roda como sub-agente,
             // e o seguinte no ranking é o que route teria devolvido sem ele (RCHFLW-108).
-            scored = router.rank(subtask, ComponentType.AGENT).stream()
+            List<ComponentQueryRouter.ScoredComponent> eligible = router.rank(subtask, ComponentType.AGENT)
+                    .stream()
                     .filter(candidate -> SubAgentEligibility.canRunAsSubAgent(candidate.componentId()))
-                    .findFirst();
+                    .toList();
+            scored = choose(eligible);
         } catch (RuntimeException e) {
             // Fora deste try a exceção subia ao orquestrador, que a convertia em falha sem o evento de
             // despacho: a subtarefa sumia do trace, do SSE e do estado (RCHFLW-64). Ninguém foi escolhido.
@@ -151,6 +174,53 @@ public final class CatalogAgentWorker implements SubtaskWorker {
             listener.onUsageUnknown(round, subtask, componentId);
         }
         return run.result();
+    }
+
+    /**
+     * A precedência da classe (RCHFLW-113): o primeiro especializado do ranking; senão o genérico do
+     * catálogo; senão o primeiro de demonstração do ranking. O genérico entra com o score que o roteador
+     * lhe deu, ou zero — ele não foi escolhido por casar.
+     */
+    private Optional<ComponentQueryRouter.ScoredComponent> choose(List<ComponentQueryRouter.ScoredComponent> eligible) {
+        Optional<ComponentQueryRouter.ScoredComponent> specialized = eligible.stream()
+                .filter(candidate -> {
+                    String role = roleOf(candidate.metadata());
+                    return !ROLE_FALLBACK.equals(role) && !ROLE_DEMO.equals(role);
+                })
+                .findFirst();
+        if (specialized.isPresent()) {
+            return specialized;
+        }
+        Optional<ComponentQueryRouter.ScoredComponent> fallback = fallbackAgent().map(md -> eligible.stream()
+                .filter(candidate -> md.id().equals(candidate.componentId()))
+                .findFirst()
+                .orElse(new ComponentQueryRouter.ScoredComponent(md.id(), md, 0.0)));
+        if (fallback.isPresent()) {
+            return fallback;
+        }
+        return eligible.stream()
+                .filter(candidate -> ROLE_DEMO.equals(roleOf(candidate.metadata())))
+                .findFirst();
+    }
+
+    /** O agente de propósito geral do catálogo (já recortado pelo escopo), se houver; o de menor id. */
+    private Optional<ComponentMetadata> fallbackAgent() {
+        List<ComponentMetadata> components = catalog.listComponents();
+        if (components == null) {
+            return Optional.empty();
+        }
+        return components.stream()
+                .filter(md -> md != null && md.id() != null && md.type() == ComponentType.AGENT)
+                .filter(md -> ROLE_FALLBACK.equals(roleOf(md)))
+                .filter(md -> SubAgentEligibility.canRunAsSubAgent(md.id()))
+                .min(java.util.Comparator.comparing(ComponentMetadata::id));
+    }
+
+    /** O {@link #ROUTING_ROLE} declarado nos metadados, ou {@code null}; papel desconhecido = especializado. */
+    static String roleOf(ComponentMetadata metadata) {
+        Object role = metadata == null || metadata.properties() == null
+                ? null : metadata.properties().get(ROUTING_ROLE);
+        return role == null || role.toString().isBlank() ? null : role.toString();
     }
 
     /**
