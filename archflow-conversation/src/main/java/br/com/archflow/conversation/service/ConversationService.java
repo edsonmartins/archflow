@@ -34,6 +34,15 @@ public interface ConversationService {
     Optional<Conversation> getRecord(String conversationId);
 
     /**
+     * Liga a conversa a um fluxo ({@code null} desliga): cada fala do usuário passa a executá-lo. A conversa precisa
+     * já ter registro (uma mensagem); quem liga confere antes o tenant e o fluxo.
+     *
+     * @return o registro atualizado
+     * @throws IllegalArgumentException conversa sem registro
+     */
+    Conversation linkWorkflow(String conversationId, String workflowId);
+
+    /**
      * Cancela a conversa — suspensa ou ativa — e a marca como cancelada no registro.
      *
      * @return {@code false} se a conversa não existe

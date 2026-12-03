@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
     Alert,
+    Anchor,
     Badge,
     Box,
     Button,
@@ -16,6 +17,7 @@ import {
 import {
     IconAlertCircle,
     IconBraces,
+    IconGitBranch,
     IconInfoCircle,
     IconMessage,
     IconMessageOff,
@@ -169,6 +171,10 @@ export default function ConversationPage() {
 
     // O id inteiro, como na lista: o prefixo de 8 caracteres confundia conversas diferentes (RCHFLW-194).
     const title = conversation?.title ?? t('conversationDetail.title', { id });
+    // Conversa ligada a um fluxo: cada mensagem o executa. Sem nome, o fluxo foi apagado — diz isso em vez de um link
+    // que leva a um 404.
+    const linkedId = conversation?.linkedWorkflowId ?? null;
+    const linkedDeleted = !!linkedId && !conversation?.linkedWorkflowName;
 
     return (
         <Stack gap="lg" p="md">
@@ -193,6 +199,23 @@ export default function ConversationPage() {
                                 {t(`conversations.statuses.${conversation.status}`, { defaultValue: conversation.status })}
                             </Badge>
                         )}
+                        {linkedId && (linkedDeleted ? (
+                            <Badge size="lg" radius="sm" variant="light" color="red"
+                                   leftSection={<IconGitBranch size={14} />}
+                                   title={t('conversationDetail.linkedDeletedHint')}
+                                   data-testid="conversation-linked-workflow">
+                                {t('conversationDetail.linkedDeleted', { id: linkedId })}
+                            </Badge>
+                        ) : (
+                            <Link to={`/editor/${linkedId}`} style={{ textDecoration: 'none' }}
+                                  title={t('conversationDetail.linkedHint')}
+                                  data-testid="conversation-linked-workflow">
+                                <Badge size="lg" radius="sm" variant="light" color="indigo"
+                                       leftSection={<IconGitBranch size={14} />} style={{ cursor: 'pointer' }}>
+                                    {t('conversationDetail.linkedBadge', { name: conversation?.linkedWorkflowName })}
+                                </Badge>
+                            </Link>
+                        ))}
                         {conversation?.persona && (
                             <Badge size="lg" radius="sm" variant="light" color="grape">
                                 {conversation.persona}
@@ -215,6 +238,13 @@ export default function ConversationPage() {
             {error && (
                 <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}>
                     {error}
+                </Alert>
+            )}
+
+            {linkedDeleted && (
+                <Alert color="orange" variant="light" icon={<IconAlertCircle size={16} />}
+                       data-testid="conversation-linked-deleted">
+                    {t('conversationDetail.linkedDeletedHint')}
                 </Alert>
             )}
 
@@ -266,7 +296,20 @@ export default function ConversationPage() {
                                         {formatInstant(conversation.updatedAt, locale)}
                                     </Prop>
                                 </Box>
-                                {conversation.workflowId && (
+                                {linkedId ? (
+                                    <Box style={{ gridColumn: '1 / -1' }}>
+                                        <Prop label={t('conversationDetail.section.linkedWorkflow')}>
+                                            {linkedDeleted ? (
+                                                t('conversationDetail.linkedDeleted', { id: linkedId })
+                                            ) : (
+                                                <Anchor component={Link} to={`/editor/${linkedId}`} size="sm"
+                                                        data-testid="conversation-linked-workflow-link">
+                                                    {conversation.linkedWorkflowName}
+                                                </Anchor>
+                                            )}
+                                        </Prop>
+                                    </Box>
+                                ) : conversation.workflowId && (
                                     <Box style={{ gridColumn: '1 / -1' }}>
                                         <Prop label={t('conversationDetail.section.workflow')} dim>
                                             {conversation.workflowId}

@@ -157,13 +157,22 @@ describe('Telas que acionam agente — exigem workflow:execute (QA2 RCHFLW-158)'
 describe('Nova conversa — duplo clique (RCHFLW-236)', () => {
   it('dois cliques criam uma conversa só', async () => {
     conversationMock.createConversation.mockReturnValue(new Promise(() => {}))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     entrarComo('EXECUTOR')
     await render(() => h(ConversationsListPage))
     await waitFor(() => botao('conversation-new'))
 
+    // "Nova conversa" abre a escolha do fluxo (opcional); é o "Iniciar conversa" do diálogo que cria a conversa — e é
+    // nele que o duplo clique não pode criar duas.
+    await act(async () => { fireEvent.click(botao('conversation-new')) })
+    const iniciar = await waitFor(() => {
+      const el = document.body.querySelector('[data-testid="conversation-new-start"]')
+      expect(el).not.toBeNull()
+      return el as HTMLButtonElement
+    })
     await act(async () => {
-      fireEvent.click(botao('conversation-new'))
-      fireEvent.click(botao('conversation-new'))
+      fireEvent.click(iniciar)
+      fireEvent.click(iniciar)
     })
 
     expect(conversationMock.createConversation).toHaveBeenCalledTimes(1)

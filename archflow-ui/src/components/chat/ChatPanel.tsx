@@ -377,6 +377,10 @@ export default function ChatPanel({ conversationId, workflowId, onConversationCh
                 setSuspendedForm(form);
                 setResumeToken((evt.data.resumeToken as string | undefined) ?? null);
                 setFormExecutionId((evt.data.executionId as string | undefined) ?? null);
+                // A resposta esperada agora é o formulário: o fluxo que a mensagem (ou o formulário anterior)
+                // disparou parou nele. Sem isto o "digitando" seguia ao lado do formulário até o envio.
+                setPending(null);
+                setSending(false);
                 notifyChanged();
                 return;
             }
@@ -480,7 +484,9 @@ export default function ChatPanel({ conversationId, workflowId, onConversationCh
                 {
                     id: crypto.randomUUID(),
                     role: 'system',
-                    content: t('chat.sendFailed'),
+                    // A frase do servidor quando há uma — numa conversa ligada a um fluxo ela diz o motivo (sem
+                    // workflow:execute, formulário pendente); o texto genérico só sem ela.
+                    content: err instanceof ApiError && err.message ? err.message : t('chat.sendFailed'),
                     timestamp: new Date().toISOString(),
                 },
             ]);

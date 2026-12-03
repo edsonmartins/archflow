@@ -138,6 +138,13 @@ public class DefaultConversationService implements ConversationService {
         return conversationId == null ? Optional.empty() : repository.findByIdAcrossTenants(conversationId);
     }
 
+    @Override
+    public Conversation linkWorkflow(String conversationId, String workflowId) {
+        Conversation record = getRecord(conversationId).orElseThrow(() ->
+                new IllegalArgumentException("Conversa sem registro: " + conversationId));
+        return repository.save(record.withWorkflowId(workflowId));
+    }
+
     /**
      * Cancela a conversa: retira a suspensão (se houver) e marca o registro como
      * {@link Conversation.ConversationStatus#CANCELLED}. Uma conversa ativa, nunca suspensa, também se
