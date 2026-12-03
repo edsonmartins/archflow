@@ -284,13 +284,41 @@ public class ConversationResumeService implements ConversationForms {
     }
 
     /**
+     * Cancela a conversa e, se ela esperava o formulário de um nó {@code form}, encerra a execução parada nele: sem a
+     * conversa ninguém mais preenche o formulário, e a execução ficava esperando até o prazo. A recusa vai pelo mesmo
+     * caminho do prazo ({@link ApprovalQueueService#rejectFormOfCancelledConversation}), com o motivo "conversa
+     * cancelada".
+     *
+     * <p>No mesmo monitor do {@link #resume}: um envio simultâneo ou vem antes (a execução segue com os dados e o
+     * cancelamento só encerra a conversa) ou depois (encontra a conversa cancelada e é recusado). A conversa é
+     * cancelada antes da recusa para o aviso da fila ({@link #encerrarEsperas}) não publicar "a aprovação foi
+     * recusada" numa conversa que acabou de dizer "cancelada". Uma conversa suspensa por {@code POST /suspend} sem
+     * execução, ou ligada a um nó de aprovação comum, só é cancelada, como antes. Idempotente: no segundo cancelamento
+     * a conversa já não espera nada.</p>
+     */
+    public synchronized void cancel(String tenantId, String conversationId) {
+        String executionId = conversationService.getById(conversationId)
+                .filter(state -> state.getStatus() == SuspendedConversation.ConversationStatus.WAITING)
+                .map(SuspendedConversation::getWorkflowExecutionId)
+                .filter(id -> !isBlank(id))
+                .orElse(null);
+        conversations.cancel(conversationId);
+        if (executionId != null
+                && approvals.rejectFormOfCancelledConversation(tenantId, executionId, conversationId)) {
+            log.info("Execução {} encerrada: a conversa {} que esperava o formulário foi cancelada", executionId,
+                    conversationId);
+        }
+    }
+
+    /**
      * A conversa à espera do formulário de um nó de fluxo (RCHFLW-253). Ela precisa existir no tenant da execução — a
      * de outro tenant é "não encontrada", como no {@code POST /suspend} —, não pode estar cancelada nem esperando outro
-     * formulário. O prazo é o da fila de aprovações: a execução espera por ele, e a conversa não pode expirar antes e
-     * deixar uma execução esperando um formulário que ninguém mais vê.
+     * formulário. O prazo é o do nó, quando ele tem um, senão o da fila de aprovações: a execução espera por ele, e a
+     * conversa não pode expirar antes e deixar uma execução esperando um formulário que ninguém mais vê.
      */
     @Override
-    public synchronized String suspend(String tenantId, String conversationId, String executionId, FormData form) {
+    public synchronized String suspend(String tenantId, String conversationId, String executionId, FormData form,
+                                       Duration timeout) {
         String tenant = DefaultTenant.orDefault(tenantId);
         java.util.Optional<Conversation> record = conversationService.getRecord(conversationId);
         java.util.Optional<SuspendedConversation> state = conversationService.getById(conversationId);
@@ -311,7 +339,7 @@ public class ConversationResumeService implements ConversationForms {
         String workflowId = execution != null && execution.get("workflowId") != null
                 ? execution.get("workflowId").toString() : null;
         SuspendedConversation suspended = conversationService.suspend(conversationId, workflowId, executionId, form,
-                formTimeout(), Map.of(SpringConversationController.TENANT_METADATA, tenant));
+                formTimeout(timeout), Map.of(SpringConversationController.TENANT_METADATA, tenant));
         log.info("Conversa {} suspensa com o formulário {} da execução {}", conversationId, form.getId(),
                 executionId);
         return suspended.getResumeToken();
@@ -334,10 +362,14 @@ public class ConversationResumeService implements ConversationForms {
     }
 
     /**
-     * Prazo da conversa à espera do formulário de um nó: o da fila de aprovações. Sem prazo lá
-     * ({@code archflow.approval.timeout=PT0S}), um longo — a conversa não aceita "nunca expira".
+     * Prazo da conversa à espera do formulário de um nó: o próprio do nó, quando ele tem um; senão o da fila de
+     * aprovações. Sem prazo nenhum ({@code archflow.approval.timeout=PT0S} e o nó sem prazo), um longo — a conversa
+     * não aceita "nunca expira".
      */
-    private Duration formTimeout() {
+    private Duration formTimeout(Duration own) {
+        if (own != null && !own.isZero() && !own.isNegative()) {
+            return own;
+        }
         Duration timeout = approvals.timeout();
         return timeout == null || timeout.isZero() || timeout.isNegative() ? Duration.ofDays(30) : timeout;
     }

@@ -1331,12 +1331,21 @@ public class ArchflowBeanConfiguration {
      * <p>Quem o liga ao motor é o bean {@code flowEngine}, que o recebe como parâmetro e o registra
      * antes de criar o motor. Registrar aqui não bastava: o motor fotografa o registro ao nascer, e
      * sem dependência entre os dois beans ele nascia primeiro (RCHFLW-112).</p>
+     *
+     * <p>Uma execução cujo {@code conversationId} é de uma conversa do próprio archflow (chat, nó Formulário) não veio
+     * do Linktor e não é publicada lá. As conversas entram por {@code ObjectProvider}, resolvidas na hora: o
+     * publicador nasce antes do motor, e um contexto sem conversas publica como antes.</p>
      */
     @Bean
     @ConditionalOnMissingBean(br.com.archflow.api.linktor.publisher.LinktorFlowPublisher.class)
     public br.com.archflow.api.linktor.publisher.LinktorFlowPublisher linktorFlowPublisher(
-            br.com.archflow.api.linktor.LinktorHttpClient linktorHttpClient) {
-        return new br.com.archflow.api.linktor.publisher.LinktorFlowPublisher(linktorHttpClient);
+            br.com.archflow.api.linktor.LinktorHttpClient linktorHttpClient,
+            org.springframework.beans.factory.ObjectProvider<ConversationService> conversations) {
+        return new br.com.archflow.api.linktor.publisher.LinktorFlowPublisher(linktorHttpClient, conversationId -> {
+            ConversationService service = conversations.getIfAvailable();
+            return service != null && (service.getRecord(conversationId).isPresent()
+                    || service.getById(conversationId).isPresent());
+        });
     }
 
     @Bean

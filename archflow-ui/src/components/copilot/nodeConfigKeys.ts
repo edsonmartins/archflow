@@ -172,6 +172,7 @@ export const NODE_CONFIG_KEYS: Readonly<Record<string, ConfigKeys>> = {
     formDescription: 'string',
     formSubmitLabel: 'string',
     formFields: 'json',
+    formTimeoutMinutes: 'number',
   },
   decision: {
     provider: 'string',

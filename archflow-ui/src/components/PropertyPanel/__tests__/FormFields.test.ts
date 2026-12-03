@@ -111,6 +111,20 @@ describe('FormFields — painel do nó Formulário', () => {
     expect(view.getByTestId('form-field-problem-1').textContent).toBe('editor.properties.fields.formFieldDuplicate')
   })
 
+  it('prazo próprio: vazio mostra o global; digitado grava formTimeoutMinutes em minutos', async () => {
+    const update = vi.fn()
+    const view = await render({ formFields: [{ name: 'email', type: 'email' }] }, update)
+    const prazo = view.getByTestId('form-timeout-input') as HTMLInputElement
+
+    expect(prazo.value).toBe('')
+    expect(prazo.placeholder).toBe('editor.properties.fields.formTimeoutPlaceholder')
+    await act(async () => { fireEvent.change(prazo, { target: { value: '30' } }) })
+    expect(update).toHaveBeenLastCalledWith('formTimeoutMinutes', 30)
+
+    const gravado = await render({ formFields: [], formTimeoutMinutes: 45 })
+    expect((gravado.getAllByTestId('form-timeout-input').at(-1) as HTMLInputElement).value).toBe('45')
+  })
+
   it('formFieldProblems segue a regra do FormStep', () => {
     expect(formFieldProblems([{ name: ' ', type: 'text' }])).toEqual([{ index: 0, key: 'formFieldNoName' }])
     expect(formFieldProblems([{ name: 's', type: 'select', options: [{ value: 'a', label: 'a' }] }])).toEqual([])
@@ -123,7 +137,8 @@ describe('nó Formulário fora do painel', () => {
     expect(NOT_EXECUTABLE_NODE_TYPES.has('form')).toBe(false)
     for (const locale of [ptBR, en] as any[]) {
       expect(locale.nodes.form.label).toBeTruthy()
-      for (const key of ['formRunsWhen', 'formTitle', 'formFields', 'formNoFields', 'formAddField']) {
+      for (const key of ['formRunsWhen', 'formTitle', 'formFields', 'formNoFields', 'formAddField', 'formTimeout',
+        'formTimeoutHint', 'formTimeoutPlaceholder']) {
         expect(locale.editor.properties.fields[key], key).toBeTruthy()
       }
       expect(Object.keys(locale.editor.properties.fields.formFieldTypes)).toEqual(['text', 'number', 'email', 'select'])
@@ -147,6 +162,9 @@ describe('nó Formulário fora do painel', () => {
     expect(semOpcoes.ok).toBe(false)
     expect(validateNodeConfig('form', { formFields: [] }).ok).toBe(false)
     expect(validateNodeConfig('form', { formTitle: 'Olá ${input}' }).ok).toBe(false)
+    // O prazo próprio é uma chave do copiloto, em minutos, como o da aprovação.
+    expect(validateNodeConfig('form', { formFields: [{ name: 'e' }], formTimeoutMinutes: 30 }).ok).toBe(true)
+    expect(validateNodeConfig('form', { formTimeoutMinutes: 'meia hora' }).ok).toBe(false)
   })
 
   it('as referências do nó são os campos do formulário', () => {

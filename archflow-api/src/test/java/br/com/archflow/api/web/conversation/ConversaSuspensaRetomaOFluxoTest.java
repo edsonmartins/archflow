@@ -492,6 +492,22 @@ class ConversaSuspensaRetomaOFluxoTest {
     }
 
     @Test
+    @DisplayName("cancelar a conversa suspensa à mão num nó de aprovação comum não decide a execução: a fila "
+            + "continua com ela (só o nó Formulário é encerrado pelo cancelamento)")
+    void cancelarSuspensaAMaoNaoDecideAAprovacao() throws Exception {
+        String[] execucao = executaAtePausar();
+        controller.suspend(new SuspendRequest("conv-1", execucao[0], execucao[1], "support-ticket", 30));
+
+        controller.cancel("conv-1");
+
+        assertThat(controller.getConversation("conv-1").status()).isEqualTo("CANCELLED");
+        assertThat(stateManager.loadState(execucao[1]).getStatus())
+                .isEqualTo(br.com.archflow.model.flow.FlowStatus.AWAITING_APPROVAL);
+        assertThat(queue.listPending(DefaultTenant.ID)).extracting(r -> r.flowId()).contains(execucao[1]);
+        assertThat(store.getExecution(DefaultTenant.ID, execucao[1]).get("status")).isEqualTo("PAUSED");
+    }
+
+    @Test
     @DisplayName("RCHFLW-194: recusada a aprovação na fila, a conversa sai de SUSPENDED, perde o formulário e "
             + "é avisada")
     void recusaRetiraOFormulario() throws Exception {

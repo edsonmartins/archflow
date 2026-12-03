@@ -373,6 +373,139 @@ class FormularioDoFluxoNaConversaTest {
     }
 
     @Test
+    @DisplayName("cancelar a conversa que espera o formulário encerra a execução recusada, com o motivo; o envio "
+            + "atrasado é recusado e o segundo cancelamento não muda nada")
+    void cancelarAConversaEncerraAExecucao() throws Exception {
+        abreConversa();
+        String workflowId = criaFluxo(camposDoDesigner());
+        String executionId = executa(workflowId, Map.of(ExecutionKeys.CONVERSATION_ID, CONVERSA));
+        aguardaRegistro(executionId, "PAUSED");
+        String token = controller.getConversation(CONVERSA).resumeToken();
+
+        controller.cancel(CONVERSA);
+
+        Map<String, Object> record = aguardaRegistro(executionId, "STOPPED");
+        assertThat(String.valueOf(record.get("error")))
+                .contains("Formulário «Seus dados» (pedido) não preenchido: a conversa foi cancelada")
+                .contains("conversa " + CONVERSA + " cancelada");
+        var estado = stateManager.loadState(executionId);
+        assertThat(estado.getVariables())
+                .containsEntry(ExecutionKeys.APPROVAL_DECISION, "REJECTED")
+                .containsEntry(ExecutionKeys.APPROVAL_DECIDED_BY,
+                        ApprovalQueueService.CONVERSATION_CANCELLED_DECIDER)
+                .doesNotContainKey("pro").doesNotContainKey("free");
+        assertThat(controller.getConversation(CONVERSA).status()).isEqualTo("CANCELLED");
+        // A conversa disse "cancelada" — o aviso da fila ("a aprovação foi recusada") não sai nela.
+        assertThat(service.getMessages(CONVERSA)).extracting(ConversationMessage::content)
+                .noneMatch(m -> m.contains("foi recusada"));
+
+        assertThatThrownBy(() -> controller.resume(new ResumeRequest(token, Map.of("email", "a@b.c",
+                "plano", "pro")))).isInstanceOf(RuntimeException.class);
+        controller.cancel(CONVERSA);
+        assertThat(store.getExecution(DefaultTenant.ID, executionId).get("status")).isEqualTo("STOPPED");
+        assertThat(stateManager.loadState(executionId).getVariables())
+                .containsEntry(ExecutionKeys.APPROVAL_DECIDED_BY, ApprovalQueueService.CONVERSATION_CANCELLED_DECIDER);
+    }
+
+    @Test
+    @DisplayName("envio e cancelamento simultâneos: um só vence — ou o fluxo segue com os dados, ou termina "
+            + "recusado; nunca os dois")
+    void envioECancelamentoSimultaneos() throws Exception {
+        for (int rodada = 0; rodada < 5; rodada++) {
+            String conversa = CONVERSA + "-" + rodada;
+            service.addMessage(new ConversationMessage(UUID.randomUUID().toString(), conversa,
+                    ConversationMessage.Role.SYSTEM, "Conversa iniciada", Instant.now(),
+                    Map.of(SpringConversationController.TENANT_METADATA, DefaultTenant.ID)));
+            String workflowId = criaFluxo(camposDoDesigner());
+            String executionId = executa(workflowId, Map.of(ExecutionKeys.CONVERSATION_ID, conversa));
+            aguardaRegistro(executionId, "PAUSED");
+            String token = controller.getConversation(conversa).resumeToken();
+
+            java.util.concurrent.CountDownLatch largada = new java.util.concurrent.CountDownLatch(1);
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+            // A requisição (quem envia, o tenant) é da thread: cada uma recebe a mesma.
+            var requisicao = RequestContextHolder.getRequestAttributes();
+            var envio = pool.submit(() -> {
+                RequestContextHolder.setRequestAttributes(requisicao);
+                largada.await();
+                return controller.resume(new ResumeRequest(token, Map.of("email", "a@b.c", "plano", "pro")));
+            });
+            var cancelamento = pool.submit(() -> {
+                RequestContextHolder.setRequestAttributes(requisicao);
+                largada.await();
+                controller.cancel(conversa);
+                return null;
+            });
+            largada.countDown();
+            boolean enviou;
+            try {
+                envio.get(10, TimeUnit.SECONDS);
+                enviou = true;
+            } catch (java.util.concurrent.ExecutionException e) {
+                enviou = false;
+            }
+            cancelamento.get(10, TimeUnit.SECONDS);
+            pool.shutdown();
+
+            aguardaRegistro(executionId, enviou ? "COMPLETED" : "STOPPED");
+            Map<String, Object> variaveis = stateManager.loadState(executionId).getVariables();
+            if (enviou) {
+                assertThat(variaveis).containsKey("pro").containsEntry(ExecutionKeys.APPROVAL_DECIDED_BY, "ana.cliente");
+            } else {
+                assertThat(variaveis).doesNotContainKey("pro").containsEntry(ExecutionKeys.APPROVAL_DECIDED_BY,
+                        ApprovalQueueService.CONVERSATION_CANCELLED_DECIDER);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("formTimeoutMinutes: o prazo do nó vai ao estado durável e à conversa, e a varredura recusa por ele")
+    void prazoProprioDoFormulario() throws Exception {
+        abreConversa();
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("formTitle", "Rápido");
+        config.put("formFields", List.of(Map.of("name", "email", "type", "email")));
+        config.put("formTimeoutMinutes", 30);
+        String workflowId = salva(List.of(
+                Map.of("id", "pedido", "type", "form", "componentId", "form", "config", config,
+                        "connections", List.of(Map.of("sourceId", "pedido", "targetId", "fim"))),
+                Map.of("id", "fim", "type", "output", "componentId", "output")));
+
+        String executionId = executa(workflowId, Map.of(ExecutionKeys.CONVERSATION_ID, CONVERSA));
+        aguardaRegistro(executionId, "PAUSED");
+
+        var estado = stateManager.loadState(executionId);
+        assertThat(estado.getVariables()).containsEntry(ExecutionKeys.APPROVAL_TIMEOUT, "PT30M");
+        Instant pedido = Instant.parse(String.valueOf(estado.getVariables().get(ExecutionKeys.APPROVAL_REQUESTED_AT)));
+        assertThat(queue.deadlineOf(estado)).as("30 min, não as 24 h globais").isEqualTo(pedido.plus(Duration.ofMinutes(30)));
+        assertThat(service.getById(CONVERSA)).get().satisfies(s ->
+                assertThat(Duration.between(s.getCreatedAt(), s.getExpiresAt()))
+                        .isBetween(Duration.ofMinutes(29), Duration.ofMinutes(31)));
+
+        // Vencido pelo relógio da fila (a mesma regra do sweeper), a execução termina recusada.
+        ApprovalQueueService depois = new ApprovalQueueService(stateManager, engine, Duration.ofHours(24),
+                java.time.Clock.fixed(pedido.plus(Duration.ofMinutes(31)), java.time.ZoneOffset.UTC), null, store);
+        assertThat(depois.expireStale()).isEqualTo(1);
+        aguardaRegistro(executionId, "STOPPED");
+    }
+
+    @Test
+    @DisplayName("formTimeoutMinutes inválido recusa o fluxo antes do primeiro passo")
+    void prazoInvalidoRecusado() throws Exception {
+        abreConversa();
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("formFields", List.of(Map.of("name", "email")));
+        config.put("formTimeoutMinutes", "meia hora");
+        String workflowId = salva(List.of(
+                Map.of("id", "pedido", "type", "form", "componentId", "form", "config", config)));
+
+        Map<String, Object> record = aguardaRegistro(executa(workflowId, Map.of(ExecutionKeys.CONVERSATION_ID,
+                CONVERSA)), "FAILED");
+        assertThat(String.valueOf(record.get("error"))).contains("formTimeoutMinutes").contains("maior que zero");
+        assertThat(service.getById(CONVERSA)).isEmpty();
+    }
+
+    @Test
     @DisplayName("sem conversationId na entrada (Executar do editor, API, gatilho) o nó falha dizendo isso")
     void semConversaFalha() throws Exception {
         String workflowId = criaFluxo(camposDoDesigner());

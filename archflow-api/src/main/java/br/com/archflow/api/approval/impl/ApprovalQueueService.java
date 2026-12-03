@@ -52,6 +52,12 @@ public class ApprovalQueueService {
     /** Identidade registrada como decisor quando quem decide é o timeout. */
     static final String TIMEOUT_DECIDER = "system:timeout";
 
+    /**
+     * Identidade registrada como decisor quando a conversa que esperava o formulário de um nó {@code form} é cancelada:
+     * a execução não tem mais quem preencha o formulário e termina recusada, como no prazo.
+     */
+    public static final String CONVERSATION_CANCELLED_DECIDER = "system:conversation-cancelled";
+
     private final StateManager stateManager;
     private final FlowEngine flowEngine;
     private final Duration timeout;
@@ -196,8 +202,8 @@ public class ApprovalQueueService {
                 ? AuditAction.APPROVAL_REJECTED
                 : AuditAction.APPROVAL_APPROVED;
         if (automatica) {
-            auditTrail.record(TIMEOUT_DECIDER, TIMEOUT_DECIDER, action, "approval", requestId, true, null,
-                    detalhes);
+            // O decisor automático é o autor: o prazo (system:timeout) ou o cancelamento da conversa.
+            auditTrail.record(decidedBy, decidedBy, action, "approval", requestId, true, null, detalhes);
         } else {
             auditTrail.record(action, "approval", requestId, true, null, detalhes);
         }
@@ -672,6 +678,52 @@ public class ApprovalQueueService {
         return resolved;
     }
 
+    /**
+     * A conversa que esperava o formulário de um nó {@code form} foi cancelada: a execução parada nele é recusada pelo
+     * mesmo caminho do prazo ({@link FlowEngine#submitApproval} com {@code approved=false}, sob o lock do motor), com
+     * {@link #CONVERSATION_CANCELLED_DECIDER} como decisor e o motivo "conversa cancelada" no registro.
+     *
+     * <p>Só um portão de formulário pendente, do tenant: um nó de aprovação comum ligado à conversa por um
+     * {@code POST /suspend} manual continua com a fila de Aprovações. Idempotente — uma execução que já não espera, ou
+     * cujo pedido outro envio consumiu antes, não muda e devolve {@code false}.</p>
+     *
+     * @return {@code true} quando esta chamada recusou o pedido
+     */
+    public boolean rejectFormOfCancelledConversation(String tenantId, String flowId, String conversationId) {
+        FlowState state;
+        try {
+            state = flowId == null || flowId.isBlank() ? null : stateManager.loadState(flowId);
+        } catch (RuntimeException e) {
+            log.warn("Não foi possível ler a execução {} da conversa cancelada {}: {}", flowId, conversationId,
+                    e.getMessage());
+            return false;
+        }
+        if (state == null || !isForm(state) || !ExecutionKeys.aguardaDecisaoHumana(state)
+                || !br.com.archflow.model.tenant.DefaultTenant.orDefault(state.getTenantId())
+                        .equals(br.com.archflow.model.tenant.DefaultTenant.orDefault(tenantId))) {
+            return false;
+        }
+        String requestId = variable(state, ExecutionKeys.APPROVAL_REQUEST_ID);
+        if (requestId == null || requestId.isBlank()) {
+            return false;
+        }
+        String comment = "conversa " + conversationId + " cancelada";
+        CompletableFuture<FlowResult> run;
+        try {
+            run = flowEngine.submitApproval(flowId, requestId, false, null, CONVERSATION_CANCELLED_DECIDER, comment);
+        } catch (RuntimeException e) {
+            // Um envio concorrente já consumiu o pedido: corrida perdida, a execução segue com ele.
+            log.debug("Formulário {} da conversa cancelada {} já decidido: {}", requestId, conversationId,
+                    e.getMessage());
+            return false;
+        }
+        log.info("Formulário {} recusado: a conversa {} foi cancelada (flow={})", requestId, conversationId, flowId);
+        auditarDecisao(requestId, flowId, state.getTenantId(), "REJECTED", CONVERSATION_CANCELLED_DECIDER, comment,
+                true);
+        acompanharExecucao(flowId, requestId, false, run);
+        return true;
+    }
+
     // ── helpers ──────────────────────────────────────────────────
 
     /**
@@ -772,6 +824,10 @@ public class ApprovalQueueService {
         if (TIMEOUT_DECIDER.equals(by)) {
             return "Recusado na aprovação " + gate + ": ninguém decidiu em " + prazoLegivel(effectiveTimeout(decided))
                     + " (prazo da aprovação)";
+        }
+        if (CONVERSATION_CANCELLED_DECIDER.equals(by)) {
+            return "Formulário " + gate + " não preenchido: a conversa foi cancelada"
+                    + (comment != null && !comment.isBlank() ? " (" + comment + ")" : "");
         }
         StringBuilder motivo = new StringBuilder("Recusado na aprovação ").append(gate);
         if (by != null && !by.isBlank()) {

@@ -343,7 +343,9 @@ public class SpringConversationController {
         requireOwned(id);
         String tenantId = TenantContext.currentTenantId();
         int before = conversationService.getMessages(id).size();
-        delegate.cancel(id);
+        // Pelo serviço de retomada, e não direto no delegate: uma conversa que espera o formulário de um nó do fluxo
+        // leva junto a execução parada nele, sob o mesmo lock do envio.
+        resumeService.cancel(tenantId, id);
         // O que o cancelamento gravou (o aviso; nada num segundo cancelamento) — o serviço não devolve a
         // fala, então ela é lida da transcrição.
         List<ConversationMessage> after = conversationService.getMessages(id);

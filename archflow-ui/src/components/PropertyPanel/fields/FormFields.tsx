@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { ActionIcon, Alert, Button, Group, Paper, Select, Switch, TagsInput, Text, TextInput, Textarea } from '@mantine/core'
+import { ActionIcon, Alert, Button, Group, NumberInput, Paper, Select, Switch, TagsInput, Text, TextInput, Textarea } from '@mantine/core'
 import { IconInfoCircle, IconPlus, IconTrash } from '@tabler/icons-react'
 import { FIELD_STYLES, MONO_INPUT } from '../fieldStyles'
-import { storedText } from './helpers'
+import { getConfig, storedText } from './helpers'
 import type { FieldProps } from './FieldProps'
 import type { FlowNodeData } from '../../FlowCanvas/types'
 
@@ -114,6 +114,20 @@ export function FormFields({ nodeId, nodeData, update }: FieldProps & { nodeId: 
         onChange={e => update('formSubmitLabel', e.currentTarget.value)}
         size="xs"
         styles={FIELD_STYLES}
+      />
+      {/* Prazo próprio deste formulário; vazio = o global do servidor (archflow.approval.timeout). Minutos, como o
+          prazo do nó de aprovação. */}
+      <NumberInput
+        label={f('formTimeout')}
+        description={f('formTimeoutHint')}
+        placeholder={f('formTimeoutPlaceholder')}
+        value={getConfig<number | string>(nodeData, 'formTimeoutMinutes', '')}
+        onChange={v => update('formTimeoutMinutes', v)}
+        min={1}
+        allowNegative={false}
+        size="xs"
+        styles={FIELD_STYLES}
+        data-testid="form-timeout-input"
       />
       <div>
         <Text size="xs" fw={500}>{f('formFields')}</Text>

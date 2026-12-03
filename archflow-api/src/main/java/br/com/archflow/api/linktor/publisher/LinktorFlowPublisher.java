@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Bridges archflow flow executions to Linktor conversations: whenever
@@ -27,6 +28,13 @@ import java.util.Optional;
  * tool calls, etc.) should live in dedicated flow steps that call
  * {@link LinktorHttpClient} directly.</p>
  *
+ * <p><b>Só o que veio do Linktor.</b> {@code conversationId} também é a chave com que uma execução pertence a uma
+ * conversa do próprio archflow (o chat, o nó Formulário). Uma execução dessas terminava publicando a saída no
+ * Linktor, numa conversa que lá não existe (404 no log) — ou, pior, numa homônima. O archflow não tem uma entrada
+ * própria do Linktor: ele dispara pelo {@code POST /api/workflows/{id}/execute} com o id da conversa dele, o
+ * contrato do RCHFLW-112. Então a origem é decidida pela conversa: o id de uma conversa do archflow
+ * ({@link #isArchflowConversation}) não é do Linktor, e a execução não é publicada.</p>
+ *
  * <p>Errors are never propagated: a failed Linktor POST must not
  * break the flow's completion path. Failures are logged at
  * {@code WARN}.</p>
@@ -40,9 +48,20 @@ public class LinktorFlowPublisher implements FlowLifecycleListener {
     public static final String CTX_AUTO_PUBLISH    = "linktor.autoPublish";
 
     private final LinktorHttpClient client;
+    /** Se o id é de uma conversa do archflow — essas não vieram do Linktor. */
+    private final Predicate<String> isArchflowConversation;
 
     public LinktorFlowPublisher(LinktorHttpClient client) {
+        this(client, id -> false);
+    }
+
+    /**
+     * @param isArchflowConversation diz se o {@code conversationId} é de uma conversa do próprio archflow; a execução
+     *                               dessa conversa não veio do Linktor e não é publicada lá
+     */
+    public LinktorFlowPublisher(LinktorHttpClient client, Predicate<String> isArchflowConversation) {
         this.client = client;
+        this.isArchflowConversation = isArchflowConversation != null ? isArchflowConversation : id -> false;
     }
 
     @Override
@@ -70,6 +89,12 @@ public class LinktorFlowPublisher implements FlowLifecycleListener {
             return;
         }
 
+        if (isArchflowConversation(conversationId)) {
+            log.debug("Flow {} belongs to archflow conversation {}; not publishing to Linktor", flow.getId(),
+                    conversationId);
+            return;
+        }
+
         String text = resolveReplyText(context, result);
         if (text == null || text.isBlank()) {
             log.debug("Flow {} completed without a linktor reply text; skipping publish", flow.getId());
@@ -87,6 +112,16 @@ public class LinktorFlowPublisher implements FlowLifecycleListener {
             // Never block the flow completion on Linktor failures.
             log.warn("Failed to publish flow output to Linktor conversation={}: {}",
                     conversationId, e.getMessage());
+        }
+    }
+
+    /** Na dúvida (a consulta falhou), publica: o contrato do Linktor é o que já funcionava. */
+    private boolean isArchflowConversation(String conversationId) {
+        try {
+            return isArchflowConversation.test(conversationId);
+        } catch (RuntimeException e) {
+            log.warn("Could not tell whether conversation {} is archflow's: {}", conversationId, e.getMessage());
+            return false;
         }
     }
 
