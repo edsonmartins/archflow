@@ -56,6 +56,11 @@ COPY archflow-ui/package.json archflow-ui/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY archflow-ui/ .
+# Versão e commit que a barra lateral mostra (QA8 RCHFLW-256: era "v1.0" fixo). O release passa a tag; o
+# build da main passa só o commit.
+ARG ARCHFLOW_VERSION=
+ARG GIT_REVISION=
+ENV ARCHFLOW_VERSION=${ARCHFLOW_VERSION} GIT_REVISION=${GIT_REVISION}
 # Mais heap para o Node: com o limite padrão (~2 GB no Node 18) o vite build já estourou
 # memória uma vez no CI (heap out of memory, exit 134 — RCHFLW-19).
 ENV NODE_OPTIONS=--max-old-space-size=4096

@@ -19,11 +19,10 @@ import { StatCard } from '../components/admin/StatCard';
 import EmptyState from '../components/EmptyState';
 import { RunInputModal } from '../components/RunInputModal';
 import { toExecuteBody } from '../lib/runInput';
-import { productionRunDocument } from '../lib/runTarget';
+import { productionRunBlockedMessage, productionRunCheck } from '../lib/runTarget';
 import { usePermissions } from '../lib/permissions';
 import { notifications } from '@mantine/notifications';
-import { hasRunBlockers, runBlockers, runBlockersMessage, RUN_BLOCKED_NOTIFICATION_ID } from '../components/FlowCanvas/runReadiness';
-import { workflowDataFromDocument } from '../components/FlowCanvas/workflowSerde';
+import { hasRunBlockers, RUN_BLOCKED_NOTIFICATION_ID } from '../components/FlowCanvas/runReadiness';
 import { matchesSearch } from '../lib/searchText';
 import { workflowsNeedingAttention } from '../lib/workflowAttention';
 import { mensagemDoErro } from '../lib/errorMessage';
@@ -158,22 +157,16 @@ export default function WorkflowListPage() {
     useEffect(() => () => { notifications.hide(RUN_BLOCKED_NOTIFICATION_ID) }, []);
 
     const handleRunClick = async (id: string) => {
-        const run = await productionRunDocument(id);
+        // A mesma checagem do runWorkflow do Copilot (RCHFLW-243): uma regra só para os dois caminhos.
+        const run = await productionRunCheck(id);
         if (run) {
-            const data = workflowDataFromDocument(run.document);
-            const blockers = runBlockers(data.steps.map(s => ({
-                id: s.id, label: s.label, componentId: s.componentId, type: s.type, config: s.config,
-            })), data.connections);
             notifications.hide(RUN_BLOCKED_NOTIFICATION_ID);
-            if (hasRunBlockers(blockers)) {
+            if (hasRunBlockers(run.blockers)) {
                 notifications.show({
                     id: RUN_BLOCKED_NOTIFICATION_ID,
                     title: t('editor.notif.runBlocked'),
-                    // O que roda pela lista é a versão publicada (QA8 ED-13): sem dizer isso, o aviso citava um nó
-                    // que o editor (o rascunho) já não tinha, e nada indicava que era preciso publicar de novo.
-                    message: run.target.kind === 'published'
-                        ? `${t('workflows.runBlockedPublished', { number: run.target.number })} ${runBlockersMessage(t, blockers)}`
-                        : runBlockersMessage(t, blockers),
+                    // O que roda pela lista é a versão publicada (QA8 ED-13): o aviso diz quando o problema está nela.
+                    message: productionRunBlockedMessage(t, run.target, run.blockers),
                     styles: LONG_NOTIFICATION_STYLES,
                     color: 'red',
                     autoClose: false,

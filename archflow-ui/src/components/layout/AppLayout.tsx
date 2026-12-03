@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { rotuloDaVersao } from '../../lib/buildInfo';
 import { AppShell, Group, Badge, ActionIcon, Tooltip, Kbd } from '@mantine/core';
 import { spotlight, type SpotlightActionGroupData } from '@mantine/spotlight';
 import { HttpAgent } from '@ag-ui/client';
@@ -244,7 +245,7 @@ export default function AppLayout() {
                 <SidebarBrand
                     collapsed={navCollapsed}
                     alt={t('common.appName')}
-                    tag={<span className="af-sidebar-version">v1.0</span>}
+                    tag={<span className="af-sidebar-version">{rotuloDaVersao()}</span>}
                 />
                 <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', margin: '0 -10px', padding: '0 10px' }}>
                     {NAV_GROUPS.map((group, groupIndex) => (

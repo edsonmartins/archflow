@@ -339,6 +339,18 @@ class WorkspaceUserServiceTest {
     }
 
     @Test
+    @DisplayName("QA8 RCHFLW-251: com o link válido, o e-mail mascarado e o workspace; com o usado, nada")
+    void paraQuemEOConvite() {
+        var convite = service.invite(TENANT, "caio.silva@acme.com", "VIEWER");
+        var dica = service.invitationHint(convite.token()).orElseThrow();
+        assertThat(dica.maskedEmail()).isEqualTo("c***@acme.com");
+        assertThat(dica.tenantId()).isEqualTo(TENANT);
+        service.acceptInvitation(convite.token(), "senha-do-caio");
+        assertThat(service.invitationHint(convite.token())).isEmpty();
+        assertThat(service.invitationHint("lixo")).isEmpty();
+    }
+
+    @Test
     @DisplayName("RCHFLW-241: o estado do link sem consumi-lo — válido, usado/inválido, vencido")
     void estadoDoLink() {
         var convite = service.invite(TENANT, "caio@acme.com", "VIEWER");

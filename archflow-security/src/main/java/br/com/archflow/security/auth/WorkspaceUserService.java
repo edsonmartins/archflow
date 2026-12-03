@@ -185,6 +185,31 @@ public class WorkspaceUserService {
                 .orElse(InvitationStatus.INVALID);
     }
 
+    /**
+     * Para quem é o convite, só com o link válido (QA8 RCHFLW-251: a página de aceite não dizia o e-mail nem o
+     * workspace). Quem tem o link é o convidado: devolve o e-mail <em>mascarado</em> ({@code a***@empresa.com}) e o
+     * tenant, o bastante para reconhecer o convite sem entregar o endereço a quem só achou o link num log. Vazio com o
+     * link inválido ou vencido.
+     */
+    public java.util.Optional<InvitationHint> invitationHint(String token) {
+        if (invitationStatus(token) != InvitationStatus.VALID) {
+            return java.util.Optional.empty();
+        }
+        String userId = token.substring(0, token.indexOf(TOKEN_SEPARATOR));
+        return users.findById(userId).map(u -> new InvitationHint(maskEmail(u.getEmail()), u.getTenantId()));
+    }
+
+    /** E-mail mascarado e tenant do convite (ver {@link #invitationHint}). */
+    public record InvitationHint(String maskedEmail, String tenantId) {}
+
+    /** {@code joao.silva@empresa.com} → {@code j***@empresa.com}; sem "@", nulo. */
+    static String maskEmail(String email) {
+        if (email == null) return null;
+        int at = email.indexOf('@');
+        if (at <= 0) return null;
+        return email.charAt(0) + "***" + email.substring(at);
+    }
+
     public User acceptInvitation(String token, String password) {
         int separator = token == null ? -1 : token.indexOf(TOKEN_SEPARATOR);
         if (separator <= 0 || separator == token.length() - 1) {

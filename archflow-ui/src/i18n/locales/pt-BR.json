@@ -17,7 +17,9 @@
         "haveAccount": "Já tenho acesso",
         "backToLogin": "Voltar ao login",
         "missingToken": "Este link de convite está incompleto. Peça ao administrador um link novo.",
-        "failed": "Não foi possível aceitar o convite"
+        "failed": "Não foi possível aceitar o convite",
+        "target": "Convite para {{email}}.",
+        "targetWithWorkspace": "Convite para {{email}} no workspace {{workspace}}."
     },
     "workspaceUserErrors": {
         "BODY_REQUIRED": "A requisição chegou sem dados. Recarregue a página e tente de novo.",
@@ -202,7 +204,8 @@
             "docxUnreadable": "Não foi possível ler o texto do DOCX.",
             "noText": "O documento não tem texto.",
             "tooManyCharacters": "O documento passa do limite de {{max}} caracteres.",
-            "tooManyPages": "O PDF passa do limite de {{max}} páginas."
+            "tooManyPages": "O PDF passa do limite de {{max}} páginas.",
+            "embeddingFailed": "O provedor de embeddings não respondeu ou recusou a chamada (chave, cota ou rede). Tente reindexar o documento mais tarde."
         },
         "viewContent": "Ver conteúdo",
         "contentTitle": "Conteúdo indexado — {{name}}",
@@ -610,7 +613,9 @@
             "casesWithoutEdge": "Em {{node}}, os casos {{cases}} não têm aresta: um valor num deles termina o fluxo sem resposta.",
             "doneGaps": "Fluxo montado sem parte do pedido",
             "gaps": "Ficou de fora por falta de integração no archflow: {{items}}.",
-            "promptTemplate": "Monte um workflow no canvas do editor para o objetivo a seguir. Se o objetivo não descreve nenhum processo (texto sem sentido, palavras soltas, nada que diga o que entra, o que fazer e o que sai), não chame nenhuma ferramenta e não monte um fluxo genérico: responda só com uma pergunta pedindo que o usuário descreva o processo; um pedido curto que descreve um processo (\"resumir e-mails\", \"triagem de chamados\") continua sendo montado. Crie cada nó com a ferramenta addNode, usando os tipos de nó disponíveis e um rótulo curto e descritivo; o addNode devolve o id do nó criado. Configure cada nó com o que o objetivo pede (prompt e modelo de um llm-chat, expressão de um condition…), no parâmetro config do addNode ou com configureNode, usando só as chaves de config listadas para o tipo do nó. Depois ligue os nós em ordem lógica com connectNodes, usando exatamente os ids devolvidos pelo addNode (nunca invente ids). Para corrigir um nó que você criou ou uma ligação errada, use removeNode/removeEdge em vez de criar outro nó; não remova nós que já estavam no fluxo, a menos que o objetivo peça (o usuário terá de confirmar). Para classificar e ramificar, use um nó decision com provider llm (o LLM da plataforma; sem model, herda o padrão) e uma pergunta cuja RESPOSTA é o critério do ramo (noul para sim/não, choice com a opção), e ramifique pela resposta com um condition ou switch logo depois dele, como nos exemplos das regras de ramificação do contexto: o route do decision mede a confiança da resposta, não diz a categoria. A expressão de um condition ou switch lê a saída de um nó anterior pelo id dele (${id.campo}), nunca uma palavra solta — uma expressão ou config recusada pela ferramenta deve ser corrigida, não deixada para trás. Para pôr um nó antes de outro já existente, use addNode com insertBefore. O fluxo que você monta é o que está aberto no editor: comece pelo addNode, sem createFlow. Vários casos de um switch podem ir para o mesmo nó (uma aresta por caso, cada uma com o seu branch); o ramo default, onde cai a decisão que falhou, vai só para o humano. A aprovação não é o fim do fluxo: aprovar retoma a execução no nó seguinte, então ligue a aprovação ao passo que responde ao cliente (um llm-chat com userMessage ${<id da Entrada>}) — sem ele o pedido aprovado nunca recebe resposta. Cada ramo leva a um único nó: para mudar um ramo de destino, remova antes a aresta dele com removeEdge passando o branch. O systemPrompt e os textos da aprovação vão como estão escritos, nunca resolvem ${...}: ponha as referências no userMessage do llm-chat (ou no state do decision). No knowledgeBaseId use o id de uma base de conhecimento listada no contexto; se nenhuma serve ou o objetivo não diz qual, pergunte ao usuário em vez de inventar. Um llm-chat só gera texto e um output só devolve o resultado: se o objetivo pede um efeito que nenhum tipo de nó disponível faz (enviar e-mail, registrar num CRM como o Salesforce, chamar outro sistema), não monte um nó que finja fazê-lo — deixe o passo de fora, registre-o com a ferramenta reportGap (uma chamada por integração que faltar) e diga no resumo que essa integração não está disponível. Ao terminar, responda com um resumo curto do que ficou no canvas, sem afirmar o que nenhum nó faz e sem dizer que já estava no canvas um nó que você criou nesta conversa. Objetivo: {{goal}}"
+            "promptTemplate": "Monte um workflow no canvas do editor para o objetivo a seguir. Se o objetivo não descreve nenhum processo (texto sem sentido, palavras soltas, nada que diga o que entra, o que fazer e o que sai), não chame nenhuma ferramenta e não monte um fluxo genérico: responda só com uma pergunta pedindo que o usuário descreva o processo; um pedido curto que descreve um processo (\"resumir e-mails\", \"triagem de chamados\") continua sendo montado. Crie cada nó com a ferramenta addNode, usando os tipos de nó disponíveis e um rótulo curto e descritivo; o addNode devolve o id do nó criado. Configure cada nó com o que o objetivo pede (prompt e modelo de um llm-chat, expressão de um condition…), no parâmetro config do addNode ou com configureNode, usando só as chaves de config listadas para o tipo do nó. Depois ligue os nós em ordem lógica com connectNodes, usando exatamente os ids devolvidos pelo addNode (nunca invente ids). Para corrigir um nó que você criou ou uma ligação errada, use removeNode/removeEdge em vez de criar outro nó; não remova nós que já estavam no fluxo, a menos que o objetivo peça (o usuário terá de confirmar). Para classificar e ramificar, use um nó decision com provider llm (o LLM da plataforma; sem model, herda o padrão) e uma pergunta cuja RESPOSTA é o critério do ramo (noul para sim/não, choice com a opção), e ramifique pela resposta com um condition ou switch logo depois dele, como nos exemplos das regras de ramificação do contexto: o route do decision mede a confiança da resposta, não diz a categoria. A expressão de um condition ou switch lê a saída de um nó anterior pelo id dele (${id.campo}), nunca uma palavra solta — uma expressão ou config recusada pela ferramenta deve ser corrigida, não deixada para trás. Para pôr um nó antes de outro já existente, use addNode com insertBefore. O fluxo que você monta é o que está aberto no editor: comece pelo addNode, sem createFlow. Vários casos de um switch podem ir para o mesmo nó (uma aresta por caso, cada uma com o seu branch); o ramo default, onde cai a decisão que falhou, vai só para o humano. A aprovação não é o fim do fluxo: aprovar retoma a execução no nó seguinte, então ligue a aprovação ao passo que responde ao cliente (um llm-chat com userMessage ${<id da Entrada>}) — sem ele o pedido aprovado nunca recebe resposta. Cada ramo leva a um único nó: para mudar um ramo de destino, remova antes a aresta dele com removeEdge passando o branch. O systemPrompt e os textos da aprovação vão como estão escritos, nunca resolvem ${...}: ponha as referências no userMessage do llm-chat (ou no state do decision). No knowledgeBaseId use o id de uma base de conhecimento listada no contexto; se nenhuma serve ou o objetivo não diz qual, pergunte ao usuário em vez de inventar. Um llm-chat só gera texto e um output só devolve o resultado: se o objetivo pede um efeito que nenhum tipo de nó disponível faz (enviar e-mail, registrar num CRM como o Salesforce, chamar outro sistema), não monte um nó que finja fazê-lo — deixe o passo de fora, registre-o com a ferramenta reportGap (uma chamada por integração que faltar) e diga no resumo que essa integração não está disponível. Ao terminar, responda com um resumo curto do que ficou no canvas, sem afirmar o que nenhum nó faz e sem dizer que já estava no canvas um nó que você criou nesta conversa. Objetivo: {{goal}}",
+            "doneNoEdges": "Fluxo montado sem ligações",
+            "doneNoEdgesMsg": "Os nós vão rodar um depois do outro, na ordem em que foram criados. Ligue-os no canvas se o fluxo precisa de ramos ou de outra ordem."
         },
         "properties": {
             "title": "Propriedades",
@@ -1060,7 +1065,8 @@
             "TRIGGER_BODY_INVALID": "O payload deve ser um objeto JSON válido.",
             "TRIGGER_CONFLICT": "Outra pessoa alterou este gatilho enquanto você editava, e nada foi salvo. Feche e abra o gatilho de novo para editar a versão atual.",
             "TRIGGER_FIELD_TOO_LONG": "Um dos campos passou do tamanho máximo: nome, cron e agente vão até 255 caracteres; o tenant, até 128. Nada foi salvo."
-        }
+        },
+        "fireFailedReason": "O gatilho não conseguiu iniciar a execução: {{reason}}"
     },
     "admin": {
         "layout": {
@@ -1226,7 +1232,8 @@
                     "justNow": "agora",
                     "minutesAgo": "há {{n}}min",
                     "hoursAgo": "há {{n}}h"
-                }
+                },
+                "statusOk": "Concluída"
             },
             "traceDetail": {
                 "notFoundTitle": "Trace indisponível",

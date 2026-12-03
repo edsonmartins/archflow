@@ -189,7 +189,9 @@ export default function KnowledgeBasesPage() {
                     color: job.status === 'SUCCEEDED' ? 'green' : 'red',
                     title: t(job.status === 'SUCCEEDED'
                         ? 'knowledge.ingestionComplete' : 'knowledge.ingestionFailed'),
-                    message: job.error ? erroDoDocumento(job.error, t) : job.message || undefined,
+                    // No sucesso o job.message é o status cru do servidor ("Completed"): o título já diz (QA8).
+                    message: job.error ? erroDoDocumento(job.error, t)
+                        : job.status === 'SUCCEEDED' ? undefined : job.message || undefined,
                 }))
             }
         }, 1500)
@@ -718,4 +720,6 @@ const ERROS_FIXOS: Record<string, string> = {
     'Could not extract text from PDF': 'pdfUnreadable',
     'Could not extract text from DOCX': 'docxUnreadable',
     'Document contains no text': 'noText',
+    // O provedor de embeddings recusou ou não respondeu (chave, cota, rede) — QA8 KN.
+    'Embedding provider request failed': 'embeddingFailed',
 }

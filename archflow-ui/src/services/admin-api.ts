@@ -153,11 +153,23 @@ export function invitationLink(token: string, origin: string = window.location.o
  * ainda não tem login.
  */
 /** Se o link de convite ainda serve, sem consumi-lo (RCHFLW-241). Rota pública, como o aceite. */
-export async function invitationStatus(token: string): Promise<'VALID' | 'INVALID' | 'EXPIRED'> {
+export type InvitationStatus = {
+  status: 'VALID' | 'INVALID' | 'EXPIRED'
+  /** Com o link válido: e-mail mascarado (a***@empresa.com) e o workspace do convite (QA8 RCHFLW-251). */
+  email?: string
+  workspace?: string
+}
+
+export async function invitationStatus(token: string): Promise<InvitationStatus> {
   const res = await fetchOuFalhaDeRede(`${API_BASE}/auth/invitations/status?token=${encodeURIComponent(token)}`)
   if (!res.ok) throw await errorFrom(res)
-  const body = await res.json() as { status?: string }
-  return body.status === 'VALID' || body.status === 'EXPIRED' ? body.status : 'INVALID'
+  const body = await res.json() as { status?: string; email?: string; workspace?: string }
+  const status = body.status === 'VALID' || body.status === 'EXPIRED' ? body.status : 'INVALID'
+  return {
+    status,
+    ...(typeof body.email === 'string' && body.email ? { email: body.email } : {}),
+    ...(typeof body.workspace === 'string' && body.workspace ? { workspace: body.workspace } : {}),
+  }
 }
 
 export async function acceptInvitation(token: string, password: string): Promise<{ username: string }> {
