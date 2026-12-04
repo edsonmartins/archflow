@@ -1973,6 +1973,13 @@
             "sales": "Assistente de vendas",
             "general": "Assistente geral"
         },
+        "personas": {
+            "order_tracking": "Acompanhamento de pedidos",
+            "customer_support": "Atendimento ao cliente",
+            "product_recommendation": "Recomendação de produtos",
+            "code_review": "Revisão de código",
+            "data_analysis": "Análise de dados"
+        },
         "errors": {
             "micDenied": "Permissão do microfone negada. Libere o microfone para este site nas configurações do navegador.",
             "micNotFound": "Nenhum microfone encontrado neste dispositivo.",

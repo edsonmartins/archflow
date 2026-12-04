@@ -1973,6 +1973,13 @@
             "sales": "Sales assistant",
             "general": "General assistant"
         },
+        "personas": {
+            "order_tracking": "Order Tracking",
+            "customer_support": "Customer Support",
+            "product_recommendation": "Product Recommendation",
+            "code_review": "Code Review",
+            "data_analysis": "Data Analysis"
+        },
         "errors": {
             "micDenied": "Microphone permission denied. Allow the microphone for this site in the browser settings.",
             "micNotFound": "No microphone found on this device.",
