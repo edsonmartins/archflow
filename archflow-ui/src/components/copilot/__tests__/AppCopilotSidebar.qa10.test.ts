@@ -4,10 +4,12 @@
  * <ul>
  *   <li>CP-01: com a lista de fluxos carregando, o modelo respondia "Você tem 0 fluxos" (1 vez em 3), apesar da regra
  *       "not loaded" no contexto. A caixa de mensagem não envia enquanto a lista carrega.</li>
+ *   <li>CP-08: a resposta mostrava "…página de Fluxos / Workflows [blocked]…": o link relativo solto que o modelo
+ *       escreve é bloqueado pelo sanitizador do Markdown. Esses links viram só o texto.</li>
  * </ul>
  *
  * <p>A biblioteca é um dublê (o índice do v2 importa um .css que o Node do vitest não carrega): o que se prova é o que o
- * app entrega a ela no slot {@code input}.</p>
+ * app entrega a ela nos slots {@code input} e {@code messageView}.</p>
  *
  * <p>Arquivo .ts (createElement em vez de JSX) porque o vitest.config só inclui *.test.ts.</p>
  */
@@ -19,18 +21,22 @@ import { createRoot, type Root } from 'react-dom/client'
 const lib = vi.hoisted(() => ({
   sidebar: [] as Record<string, unknown>[],
   input: [] as Record<string, unknown>[],
+  markdown: [] as Record<string, unknown>[],
 }))
 
 vi.mock('@copilotkit/react-core/v2', () => ({
   CopilotSidebar: (props: Record<string, unknown>) => { lib.sidebar.push(props); return null },
   CopilotModalHeader: Object.assign(() => null, { Title: () => null, CloseButton: () => null, DrawerLauncher: () => null }),
   CopilotChatInput: (props: Record<string, unknown>) => { lib.input.push(props); return null },
+  CopilotChatAssistantMessage: {
+    MarkdownRenderer: (props: Record<string, unknown>) => { lib.markdown.push(props); return null },
+  },
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),
 }))
 
-import AppCopilotSidebar from '../AppCopilotSidebar'
+import AppCopilotSidebar, { withoutBlockedChatLinks } from '../AppCopilotSidebar'
 import { useWorkflowStore } from '../../../stores/workflow-store'
 
 const roots: Root[] = []
@@ -55,7 +61,7 @@ async function slot<P>(pick: (props: Record<string, unknown>) => unknown, props:
 
 beforeEach(() => {
   entrarComo('ADMIN')
-  lib.sidebar = []; lib.input = []
+  lib.sidebar = []; lib.input = []; lib.markdown = []
   ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
 })
 
@@ -93,5 +99,36 @@ describe('caixa de mensagem com a lista de fluxos carregando (RCHFLW-284 CP-01)'
     await mount(h(AppCopilotSidebar))
     await mount(h(AppCopilotSidebar))
     expect(lib.sidebar[0].input).toBe(lib.sidebar[1].input)
+    expect(lib.sidebar[0].messageView).toBe(lib.sidebar[1].messageView)
+  })
+})
+
+describe('links que o chat bloquearia (RCHFLW-284 CP-08)', () => {
+  it('a resposta chega ao renderizador da biblioteca sem o link relativo solto', async () => {
+    await slot(p => (p.messageView as { assistantMessage: { markdownRenderer: unknown } })
+      .assistantMessage.markdownRenderer, {
+      content: 'Confira na página de [Fluxos / Workflows](workflows) ou em [Execuções](/executions).',
+      className: 'x',
+    })
+
+    expect(lib.markdown.at(-1)).toEqual({
+      content: 'Confira na página de Fluxos / Workflows ou em [Execuções](/executions).',
+      className: 'x',
+    })
+  })
+
+  it('só o destino que o sanitizador bloqueia vira texto', () => {
+    // Bloqueados pelo rehype-harden do Streamdown: relativo solto e vazio.
+    expect(withoutBlockedChatLinks('[Fluxos](workflows)')).toBe('Fluxos')
+    expect(withoutBlockedChatLinks('[a execução](executions/exec-1 "abrir")')).toBe('a execução')
+    expect(withoutBlockedChatLinks('[aqui]()')).toBe('aqui')
+    // Passam: esquema, raiz, relativo com ./ e âncora.
+    for (const ok of ['[s](https://archflow.dev)', '[m](mailto:a@b.c)', '[r](/workflows)', '[p](./x)', '[h](#topo)']) {
+      expect(withoutBlockedChatLinks(ok)).toBe(ok)
+    }
+    // Esquema perigoso continua com a marca do sanitizador; imagem e código não são mexidos.
+    expect(withoutBlockedChatLinks('[x](javascript:alert(1))')).toBe('[x](javascript:alert(1))')
+    expect(withoutBlockedChatLinks('![logo](logo.png)')).toBe('![logo](logo.png)')
+    expect(withoutBlockedChatLinks('use `[a](b)` e\n```\n[c](d)\n```')).toBe('use `[a](b)` e\n```\n[c](d)\n```')
   })
 })

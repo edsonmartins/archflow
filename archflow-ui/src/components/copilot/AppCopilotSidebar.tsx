@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import {
+    CopilotChatAssistantMessage,
     CopilotChatInput,
     CopilotModalHeader,
     CopilotSidebar,
@@ -104,6 +105,38 @@ function WorkflowsAwareInputView(props: CopilotChatInputProps) {
 const WorkflowsAwareInput = Object.assign(WorkflowsAwareInputView, CopilotChatInput);
 
 /**
+ * O destino de um link do Markdown que o chat mostra como link. O Streamdown passa os links pelo rehype-harden, sem
+ * origem padrão: com esquema ("https:", "mailto:"…), com "/", "./", "../" ou "#" o link fica; o relativo solto
+ * ("workflows", "executions/exec-1") ou vazio é trocado pelo texto com "[blocked]" ao lado.
+ */
+const CHAT_LINK_TARGET = /^(?:[a-z][a-z0-9+.-]*:|\/|\.{1,2}\/|#)/i;
+const MARKDOWN_LINK = /(?<!!)\[([^\]\n]*)\]\(\s*<?([^\s)>]*)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
+
+/**
+ * O Markdown da resposta sem os links que o chat bloquearia (RCHFLW-284): o modelo escrevia "[Fluxos / Workflows]
+ * (workflows)" e o usuário lia "…página de Fluxos / Workflows [blocked]…". Esses links viram só o texto; os demais
+ * (e o que tem esquema perigoso, que o sanitizador continua marcando) ficam como vieram. Código (bloco ou `inline`)
+ * não é mexido.
+ */
+export function withoutBlockedChatLinks(markdown: string): string {
+    return markdown
+        .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/)
+        .map((part, i) => (i % 2 === 1 ? part : part.replace(MARKDOWN_LINK, (link, text: string, href: string) =>
+            (CHAT_LINK_TARGET.test(href) ? link : text))))
+        .join('');
+}
+
+type ChatMarkdownProps = ComponentProps<typeof CopilotChatAssistantMessage.MarkdownRenderer>;
+
+/** O renderizador de Markdown da própria biblioteca, com o texto já sem os links que ela bloquearia. */
+function ChatMarkdown({ content, ...props }: ChatMarkdownProps) {
+    return <CopilotChatAssistantMessage.MarkdownRenderer {...props} content={withoutBlockedChatLinks(content ?? '')} />;
+}
+
+// Identidade estável, como os outros slots: um objeto novo a cada render refaria a lista de mensagens.
+const MESSAGE_VIEW = { assistantMessage: { markdownRenderer: ChatMarkdown } };
+
+/**
  * A barra lateral do copilot montada no layout, com os rótulos no idioma atual da interface.
  *
  * <p>Só para quem tem {@code workflow:execute}: cada mensagem é um {@code POST /ag-ui/agent}, que o servidor
@@ -123,6 +156,7 @@ export default function AppCopilotSidebar() {
             labels={labels}
             header={TranslatedHeader}
             input={WorkflowsAwareInput}
+            messageView={MESSAGE_VIEW}
         />
     );
 }
