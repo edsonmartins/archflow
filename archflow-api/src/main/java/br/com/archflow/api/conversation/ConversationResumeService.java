@@ -8,6 +8,7 @@ import br.com.archflow.api.approval.impl.ApprovalQueueService;
 import br.com.archflow.api.conversation.dto.ConversationResponse;
 import br.com.archflow.api.conversation.dto.ResumeRequest;
 import br.com.archflow.api.flow.ConversationForms;
+import br.com.archflow.api.flow.ErroDoProvedorLegivel;
 import br.com.archflow.api.web.conversation.SpringConversationController;
 import br.com.archflow.api.web.workflow.WorkflowRuntimeStore;
 import br.com.archflow.conversation.domain.Conversation;
@@ -429,21 +430,28 @@ public class ConversationResumeService implements ConversationForms {
 
     /**
      * A razão da falha, não o invólucro: o motor embrulha a exceção ({@code CompletionException} →
-     * {@code FlowEngineException("Error executing flow: …")}) — a mesma regra do registro da execução.
+     * {@code FlowEngineException("Error executing flow: …")}) — a mesma regra do registro da execução. Em frase
+     * legível, como os erros do resultado ({@link #errorsOf}).
      */
     private static String rootMessage(Throwable t) {
         Throwable cause = t;
         while (cause.getCause() != null && cause.getCause() != cause) {
             cause = cause.getCause();
         }
-        return messageOf(cause);
+        return ErroDoProvedorLegivel.paraUsuario(messageOf(cause));
     }
 
+    /**
+     * Os erros do resultado, para o chat. O de um passo de LLM é o corpo HTTP do provedor, com o {@code user_id} da
+     * conta OpenRouter da plataforma: o chat o mostrava cru, como o banner do trace (RCHFLW-298); sai na frase legível
+     * do registro da execução ({@link ErroDoProvedorLegivel}).
+     */
     private static String errorsOf(List<ExecutionError> errors) {
         if (errors == null || errors.isEmpty()) {
             return "";
         }
         return ": " + errors.stream().map(ExecutionError::message).filter(Objects::nonNull)
+                .map(ErroDoProvedorLegivel::paraUsuario)
                 .collect(Collectors.joining("; "));
     }
 
