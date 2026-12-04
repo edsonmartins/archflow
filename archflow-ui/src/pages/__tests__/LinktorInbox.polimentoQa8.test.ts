@@ -115,6 +115,15 @@ describe('Inbox do Linktor — polimento QA8', () => {
         expect(ui.queryByTestId('linktor-inbox-error')).toBeNull()
     })
 
+    it('reteste QA10: chave com caractere que não vai num cabeçalho HTTP — frase traduzida, sem repetir a chave', async () => {
+        falha = { status: 503, corpo: { error: 'Linktor API key or access token has characters that cannot be sent in an HTTP header',
+            code: 'LINKTOR_BAD_CREDENTIAL' } }
+        const ui = await montar()
+        await waitFor(() => ui.getByTestId('linktor-inbox-error'))
+        expect(ui.getByText('linktor.inbox.errors.badCredential')).toBeTruthy()
+        expect(ui.queryByText(/cannot be sent/)).toBeNull()
+    })
+
     it('integração desligada é reconhecida pelo código, sem depender da frase', async () => {
         falha = { status: 503, corpo: { error: 'qualquer frase', code: 'LINKTOR_DISABLED' } }
         const ui = await montar()

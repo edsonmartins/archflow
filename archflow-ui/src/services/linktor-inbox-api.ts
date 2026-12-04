@@ -214,7 +214,8 @@ export function linktorDesligado(erro: unknown): boolean {
     return /disabled/i.test(mensagemDoErro(erro))
 }
 
-/** O `code` da resposta de erro do proxy do Linktor (`LINKTOR_DISABLED`, `LINKTOR_NOT_CONFIGURED`, `LINKTOR_UNREACHABLE`). */
+/** O `code` da resposta de erro do proxy do Linktor (`LINKTOR_DISABLED`, `LINKTOR_NOT_CONFIGURED`, `LINKTOR_UNREACHABLE`,
+ * `LINKTOR_BAD_CREDENTIAL`). */
 function codigoDoErro(erro: unknown): string | undefined {
     const codigo = erro instanceof ApiError ? erro.details?.code : undefined
     return typeof codigo === 'string' ? codigo : undefined
@@ -229,6 +230,8 @@ export function mensagemDoErroDoLinktor(erro: unknown): string {
     const codigo = codigoDoErro(erro)
     if (codigo === 'LINKTOR_NOT_CONFIGURED') return i18n.t('linktor.inbox.errors.notConfigured')
     if (codigo === 'LINKTOR_UNREACHABLE') return i18n.t('linktor.inbox.errors.unreachable')
+    // Chave/token com caractere que não cabe num cabeçalho HTTP: a frase do cliente HTTP repetia o segredo (QA10).
+    if (codigo === 'LINKTOR_BAD_CREDENTIAL') return i18n.t('linktor.inbox.errors.badCredential')
     const status = statusDoLinktor(erro)
     if (status === 401) return i18n.t('linktor.inbox.errors.unauthorized')
     if (status === 403) return i18n.t('linktor.inbox.errors.forbidden')

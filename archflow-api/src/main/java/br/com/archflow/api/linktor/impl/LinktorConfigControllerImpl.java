@@ -91,11 +91,13 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
         String tenantId = TenantContext.currentTenantId();
         LinktorConfigDto next = byTenant.compute(tenantId, (k, prev) -> {
             LinktorConfigDto previous = prev != null ? prev : initial;
+            String apiKey      = preserveIfMasked(incoming.apiKey(),      previous.apiKey());
+            String accessToken = preserveIfMasked(incoming.accessToken(), previous.accessToken());
             return new LinktorConfigDto(
                     incoming.enabled(),
                     urlBase,
-                    preserveIfMasked(incoming.apiKey(),      previous.apiKey()),
-                    preserveIfMasked(incoming.accessToken(), previous.accessToken()),
+                    apiKey,
+                    accessToken,
                     incoming.mcpCommand(),
                     incoming.timeoutSeconds());
         });
@@ -137,8 +139,11 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
     private static String preserveIfMasked(String incoming, String previous) {
         if (incoming == null) return previous;
         if (incoming.isBlank()) return "";
-        if (LinktorConfigDto.isMaskOf(incoming, previous)) return previous;
-        return incoming;
+        // Sem os espaços das pontas, como a URL base: a chave colada com uma quebra de linha no fim não é outra
+        // chave, e o cabeçalho HTTP não a aceitaria (reteste QA10).
+        String valor = incoming.trim();
+        if (LinktorConfigDto.isMaskOf(valor, previous)) return previous;
+        return valor;
     }
 
     /**

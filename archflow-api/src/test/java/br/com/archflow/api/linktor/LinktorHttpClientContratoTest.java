@@ -109,4 +109,18 @@ class LinktorHttpClientContratoTest {
 
         assertThat(conversa).containsEntry("status", "open").doesNotContainKey("success");
     }
+
+    @Test
+    @DisplayName("reteste QA10: chave com caractere fora do cabeçalho HTTP vira LINKTOR_BAD_CREDENTIAL, sem repetir a chave")
+    void chaveComCaractereInvalido() {
+        LinktorHttpClient comChaveRuim = new LinktorHttpClient(new br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl(
+                new br.com.archflow.api.linktor.dto.LinktorConfigDto(true, linktor.baseUrl(), "abcd\u2026wxyz", "", "", 5)));
+
+        assertThatThrownBy(() -> comChaveRuim.listConversations(25, 0))
+                .isInstanceOfSatisfying(LinktorIndisponivelException.class, e -> {
+                    assertThat(e.codigo()).isEqualTo(LinktorIndisponivelException.CREDENCIAL_INVALIDA);
+                    assertThat(e.getMessage()).doesNotContain("abcd").doesNotContain("wxyz");
+                });
+        assertThat(linktor.recebidas()).isEmpty();
+    }
 }

@@ -217,10 +217,16 @@ public class LinktorHttpClient {
                 .timeout(Duration.ofSeconds(cfg.timeoutSeconds()))
                 .header("Accept", "application/json");
 
-        if (cfg.accessToken() != null && !cfg.accessToken().isBlank()) {
-            req.header("Authorization", "Bearer " + cfg.accessToken());
-        } else if (cfg.apiKey() != null && !cfg.apiKey().isBlank()) {
-            req.header("X-API-Key", cfg.apiKey());
+        try {
+            if (cfg.accessToken() != null && !cfg.accessToken().isBlank()) {
+                req.header("Authorization", "Bearer " + cfg.accessToken());
+            } else if (cfg.apiKey() != null && !cfg.apiKey().isBlank()) {
+                req.header("X-API-Key", cfg.apiKey());
+            }
+        } catch (IllegalArgumentException e) {
+            // "invalid header value: \"<segredo>\"": a mensagem original repete a chave — não vai adiante.
+            throw new LinktorIndisponivelException(LinktorIndisponivelException.CREDENCIAL_INVALIDA,
+                    "Linktor API key or access token has characters that cannot be sent in an HTTP header");
         }
 
         HttpRequest.BodyPublisher publisher = BodyPublishers.noBody();

@@ -1,7 +1,8 @@
 package br.com.archflow.api.linktor;
 
 /**
- * A integração com o Linktor não está pronta neste tenant: desligada ou sem URL base.
+ * A integração com o Linktor não está pronta neste tenant: desligada, sem URL base ou com uma credencial que não
+ * pode ser enviada.
  *
  * <p>Continua sendo uma {@link IllegalStateException} (quem já a tratava não muda). O {@link #codigo()} vai na
  * resposta do Inbox para a tela traduzir a situação — antes ela mostrava a frase em inglês e descobria o
@@ -13,6 +14,12 @@ public class LinktorIndisponivelException extends IllegalStateException {
     public static final String DESLIGADO = "LINKTOR_DISABLED";
     /** Ligada, mas sem URL base. */
     public static final String SEM_URL = "LINKTOR_NOT_CONFIGURED";
+    /**
+     * A chave ou o token têm caractere que não cabe num cabeçalho HTTP ("…", acento, espaço no meio). O cliente HTTP
+     * recusava com "invalid header value: \"<o valor>\"", em inglês e repetindo o segredo na tela (reteste QA10 do
+     * RCHFLW-255, passo 6). A frase desta exceção nunca traz o valor.
+     */
+    public static final String CREDENCIAL_INVALIDA = "LINKTOR_BAD_CREDENTIAL";
 
     private final String codigo;
 
@@ -21,7 +28,7 @@ public class LinktorIndisponivelException extends IllegalStateException {
         this.codigo = codigo;
     }
 
-    /** {@link #DESLIGADO} ou {@link #SEM_URL}. */
+    /** {@link #DESLIGADO}, {@link #SEM_URL} ou {@link #CREDENCIAL_INVALIDA}. */
     public String codigo() {
         return codigo;
     }

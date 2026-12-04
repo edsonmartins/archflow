@@ -205,4 +205,15 @@ class LinktorConfigSaveTest {
         assertThat(controller.rawSnapshot().apiKey()).isEqualTo("qa2-fake-linktor-key-123456");
         assertThat(controller.rawSnapshot().timeoutSeconds()).isEqualTo(60);
     }
+
+    @Test
+    @DisplayName("reteste QA10: chave colada com espaço ou quebra de linha nas pontas é gravada aparada")
+    void segredoAparado() throws Exception {
+        mvc = build(new LinktorConfigDto(true, "http://localhost:8081/api/v1", "", "", "", 30));
+
+        ObjectNode body = getConfig();
+        body.put("apiKey", "  qa10-fake-key-abc123\n");
+        assertThat(putConfig(body).getResponse().getStatus()).isEqualTo(200);
+        assertThat(controller.rawSnapshot().apiKey()).isEqualTo("qa10-fake-key-abc123");
+    }
 }
