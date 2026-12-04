@@ -38,7 +38,7 @@ import YamlEditor            from '../components/CodeEditor/YamlEditor'
 import { useFlowStore }      from '../components/FlowCanvas/store/useFlowStore'
 import { useWorkflowStore }  from '../stores/workflow-store'
 import { workflowYamlApi }   from '../services/workflow-yaml-api'
-import type { FlowNodeData, WorkflowData } from '../components/FlowCanvas/types'
+import type { FlowNodeData, NodeExecutionState, WorkflowData } from '../components/FlowCanvas/types'
 import { canvasToDocumentSteps, workflowDataFromDocument } from '../components/FlowCanvas/workflowSerde'
 import { hasRunBlockers, runBlockers, runBlockersMessage, RUN_BLOCKED_NOTIFICATION_ID } from '../components/FlowCanvas/runReadiness'
 import { referencedInputFields } from '../components/FlowCanvas/controlExpressions'
@@ -176,6 +176,18 @@ function runErrorMessage(message: unknown, t: (key: string) => string): string {
   if (typeof message !== 'string' || !message) return t('editor.notif.execFailedMsg')
   if (/^workflow not found: /.test(message)) return t('editor.notif.saveErrorNotFound')
   return message
+}
+
+/**
+ * O motivo de um run que terminou FAILED (RCHFLW-302): os erros que o servidor mandou nos STEP_FINISHED dos passos que
+ * falharam — já na frase legível, a mesma do registro da execução —, sem repetir e unidos por "; ", como o resumo de
+ * erro do registro (WorkflowRuntimeStore.failureSummary). Vazio quando nenhum passo trouxe erro.
+ */
+function failedStepsReason(state: Record<string, NodeExecutionState>): string {
+  const erros = Object.values(state)
+    .filter(s => s.status === 'error' && typeof s.error === 'string' && s.error.trim() !== '')
+    .map(s => s.error!.trim())
+  return [...new Set(erros)].join('; ')
 }
 
 /** O PUT foi recusado porque o fluxo mudou no servidor desde que o editor o leu (RCHFLW-125). */
@@ -763,6 +775,23 @@ export function WorkflowEditor() {
           unknown:   { title: 'execUnknown',  message: 'execUnknownMsg',  color: 'gray' },
         }[outcome]
         const status = (ev.result as { status?: unknown } | undefined)?.status
+        const motivo = outcome === 'failed' ? failedStepsReason(useFlowStore.getState().executionState) : ''
+        if (motivo) {
+          // O motivo no próprio aviso (RCHFLW-302): antes era só "O fluxo terminou com erro", que fechava sozinho em
+          // segundos, e o motivo ficava na aba Logs do nó e no detalhe da execução. Vai no lugar persistente do
+          // "Execução impedida" (mesmo id): sai no próximo Executar, ao mudar o canvas e ao sair do editor (RCHFLW-214).
+          runBlockedShownRef.current = true
+          notifications.show({
+            id:       RUN_BLOCKED_NOTIFICATION_ID,
+            title:    t('editor.notif.execFailed'),
+            message:  motivo,
+            styles:   LONG_NOTIFICATION_STYLES,
+            color:    'red',
+            autoClose: false,
+            position: EDITOR_PERSISTENT_NOTIFICATION_POSITION,
+          })
+          break
+        }
         notifications.show({
           title:   t(`editor.notif.${toast.title}`),
           message: t(`editor.notif.${toast.message}`, { status: typeof status === 'string' ? status : '?' }),

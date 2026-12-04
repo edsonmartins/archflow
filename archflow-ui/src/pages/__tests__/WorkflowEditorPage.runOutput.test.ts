@@ -191,4 +191,29 @@ describe('WorkflowEditor — saída dos nós depois do run', () => {
 
     expect(useFlowStore.getState().executionState.a).toBeUndefined()
   })
+
+  // RCHFLW-302: o run que falha mostrava só "O fluxo terminou com erro", e o aviso sumia em segundos — o motivo ficava
+  // na aba Logs do nó. Agora o aviso traz o erro que o servidor mandou e fica até o próximo Executar ou uma edição.
+  it('RUN_FINISHED FAILED: o aviso traz o motivo do passo que falhou e não fecha sozinho', async () => {
+    const { notifications } = await import('@mantine/notifications')
+    const motivo = 'O nó Formulário "Formulário" só roda dentro de uma conversa: a execução não tem \'conversationId\'.'
+    const emit = await startRun()
+    emit({ type: 'RUN_STARTED', runId: 'exec-9' })
+    emit({ type: 'STEP_FINISHED', stepId: 'a', durationMs: 12 })
+    emit({ type: 'STEP_FINISHED', stepId: 'b', status: 'STEP_FAILED', durationMs: 3, error: motivo })
+    emit({ type: 'RUN_FINISHED', result: { status: 'FAILED' } })
+
+    const aviso = vi.mocked(notifications.show).mock.calls.map(c => c[0]).at(-1)
+    expect(aviso).toMatchObject({ title: 'editor.notif.execFailed', message: motivo, color: 'red', autoClose: false })
+    expect(vi.mocked(notifications.show).mock.calls.some(c => c[0].message === 'editor.notif.execFailedMsg'))
+      .toBe(false)
+    // A leitura do registro (a aba Saída) não conta como mudança do fluxo: o aviso fica.
+    await waitFor(() => expect(useFlowStore.getState().executionState.a?.output).toEqual({ resposta: 'oi' }))
+    expect(notifications.hide).not.toHaveBeenCalledWith(aviso!.id)
+
+    // O próximo Executar tira o aviso, como o "Execução impedida".
+    vi.mocked(notifications.hide).mockClear()
+    await act(async () => { fireEvent.click(within(container).getByTestId('editor-run')) })
+    expect(notifications.hide).toHaveBeenCalledWith(aviso!.id)
+  })
 })
