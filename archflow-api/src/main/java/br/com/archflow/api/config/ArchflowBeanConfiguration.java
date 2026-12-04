@@ -783,7 +783,6 @@ public class ArchflowBeanConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public WorkflowConfigControllerImpl workflowConfigControllerImpl(
-            br.com.archflow.api.linktor.LinktorConfigController linktorConfigController,
             br.com.archflow.api.mcp.McpInspectionController mcpInspectionController,
             org.springframework.beans.factory.ObjectProvider<GlobalConfigControllerImpl> globalConfig,
             br.com.archflow.langchain4j.provider.TenantModelPolicy tenantModelPolicy,
@@ -792,18 +791,16 @@ public class ArchflowBeanConfiguration {
         // Os servidores do seletor do editor são os da inspeção (McpInspectionController.listServerNames): o Linktor
         // quando ligado em /admin/linktor para o tenant da requisição — sem restart — e os de archflow.mcp.servers.<ref>.
         // Antes a lista era só o Linktor, e o nó "MCP tool" de um fluxo com mcpServer: "vendax" abria vazio, inclusive
-        // para o ADMIN, que via esses servidores pela rota de administração (RCHFLW-267). Lida a cada pedido. Dos
-        // servidores de archflow.mcp.servers vai só o nome: a rota é de quem está autenticado (VIEWER inclusive), e o
-        // endereço e o token ficam no servidor.
+        // para o ADMIN, que via esses servidores pela rota de administração (RCHFLW-267). Lida a cada pedido. De todos
+        // vai só o nome: a rota é de quem está autenticado (VIEWER inclusive), e o editor só usa o nome. Endereço e
+        // token de archflow.mcp.servers, e o comando MCP e a URL da API do Linktor — configuração de administração
+        // que a rota /api/admin/linktor já guarda só para ADMIN —, ficam no servidor (RCHFLW-233).
         WorkflowConfigControllerImpl controller = new WorkflowConfigControllerImpl(() ->
-                mcpInspectionController.listServerNames().stream().map(nome -> {
-                    if (!br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME.equals(nome)) {
-                        return new br.com.archflow.api.workflow.dto.McpServerDto(nome, "http", null, null, 0);
-                    }
-                    var cfg = linktorConfigController.get();
-                    return new br.com.archflow.api.workflow.dto.McpServerDto(nome, "stdio", cfg.mcpCommand(),
-                            cfg.apiBaseUrl(), 0);
-                }).toList());
+                mcpInspectionController.listServerNames().stream().map(nome ->
+                        br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME.equals(nome)
+                                ? new br.com.archflow.api.workflow.dto.McpServerDto(nome, "stdio", null, null, 0)
+                                : new br.com.archflow.api.workflow.dto.McpServerDto(nome, "http", null, null, 0)
+                ).toList());
         // Seletor de modelos = catálogo ativo ∩ permitidos do tenant da requisição (RCHFLW-79). O
         // tenant é o do JWT/impersonação; "nenhum tenant" (__default__) não tem restrição — a mesma
         // regra da execução, que usa a mesma política.
