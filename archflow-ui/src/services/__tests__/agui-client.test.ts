@@ -181,6 +181,23 @@ describe('runAgUiWorkflow — Parar cancela no servidor', () => {
         expect(eventos).toEqual([])
     })
 
+    // RCHFLW-279, a variante com o id chegando sozinho: o cancelamento sai, mas a execução já tinha terminado e o
+    // servidor (cancelar idempotente) devolve 200 com o registro COMPLETED. "Cancelada" seria o mesmo defeito.
+    it('RCHFLW-279: cancelamento respondido com a execução já COMPLETED → finished, não stopped', async () => {
+        const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+            if (String(url).startsWith('/ag-ui/workflows/')) return stream([{ type: 'RUN_STARTED', runId: 'exec-1' }],
+                init?.signal)
+            return new Response(JSON.stringify({ id: 'exec-1', status: 'COMPLETED' }), { status: 200 })
+        })
+        vi.stubGlobal('fetch', fetchMock)
+        const eventos: AgUiEvent[] = []
+        const parar = runAgUiWorkflow('wf-1', {}, (e) => eventos.push(e))
+        await vi.waitFor(() => expect(eventos.map((e) => e.type)).toContain('RUN_STARTED'))
+
+        await expect(parar()).resolves.toBe('finished')
+        expect(cancelamentos(fetchMock)).toHaveLength(1)
+    })
+
     it('QA8 ED-06: Parar antes do RUN_STARTED espera o id e cancela por ele, sem repassar o evento à tela', async () => {
         const fetchMock = rede([{ type: 'RUN_STARTED', runId: 'exec-1' }])
         const eventos: AgUiEvent[] = []

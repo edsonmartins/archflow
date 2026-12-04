@@ -27,7 +27,8 @@ export interface AgUiRunInput {
  * - `finished`: o run já tinha terminado (RUN_FINISHED ou RUN_ERROR) quando o cancelamento ia sair — nada foi
  *   cancelado. Era `stopped`, e a tela dizia "A execução foi cancelada" de uma execução COMPLETED (RCHFLW-279): com a
  *   rede lenta o Parar vem antes do RUN_STARTED, o RUN_FINISHED chega junto dele durante a espera pelo id e, como a
- *   tela já saiu do "executando", ele não é repassado — quem chamou precisa dizer que a execução já tinha terminado;
+ *   tela já saiu do "executando", ele não é repassado — quem chamou precisa dizer que a execução já tinha terminado.
+ *   Também quando o cancelamento saiu, mas o servidor devolveu o registro já COMPLETED ou FAILED;
  * - `byDisconnect`: o servidor recusou por permissão (403). Executar pede `workflow:execute`, mas o
  *   `POST /api/executions/{id}/cancel` pede `execution:manage`, que só o ADMIN tem — DESIGNER e
  *   EXECUTOR caem aqui a cada Parar. A execução para mesmo assim: o stream já foi fechado e o
@@ -156,8 +157,12 @@ export function runAgUiWorkflow(
         const id = runId
         terminado = true
         try {
-            await executionApi.cancel(id)
-            return 'stopped'
+            const registro = await executionApi.cancel(id)
+            // O cancelar é idempotente: para uma execução que já terminou, o servidor responde 200 com o registro como
+            // está (RCHFLW-279). O id pode chegar sozinho, o cancelamento sair e a execução já estar COMPLETED (ou
+            // FAILED) — aí nada foi cancelado. Outro status, ou nenhum, segue como antes.
+            const status = typeof registro?.status === 'string' ? registro.status.toUpperCase() : ''
+            return status === 'COMPLETED' || status === 'FAILED' ? 'finished' : 'stopped'
         } catch (e) {
             return e instanceof ApiError && e.status === 403 ? 'byDisconnect' : 'failed'
         }
