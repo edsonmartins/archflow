@@ -33,7 +33,11 @@ const kit = vi.hoisted(() => ({
 
 vi.mock('@mantine/notifications', () => ({ notifications: notificationsMock }))
 vi.mock('../../../services/knowledge-api', () => ({ knowledgeApi: kbMock }))
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
+// initReactI18next: o i18n do app (importado abaixo) se registra com ele; a frase do NetworkError vem dessa instância.
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (k: string) => k }),
+  initReactI18next: { type: '3rdParty', init: () => {} },
+}))
 vi.mock('@copilotkit/react-core/v2', () => ({
   useAgent: (opts?: { agentId?: string }) => { kit.agentIds.push(opts?.agentId); return { agent: kit.agent } },
   useCopilotKit: () => ({
@@ -47,6 +51,9 @@ vi.mock('@copilotkit/react-core/v2', () => ({
   }),
 }))
 
+import { HttpAgent } from '@ag-ui/client'
+import i18n from '../../../i18n'  // inicializa a instância padrão do i18next, a que o NetworkError usa
+import { authFetch } from '../../../services/api'
 import { useFlowStore } from '../../FlowCanvas/store/useFlowStore'
 import { abandonCopilotGeneration } from '../generationScope'
 import CopilotGenerateBridge, {
@@ -130,6 +137,71 @@ describe('describeCopilotRunError', () => {
 
   it('erro sem mensagem vira texto genérico, nunca toast vazio', () => {
     expect(describeCopilotRunError(new Error(''), true, t).message).toBe('copilot.errors.unknown')
+  })
+})
+
+/**
+ * RCHFLW-285: o fetch do copiloto é o authFetch (AppLayout), que troca a falha de rede por um NetworkError com a frase
+ * "O servidor não respondeu" (RCHFLW-241). A regex da frase crua do navegador nunca casava com ele: o "Gerar com IA"
+ * sem rede mostrava essa frase, e não a do copiloto. Os erros aqui saem do caminho real (authFetch + HttpAgent), não
+ * de um Error feito à mão.
+ */
+describe('sem rede, o toast do copiloto diz que não há conexão (RCHFLW-285)', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** O fetch do copiloto como o AppLayout o monta, com a rede desligada. */
+  function fetchDoCopilotoSemRede(): typeof window.fetch {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    return (input, init) => authFetch(typeof input === 'string' ? input : input.toString(), init ?? undefined)
+  }
+
+  /** O erro que o HttpAgent entrega ao onRunFailed — é esse que o CopilotKit repassa à ponte. */
+  async function erroDaExecucaoSemRede(): Promise<unknown> {
+    const agent = new HttpAgent({ url: '/ag-ui/agent', fetch: fetchDoCopilotoSemRede() })
+    let falha: unknown
+    await agent.runAgent({}, { onRunFailed: ({ error }) => { falha = error } }).catch(() => undefined)
+    return falha
+  }
+
+  it('o erro que chega da execução sem rede vira a frase de sem conexão, na geração e no chat', async () => {
+    const erro = await erroDaExecucaoSemRede()
+    // O que a tela mostrava: a frase genérica do authFetch.
+    expect((erro as Error).message).toBe(i18n.t('errors.serverUnreachable'))
+
+    expect(describeCopilotRunError(erro, true, t))
+      .toEqual({ title: 'copilot.errors.generateFailed', message: 'copilot.errors.network' })
+    expect(describeCopilotRunError(erro, false, t))
+      .toEqual({ title: 'copilot.errors.runFailed', message: 'copilot.errors.network' })
+  })
+
+  it('a frase crua do navegador (queda no meio da resposta, fora do authFetch) também', () => {
+    for (const cru of ['Failed to fetch', 'NetworkError when attempting to fetch resource.', 'Load failed']) {
+      expect(describeCopilotRunError(new TypeError(cru), true, t).message).toBe('copilot.errors.network')
+    }
+  })
+
+  it('servidor que respondeu com erro continua com a frase dele', () => {
+    const http = Object.assign(new Error('HTTP 503: Service Unavailable'), { status: 503 })
+    expect(describeCopilotRunError(http, true, t).message).toBe('HTTP 503: Service Unavailable')
+    expect(describeCopilotRunError(new Error('model overloaded'), false, t).message).toBe('model overloaded')
+  })
+
+  it('"Gerar com IA" sem rede: um toast só, com a frase de sem conexão', async () => {
+    const erro = await erroDaExecucaoSemRede()
+    kit.runAgent.mockImplementation(async () => {
+      runStarted()
+      // Como o CopilotKit faz: o onRunFailed do agente e depois a falha do runAgent, com o mesmo erro.
+      emit('agent_run_failed_event', erro as Error)
+      emit('agent_run_failed', erro as Error)
+    })
+
+    await act(async () => { requestCopilotGeneration('monte um fluxo', 'toast-sem-rede') })
+
+    expect(notificationsMock.hide).toHaveBeenCalledWith('toast-sem-rede')
+    expect(notificationsMock.show).toHaveBeenCalledTimes(1)
+    expect(notificationsMock.show).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'red', title: 'copilot.errors.generateFailed', message: 'copilot.errors.network',
+    }))
   })
 })
 

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useAgent, useCopilotKit } from '@copilotkit/react-core/v2'
 import { notifications } from '@mantine/notifications'
 import { EDITOR_PERSISTENT_NOTIFICATION_POSITION } from '../../lib/editorNotifications'
+import { isNetworkError } from '../../lib/networkError'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useFlowStore } from '../FlowCanvas/store/useFlowStore'
@@ -123,10 +124,13 @@ export function describeCopilotRunError(
     t: Translate,
 ): { title: string; message: string } {
     const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
-    // Sem rede, o fetch falha com a frase do navegador em inglês ("Failed to fetch") — QA8 CP-06.
-    const detail = /^(Failed to fetch|NetworkError|Load failed|network error)/i.test(raw.trim())
-        ? t('copilot.errors.network')
-        : raw.trim() || t('copilot.errors.unknown')
+    // Sem rede (QA8 CP-06). O fetch do copiloto é o authFetch, que já troca a falha por um NetworkError com a frase
+    // genérica "O servidor não respondeu" (RCHFLW-241): a regex da frase crua do navegador nunca casava com ele, e o
+    // toast saía com essa frase (RCHFLW-285). Reconhecido pela marca, não pelo texto, que muda com o idioma. A regex
+    // fica para o que não passa pelo authFetch, como a conexão que cai no meio da leitura da resposta.
+    const offline = isNetworkError(error)
+        || /^(Failed to fetch|NetworkError|Load failed|network error)/i.test(raw.trim())
+    const detail = offline ? t('copilot.errors.network') : raw.trim() || t('copilot.errors.unknown')
     const message = API_KEY_HINT.test(detail) ? `${detail} — ${t('copilot.errors.apiKeyHint')}` : detail
     return {
         title: t(generating ? 'copilot.errors.generateFailed' : 'copilot.errors.runFailed'),

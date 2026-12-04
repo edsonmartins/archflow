@@ -109,6 +109,29 @@ describe('WorkflowListPage — polimento QA8', () => {
     await waitFor(() => expect(workflowApiMock.list.mock.calls.length).toBeGreaterThan(antes))
   })
 
+  // RCHFLW-307 (revisão, achado 3): o Ativar relia sem `force` e pegava a leitura que já estava no ar — pedida antes
+  // do PATCH (a de outra tela, ou a de fundo do chat) — e o card voltava a dizer "rascunho" com o fluxo já ativo.
+  it('Ativar com uma leitura da lista no ar, pedida antes do PATCH: o card fica com o status de depois', async () => {
+    const ui = await abrir()
+    let chegarAntiga: (v: unknown[]) => void = () => {}
+    workflowApiMock.list
+      .mockReturnValueOnce(new Promise((r) => { chegarAntiga = r }))
+      .mockResolvedValueOnce([{ ...fluxo('wf-1', 'Devolução'), status: 'active' }, fluxo('wf-2', 'Reembolso')])
+    workflowApiMock.setStatus.mockResolvedValue(undefined)
+    // Uma leitura comum no ar (outra tela relendo), de antes do PATCH.
+    void useWorkflowStore.getState().fetchWorkflows()
+
+    const ativar = within(ui.getByTestId('workflow-card-wf-1')).getByRole('button', { name: 'workflows.actions.activate' })
+    await act(async () => { fireEvent.click(ativar) })
+    await waitFor(() => expect(workflowApiMock.setStatus).toHaveBeenCalledWith('wf-1', 'active'))
+    // A leitura antiga volta por último, com o status de antes.
+    await act(async () => { chegarAntiga([fluxo('wf-1', 'Devolução'), fluxo('wf-2', 'Reembolso')]) })
+
+    await waitFor(() => expect(useWorkflowStore.getState().workflows.find(w => w.id === 'wf-1')?.status).toBe('active'))
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(useWorkflowStore.getState().workflows.find(w => w.id === 'wf-1')?.status).toBe('active')
+  })
+
   it('duplo clique em Excluir manda um DELETE só, e o diálogo do próximo fluxo abre sem erro velho', async () => {
     let liberar: () => void = () => {}
     workflowApiMock.delete.mockImplementation(() => new Promise<void>((r) => { liberar = r }))

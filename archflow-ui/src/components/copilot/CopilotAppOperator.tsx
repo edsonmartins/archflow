@@ -666,9 +666,10 @@ export default function CopilotAppOperator() {
     // A lista para o runWorkflow, como o path e o canEdit acima: o useFrontendTool v2 registra o handler uma vez só (o
     // efeito do hook não depende dele), e o fechamento via a lista da 1ª renderização — vazia, carregando. Com ela,
     // "wf-demo-001" ia à API e voltava "HTTP 404" e o aviso de entrada mostrava o id no lugar do nome (RCHFLW-284,
-    // RCHFLW-295). O "sem passos" não se decide por ela: o stepCount da lista fica velho depois do Salvar.
-    const workflowsRef = useRef({ list: workflows, status: workflowsStatus })
-    workflowsRef.current = { list: workflows, status: workflowsStatus }
+    // RCHFLW-295). O "sem passos" não se decide por ela: o Salvar deste editor atualiza o stepCount (RCHFLW-307), mas o
+    // de outra aba ou pessoa não. O estado da lista (carregando, falhou) o handler lê do store, quando relê.
+    const workflowsRef = useRef({ list: workflows })
+    workflowsRef.current = { list: workflows }
     // Live mirror of the editor canvas (store is kept in sync from React Flow).
     const canvasNodes = useFlowStore((s) => s.nodes)
     const canvasEdges = useFlowStore((s) => s.edges)
@@ -805,8 +806,24 @@ export default function CopilotAppOperator() {
 
     useFrontendTool({
         name: 'runWorkflow',
-        description: 'Execute a workflow by its id, then open that execution. '
-            + 'Use the workflow ids from the context, exactly as listed (with the "wf-" prefix). Call it once per '
+        // RCHFLW-307: a regra vai aqui, e não no contexto — o contexto chega ao modelo cercado como dado
+        // (AgUiAgentController), e a lista dele é a da última leitura. O modelo dizia "não encontrado" sem chamar a
+        // ferramenta, ou rodava outro fluxo de nome parecido e o apresentava com o nome pedido. Só para pedido de
+        // execução (revisão do RCHFLW-307, achado 10): "quando o usuário nomear um fluxo" valia para uma pergunta
+        // ("tenho um fluxo Cobrança?"), e a única ferramenta que relê a lista é esta, que executa — perguntar rodava o
+        // fluxo criado há instantes.
+        description: 'Execute a workflow, then open that execution. Only for a request to RUN a flow. '
+            + 'Pass the workflow id from the context, exactly as listed (with the "wf-" prefix). The list in the '
+            + 'context is from its last read and can miss a flow created since then (in another tab, by someone else, '
+            + 'through the API): when the user asks to run a flow that has no exact match in the list, call this tool '
+            + 'anyway with the name exactly as the user said it — the tool re-reads the list — and never answer that '
+            + 'it does not exist without calling it. A question that does not ask to run a flow (does flow X exist? '
+            + 'what does it do? how many steps does it have?) is answered from the list and never with this tool: '
+            + 'when the flow is not in the list, say it is not in the list read a moment ago and that a flow created '
+            + 'moments ago may be missing from it — not that it does not exist. '
+            + 'Never run a flow with a different name in its place: a similar name is '
+            + 'another flow. The result carries workflowId and workflowName, the flow the tool actually resolved: '
+            + 'refer to the flow by that name in your reply. Call it once per '
             + 'request, every time the user asks — even to run the same flow again — and only say a flow ran when '
             + 'this tool returned ok:true with an executionId in THIS turn. '
             + 'The run is checked first, like the Run button of the workflow list: a flow with a problem (a node '
@@ -817,37 +834,70 @@ export default function CopilotAppOperator() {
             + '(each key becomes a variable); pass an empty string only when the user explicitly wants to run '
             + 'without input.',
         parameters: z.object({
-            workflowId: z.string().describe('the id of the workflow to run'),
+            workflowId: z.string().describe('the id of the workflow to run (from the context list), or its name '
+                + 'exactly as the user said it when it is not in the list'),
             input: z.string().optional().describe('the run input the user gave: free text, or a JSON object'),
         }),
         handler: async ({ workflowId: ref, input }: RunWorkflowParams) => {
             // O modelo mandava o id sem o "wf-" (3 de 4 conversas): 404 cru com o fluxo existindo (QA8 CP-08).
-            const { list, status } = workflowsRef.current
-            let found = resolveWorkflowRef(ref, list)
-            if (status === 'loaded' && !found) {
+            let found = resolveWorkflowRef(ref, workflowsRef.current.list)
+            if (!found) {
                 // A lista é a da última leitura: um fluxo criado depois dela (outra aba, outra pessoa) não está
                 // nela, e a recusa dizia que não existe um fluxo que roda (revisão do RCHFLW-284). Relê antes de
-                // recusar; a ref só muda no próximo render, então a lista relida vem direto do store.
-                await useWorkflowStore.getState().fetchWorkflows({ force: true })
+                // recusar; a ref só muda no próximo render, então a lista relida vem direto do store. Em todo estado
+                // da lista (revisão do RCHFLW-307, achado 7): com ela "failed" (o GET do F5 falhou) o nome ia à API
+                // como id e voltava "Not Found". Carregando, espera essa leitura em vez de pedir outra. De fundo
+                // (achado 9): com a lista carregada, a releitura não liga o carregando nem apaga o erro da tela
+                // aberta. Sem lista carregada ("failed"/"idle") ela é uma leitura comum no store, como o Atualizar.
+                const store = useWorkflowStore.getState()
+                const listRead = await store.fetchWorkflows(store.workflowsStatus === 'loading'
+                    ? { background: true }
+                    : { force: true, background: true })
                 found = resolveWorkflowRef(ref, workflowRefs(useWorkflowStore.getState().workflows))
+                if (!found && !listRead) {
+                    // Sem a lista relida não se sabe (achado 8): a recusa afirmava "não há fluxo X, mesmo relendo a
+                    // lista" com a releitura falhando. Sem lista nada distingue um id de um nome ("01599cb5" é id),
+                    // e o pedido não vai à API como id.
+                    notifications.show({ color: 'red', title: t('copilot.tools.runFailed'),
+                        message: t('copilot.tools.runListUnavailable', { workflowId: ref }) })
+                    return {
+                        ok: false,
+                        error: `the workflow list could not be read, so "${ref}" was not looked up: do not say that `
+                            + 'it does not exist. Tell the user the list could not be loaded and to ask again in a '
+                            + 'moment',
+                    }
+                }
+                if (!found) {
+                    notifications.show({ color: 'red', title: t('copilot.tools.runFailed'),
+                        message: t('copilot.tools.runUnknown', { workflowId: ref }) })
+                    // Sem "use an id from the context" (RCHFLW-307): era o que levava o modelo a escolher na lista um
+                    // fluxo de nome parecido e rodá-lo como se fosse o pedido.
+                    return {
+                        ok: false,
+                        error: `there is no workflow "${ref}": no id or name matches it, even after re-reading the `
+                            + 'list. Tell the user; do not run a workflow with a similar name in its place unless the '
+                            + 'user picks it',
+                    }
+                }
             }
-            if (status === 'loaded' && !found) {
-                notifications.show({ color: 'red', title: t('copilot.tools.runFailed'),
-                    message: t('copilot.tools.runUnknown', { workflowId: ref }) })
-                return { ok: false, error: `there is no workflow "${ref}" in the list; use an id from the context` }
-            }
-            const workflowId = found?.id ?? ref
+            const workflowId = found.id
+            // O fluxo que a ferramenta resolveu, em todo resultado (RCHFLW-307): só o executionId voltava, e o modelo o
+            // atribuía ao nome que o usuário pediu. Sempre da lista: sem achá-lo nela, a ferramenta recusa antes.
+            const resolved = { workflowId, workflowName: found.name }
             // RCHFLW-243: a mesma checagem do Rodar da lista, sobre o documento que o /execute roda. Sem ela o Copilot
             // criava a execução que terminava FAILED. Sem conseguir ler o documento, segue: o servidor recusa o mesmo.
             const check = await productionRunCheck(workflowId)
             // Fluxo sem passos: o servidor aceitava e a execução falhava na validação, sob o toast verde. Decide
-            // pelo documento, não pelo stepCount da lista: o Salvar não o atualiza, e o fluxo criado pelo chat (0
-            // passos), montado e salvo era recusado como vazio (revisão do RCHFLW-284). Com versão publicada, segue
+            // pelo documento, não pelo stepCount da lista: o Salvar de outra aba ou pessoa não o atualiza, e o fluxo
+            // criado pelo chat (0 passos), montado e salvo era recusado como vazio (revisão do RCHFLW-284; o Salvar
+            // deste editor passou a atualizá-lo no RCHFLW-307). Com versão publicada, segue
             // para a "Execução impedida", que aponta a versão: "monte no editor" não resolveria.
             if (check?.blockers.empty && check.target.kind !== 'published') {
                 notifications.show({ color: 'orange', title: t('copilot.tools.runFailed'),
-                    message: t('copilot.tools.runEmpty', { name: found?.name ?? workflowId }) })
-                return { ok: false, error: `workflow ${workflowId} has no steps: it cannot run. Tell the user` }
+                    message: t('copilot.tools.runEmpty', { name: found.name }) })
+                return {
+                    ok: false, ...resolved, error: `workflow ${workflowId} has no steps: it cannot run. Tell the user`,
+                }
             }
             if (check && hasRunBlockers(check.blockers)) {
                 notifications.show({
@@ -862,6 +912,7 @@ export default function CopilotAppOperator() {
                 })
                 return {
                     ok: false,
+                    ...resolved,
                     // O motivo em inglês para o modelo, como as demais recusas.
                     error: 'run blocked: '
                         + productionRunBlockedMessage(i18next.getFixedT('en'), check.target, check.blockers)
@@ -874,9 +925,10 @@ export default function CopilotAppOperator() {
                 // É uma pergunta ao usuário, não uma falha: o título "Falha ao executar" contradizia o chat
                 // (RCHFLW-295).
                 notifications.show({ color: 'orange', title: t('copilot.tools.runNeedsInputTitle'),
-                    message: t('copilot.tools.runNeedsInput', { name: found?.name ?? workflowId }) })
+                    message: t('copilot.tools.runNeedsInput', { name: found.name }) })
                 return {
                     ok: false,
+                    ...resolved,
                     error: `workflow ${workflowId} reads the run input and no input was given. Ask the user what `
                         + 'to send, then call runWorkflow again with `input`. Do not invent it',
                 }
@@ -892,12 +944,12 @@ export default function CopilotAppOperator() {
                 })
                 // O detalhe da execução iniciada, como o Rodar da lista — não a lista de execuções.
                 navigate(`/executions/${encodeURIComponent(res.executionId)}`)
-                return { ok: true, executionId: res.executionId, status: res.status }
+                return { ok: true, ...resolved, executionId: res.executionId, status: res.status }
             } catch (e) {
                 const message = e instanceof Error ? e.message : String(e)
                 notifications.show({ color: 'red', title: t('copilot.tools.runFailed'),
                     message: mensagemTraduzida(e, t, message) })
-                return { ok: false, error: message }
+                return { ok: false, ...resolved, error: message }
             }
         },
         render: RunInChat,
