@@ -154,4 +154,16 @@ describe('entrada obrigatória nomeia o fluxo (RCHFLW-295)', () => {
       message: 'copilot.tools.runNeedsInput {"name":"qa10-g7a-copilot-entrada-saida"}',
     }))
   })
+
+  it('é uma pergunta: o título não é "Falha ao executar"', async () => {
+    await mountThenLoad()
+    workflowApiMock.get.mockResolvedValue(entradaSaida)
+
+    await run({ workflowId: 'wf-a9ad2c93' })
+
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'copilot.tools.runNeedsInputTitle', color: 'orange',
+    }))
+    expect(show).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'copilot.tools.runFailed' }))
+  })
 })

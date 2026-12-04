@@ -2263,7 +2263,8 @@
             "runFailed": "Falha ao executar",
             "runUnknown": "Não há fluxo \"{{workflowId}}\" na sua lista.",
             "runEmpty": "O fluxo \"{{name}}\" não tem passos: abra no editor e monte antes de rodar.",
-            "runNeedsInput": "O fluxo \"{{name}}\" precisa de uma entrada: diga ao Copilot o que enviar e peça para rodar de novo."
+            "runNeedsInput": "O fluxo \"{{name}}\" precisa de uma entrada: diga ao Copilot o que enviar e peça para rodar de novo.",
+            "runNeedsInputTitle": "Entrada necessária"
         },
         "errors": {
             "queuedConnectFailed": "Conexão pedida ao copiloto não aplicada: o nó {{source}} ou {{target}} não existe no fluxo.",

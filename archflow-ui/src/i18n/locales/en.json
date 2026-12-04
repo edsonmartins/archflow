@@ -2263,7 +2263,8 @@
             "runFailed": "Run failed",
             "runUnknown": "There is no flow \"{{workflowId}}\" in your list.",
             "runEmpty": "The flow \"{{name}}\" has no steps: open it in the editor and build it before running.",
-            "runNeedsInput": "The flow \"{{name}}\" needs an input: tell the Copilot what to send and ask it to run again."
+            "runNeedsInput": "The flow \"{{name}}\" needs an input: tell the Copilot what to send and ask it to run again.",
+            "runNeedsInputTitle": "Input required"
         },
         "errors": {
             "queuedConnectFailed": "Connection requested from the copilot not applied: node {{source}} or {{target}} is not in the flow.",
