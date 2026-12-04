@@ -267,6 +267,28 @@ class TemplateConformanceTest {
                 .isEqualTo("Customer Support workflow created from template");
     }
 
+    /** O mesmo pelo corpo JSON, como a tela o manda: o campo novo chega ao record, e o corpo sem ele continua valendo. */
+    @Test
+    @DisplayName("POST /install pelo JSON: \"description\" chega ao fluxo; sem ela, a do template")
+    void installReadsTheDescriptionFromTheJsonBody() throws Exception {
+        InMemoryWorkflowRuntimeStore store = new InMemoryWorkflowRuntimeStore();
+        org.springframework.test.web.servlet.MockMvc mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+                .standaloneSetup(new SpringTemplateController(controller, store, new NodeSupport(factory))).build();
+        String params = "\"parameters\":{\"knowledgeBaseId\":\"docs-sac\",\"responseLanguage\":\"pt\"}";
+
+        for (String corpo : List.of("{\"name\":\"Meu SAC\"," + params + ",\"description\":\"Resumo traduzido\"}",
+                "{\"name\":\"Outro SAC\"," + params + "}")) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .post("/api/templates/customer-support/install")
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(corpo))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated());
+        }
+
+        assertThat(store.workflows(DefaultTenant.ID))
+                .extracting(w -> String.valueOf(((Map<?, ?>) w.get("metadata")).get("description")))
+                .contains("Resumo traduzido", "Customer Support workflow created from template");
+    }
+
     /**
      * RCHFLW-204: a galeria passou a instalar os templates do backend pelo /install em vez de clonar pelo
      * POST /api/workflows, que grava o CREATE do workflow. Sem o mesmo evento aqui, o fluxo criado pela galeria
