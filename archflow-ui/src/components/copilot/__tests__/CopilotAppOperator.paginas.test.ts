@@ -116,7 +116,9 @@ describe('chat e toast do navigateTo com o nome do menu, no idioma da interface 
   it('o toast diz o nome do menu, sem os dois idiomas juntos', async () => {
     await mount(h(MemoryRouter, { initialEntries: ['/'] }, h(CopilotAppOperator)))
 
-    await act(() => tools.get('navigateTo')!.handler({ page: 'dynamic-workflow' }))
+    // Fora do act, como o CopilotKit chama: o toast sai depois que a rota mudou (RCHFLW-284), e dentro do act a troca
+    // só seria aplicada no fim.
+    await tools.get('navigateTo')!.handler({ page: 'dynamic-workflow' })
 
     expect(show).toHaveBeenCalledWith({ message: 'Abrindo «Fluxo dinâmico»…' })
   })

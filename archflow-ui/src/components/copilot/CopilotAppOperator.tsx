@@ -780,8 +780,6 @@ export default function CopilotAppOperator() {
                 notifications.show({ color: 'red', message: t('copilot.tools.unknownPage', { page }) })
                 return { ok: false, error: `unknown page: ${page}. The pages are: ${Object.keys(ROUTES).join(', ')}` }
             }
-            // O nome é o do menu, no idioma da interface (RCHFLW-275, RCHFLW-300).
-            notifications.show({ message: t('copilot.tools.opening', { page: pageMenuLabel(page, t) }) })
             navigate(path)
             // A troca pode ser segurada pelo aviso de alterações não salvas do editor (QA8 CP-07): o chat dizia "abri a
             // página" com o usuário ainda no editor. Só conta como aberta se a rota mudou.
@@ -794,6 +792,9 @@ export default function CopilotAppOperator() {
                         + 'them. Do not say the page was opened',
                 }
             }
+            // Depois da conferência: com o aviso de não salvo segurando a troca, o toast "Abrindo…" saía assim mesmo
+            // (RCHFLW-284). O nome é o do menu, no idioma da interface (RCHFLW-275, RCHFLW-300).
+            notifications.show({ message: t('copilot.tools.opening', { page: pageMenuLabel(page, t) }) })
             return { ok: true, opened: page }
         },
         render: NavigationInChat,

@@ -10,9 +10,10 @@
  * <p>Arquivo .ts (createElement em vez de JSX) porque o vitest.config só inclui *.test.ts.</p>
  */
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
-import { createElement as h, act } from 'react'
+import { createElement as h, act, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useBlocker } from 'react-router-dom'
+import { MemoryDataRouter } from '../../../lib/__tests__/roteadorDeTeste'
 
 type Handler = (args: Record<string, unknown>, ctx?: unknown) => Promise<unknown>
 const tools = vi.hoisted(() => new Map<string, { handler: Handler }>())
@@ -165,5 +166,46 @@ describe('entrada obrigatória nomeia o fluxo (RCHFLW-295)', () => {
       title: 'copilot.tools.runNeedsInputTitle', color: 'orange',
     }))
     expect(show).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'copilot.tools.runFailed' }))
+  })
+})
+
+describe('navigateTo segurado pelo aviso de não salvo (RCHFLW-284 CP-07)', () => {
+  /** O editor com alteração não salva: o useBlocker segura toda saída e abre o aviso. */
+  function SeguraASaida() {
+    useBlocker(true)
+    return null
+  }
+
+  async function mountNoEditor(bloqueado: boolean) {
+    useWorkflowStore.setState({ workflowsStatus: 'loaded', workflows: FLUXOS as never,
+      fetchWorkflows: vi.fn(async () => {}) as never })
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(h(MemoryDataRouter, { initialEntries: ['/editor/wf-01599cb5'] },
+        h(Fragment, null, h(CopilotAppOperator), bloqueado ? h(SeguraASaida) : null)))
+    })
+  }
+
+  // Fora do act, como o CopilotKit chama: dentro dele a troca de rota só seria aplicada no fim, depois da conferência.
+  const abrir = (page: string) => tools.get('navigateTo')!.handler({ page })
+  const toastDeAbrindo = () => show.mock.calls.filter(([n]) => String(n?.message).startsWith('copilot.tools.opening'))
+
+  it('com a troca segurada: recusa e nenhum toast "Abrindo…"', async () => {
+    await mountNoEditor(true)
+
+    const r = await abrir('executions') as { ok: boolean; error: string }
+
+    expect(r.ok).toBe(false)
+    expect(r.error).toContain('not opened yet')
+    expect(toastDeAbrindo()).toEqual([])
+  })
+
+  it('com a troca feita: o toast sai, com o nome do menu', async () => {
+    await mountNoEditor(false)
+
+    expect(await abrir('executions')).toEqual({ ok: true, opened: 'executions' })
+    expect(toastDeAbrindo()).toEqual([[{ message: 'copilot.tools.opening {"page":"nav.executions"}' }]])
   })
 })
