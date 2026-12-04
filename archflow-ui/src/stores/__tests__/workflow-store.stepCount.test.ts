@@ -86,9 +86,9 @@ describe('idade da lista (RCHFLW-307)', () => {
     expect(useWorkflowStore.getState().workflowsFetchedAt).toBeGreaterThanOrEqual(antes)
   })
 
-  // O chat relê a lista ao enviar, de qualquer página: o `loading`/`error` do store inteiro são o que a Execuções e a
-  // Fluxos mostram. Ligar o loading trocava a tabela vazia por esqueleto; zerar o error apagava "falha ao carregar
-  // execuções" e deixava "nenhuma execução" no lugar.
+  // O chat relê a lista de fundo (ao abrir e na primeira tecla), de qualquer página: o `loading`/`error` do store
+  // inteiro são o que a Execuções e a Fluxos mostram. Ligar o loading trocava a tabela vazia por esqueleto; zerar o
+  // error apagava "falha ao carregar execuções" e deixava "nenhuma execução" no lugar.
   it('releitura de fundo de lista carregada não liga o loading nem mexe no erro do store inteiro', async () => {
     useWorkflowStore.setState({
       workflowsStatus: 'loaded', workflowsFetchedAt: 1, loading: false, error: 'Falha ao carregar execuções',

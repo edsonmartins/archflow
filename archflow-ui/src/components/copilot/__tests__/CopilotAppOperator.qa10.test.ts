@@ -75,16 +75,35 @@ const entradaSaida = {
 let root: Root | undefined
 let container: HTMLDivElement | undefined
 
-/** Monta com a lista ainda carregando (F5) e só depois a carrega: é o handler da montagem que vai ser chamado. */
+/**
+ * Monta com a lista ainda carregando (F5) e só depois a carrega: é o handler da montagem que vai ser chamado. A
+ * releitura dá certo e não traz nada novo (`true`: a lista veio); o teste que precisa de outra troca o dublê.
+ */
 async function mountThenLoad() {
   useWorkflowStore.setState({
-    workflowsStatus: 'loading', workflows: [], fetchWorkflows: vi.fn(async () => {}) as never,
+    workflowsStatus: 'loading', workflows: [], fetchWorkflows: vi.fn(async () => true) as never,
   })
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
   await act(async () => { root!.render(h(MemoryRouter, { initialEntries: ['/workflows'] }, h(CopilotAppOperator))) })
   await act(async () => { useWorkflowStore.setState({ workflowsStatus: 'loaded', workflows: FLUXOS as never }) })
+}
+
+/**
+ * A releitura que o handler pede (sempre com opções). A chamada sem opções é a da montagem do operador (o efeito que
+ * lê a lista): não muda nada, para o teste ver o que o handler decide.
+ */
+const releitura = (impl: (opts: object) => Promise<boolean>) =>
+  vi.fn(async (opts?: object) => (opts ? impl(opts) : true))
+
+/** Monta com a lista num estado que não é "carregada" e a deixa assim. */
+async function mountWithList(workflowsStatus: 'failed' | 'idle' | 'loading', reler: ReturnType<typeof vi.fn>) {
+  useWorkflowStore.setState({ workflowsStatus, workflows: [], fetchWorkflows: reler as never })
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+  await act(async () => { root!.render(h(MemoryRouter, { initialEntries: ['/workflows'] }, h(CopilotAppOperator))) })
 }
 
 const run = (args: Record<string, unknown>) => act(() => tools.get('runWorkflow')!.handler(args))
@@ -181,13 +200,14 @@ describe('runWorkflow não recusa pela lista velha (revisão do RCHFLW-284)', ()
     await mountThenLoad()
     // Criado em outra aba depois da carga: só a releitura o traz.
     const novo = { id: 'wf-7c0ffee1', name: 'qa10-outra-aba', stepCount: 1 }
-    const reler = vi.fn(async () => { useWorkflowStore.setState({ workflows: [...FLUXOS, novo] as never }) })
+    const reler = vi.fn(async () => { useWorkflowStore.setState({ workflows: [...FLUXOS, novo] as never }); return true })
     useWorkflowStore.setState({ fetchWorkflows: reler as never })
     workflowApiMock.get.mockResolvedValue({ ...entradaSaida, id: 'wf-7c0ffee1', steps: [entradaSaida.steps[1]] })
     post.mockResolvedValue({ executionId: 'exec-3', status: 'RUNNING' })
 
     expect(await run({ workflowId: 'qa10-outra-aba' })).toMatchObject({ ok: true, executionId: 'exec-3' })
-    expect(reler).toHaveBeenCalledWith({ force: true })
+    // De fundo (RCHFLW-307, achado 9): a releitura do chat não liga o carregando nem apaga o erro da tela aberta.
+    expect(reler).toHaveBeenCalledWith({ force: true, background: true })
     expect(post).toHaveBeenCalledWith('/workflows/wf-7c0ffee1/execute', {})
   })
 
@@ -197,10 +217,112 @@ describe('runWorkflow não recusa pela lista velha (revisão do RCHFLW-284)', ()
 
     const r = await run({ workflowId: 'wf-demo-001' }) as { ok: boolean; error: string }
 
-    expect(reler).toHaveBeenCalledWith({ force: true })
+    expect(reler).toHaveBeenCalledWith({ force: true, background: true })
     expect(r.error).toContain('there is no workflow "wf-demo-001"')
     expect(workflowApiMock.get).not.toHaveBeenCalled()
     expect(post).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * RCHFLW-307 (revisão): a recusa "não há fluxo X, mesmo depois de reler a lista" só vale quando a lista foi relida. Uma
+ * releitura que falhou (rede, 500, sessão) virava a afirmação de que o fluxo não existe (achado 8); e, com a lista que
+ * não carregou no F5, o nome ia à API como id e voltava "Not Found" (achado 7). Sem lista, a recusa diz que a lista
+ * não pôde ser lida — e manda não afirmar que o fluxo não existe.
+ */
+describe('runWorkflow sem conseguir ler a lista não diz que o fluxo não existe (RCHFLW-307)', () => {
+  /** A recusa de "não consegui ler a lista", sem chamar a API e sem inventar o nome. */
+  function esperaRecusaDeLeitura(r: Record<string, unknown>, ref: string) {
+    expect(r.ok).toBe(false)
+    expect(r.error).toContain('could not be read')
+    expect(r.error).toContain('do not say that it does not exist')
+    expect(r.error).not.toContain('there is no workflow')
+    expect(r.error).not.toContain('even after re-reading')
+    expect(r).not.toHaveProperty('workflowName')
+    expect(workflowApiMock.get).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+    // O toast é o da falha de leitura, não o "Não há fluxo X na sua lista".
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({
+      color: 'red', title: 'copilot.tools.runFailed',
+      message: `copilot.tools.runListUnavailable {"workflowId":"${ref}"}`,
+    }))
+    expect(show).not.toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('copilot.tools.runUnknown'),
+    }))
+  }
+
+  it('lista carregada, nome fora dela e a releitura falhou: "não consegui reler", não "não existe" (achado 8)', async () => {
+    await mountThenLoad()
+    const reler = vi.fn(async () => false)
+    useWorkflowStore.setState({ fetchWorkflows: reler as never })
+
+    const r = await run({ workflowId: 'Campanha Natal' }) as Record<string, unknown>
+
+    expect(reler).toHaveBeenCalledWith({ force: true, background: true })
+    esperaRecusaDeLeitura(r, 'Campanha Natal')
+  })
+
+  for (const status of ['failed', 'idle'] as const) {
+    it(`lista "${status}": relê antes de decidir e roda o fluxo que chegou nela (achado 7)`, async () => {
+      const novo = { id: 'wf-a7e0d1c3', name: 'Atendimento', stepCount: 1 }
+      const reler = releitura(async () => {
+        useWorkflowStore.setState({ workflowsStatus: 'loaded', workflows: [...FLUXOS, novo] as never })
+        return true
+      })
+      await mountWithList(status, reler)
+      workflowApiMock.get.mockResolvedValue({ ...entradaSaida, id: 'wf-a7e0d1c3', steps: [entradaSaida.steps[1]] })
+      post.mockResolvedValue({ executionId: 'exec-9', status: 'RUNNING' })
+
+      expect(await run({ workflowId: 'Atendimento' })).toEqual({
+        ok: true, workflowId: 'wf-a7e0d1c3', workflowName: 'Atendimento', executionId: 'exec-9', status: 'RUNNING',
+      })
+      expect(reler).toHaveBeenCalledWith({ force: true, background: true })
+      expect(post).toHaveBeenCalledWith('/workflows/wf-a7e0d1c3/execute', {})
+    })
+
+    it(`lista "${status}" e a releitura falhou: recusa sem mandar o nome como id à API (achado 7)`, async () => {
+      const reler = vi.fn(async () => false)
+      await mountWithList(status, reler)
+
+      const r = await run({ workflowId: 'Atendimento' }) as Record<string, unknown>
+
+      expect(reler).toHaveBeenCalledWith({ force: true, background: true })
+      esperaRecusaDeLeitura(r, 'Atendimento')
+    })
+  }
+
+  // Sem lista, nada distingue um id de um nome ("01599cb5" é id; "wf-demo-001" também): o id não vai à API às cegas.
+  it('lista "failed", um id e a releitura falhou: a mesma recusa', async () => {
+    const reler = vi.fn(async () => false)
+    await mountWithList('failed', reler)
+
+    esperaRecusaDeLeitura(await run({ workflowId: 'wf-79304824' }) as Record<string, unknown>, 'wf-79304824')
+  })
+
+  it('lista carregando: espera essa leitura (não pede outra) e decide pela lista que chegou', async () => {
+    const reler = releitura(async () => {
+      useWorkflowStore.setState({ workflowsStatus: 'loaded', workflows: FLUXOS as never })
+      return true
+    })
+    await mountWithList('loading', reler)
+    workflowApiMock.get.mockResolvedValue({ ...entradaSaida, id: 'wf-01599cb5', steps: [entradaSaida.steps[1]] })
+    post.mockResolvedValue({ executionId: 'exec-10', status: 'RUNNING' })
+
+    expect(await run({ workflowId: 'qa10-g7a-copilot-CP2-simples' })).toMatchObject({
+      ok: true, workflowId: 'wf-01599cb5', workflowName: 'qa10-g7a-copilot-CP2-simples',
+    })
+    expect(reler).toHaveBeenCalledWith({ background: true })
+  })
+
+  it('fluxo que está na lista: não relê', async () => {
+    await mountThenLoad()
+    const reler = vi.mocked(useWorkflowStore.getState().fetchWorkflows)
+    reler.mockClear()
+    workflowApiMock.get.mockResolvedValue({ ...entradaSaida, id: 'wf-01599cb5', steps: [entradaSaida.steps[1]] })
+    post.mockResolvedValue({ executionId: 'exec-11', status: 'RUNNING' })
+
+    expect(await run({ workflowId: 'wf-01599cb5' })).toMatchObject({ ok: true })
+    expect(reler).not.toHaveBeenCalled()
   })
 })
 
@@ -217,7 +339,7 @@ describe('runWorkflow diz qual fluxo resolveu e não troca por um parecido (RCHF
 
   it('pelo nome de um fluxo criado em outra aba: roda esse, e o resultado traz o id e o nome dele', async () => {
     await mountThenLoad()
-    const reler = vi.fn(async () => { useWorkflowStore.setState({ workflows: [...FLUXOS, novo] as never }) })
+    const reler = vi.fn(async () => { useWorkflowStore.setState({ workflows: [...FLUXOS, novo] as never }); return true })
     useWorkflowStore.setState({ fetchWorkflows: reler as never })
     workflowApiMock.get.mockResolvedValue(montado)
     post.mockResolvedValue({ executionId: 'exec-7', status: 'RUNNING' })
@@ -267,21 +389,22 @@ describe('runWorkflow diz qual fluxo resolveu e não troca por um parecido (RCHF
     expect(post).not.toHaveBeenCalled()
   })
 
-  it('sem a lista (falhou), o pedido vai como id e o resultado não inventa o nome', async () => {
-    useWorkflowStore.setState({
-      workflowsStatus: 'failed', workflows: [], fetchWorkflows: vi.fn(async () => {}) as never,
+  // Na 1ª leva, sem a lista o id ia à API como veio. A revisão (achado 7) trocou: sem lista nada distingue um id de um
+  // nome, e o nome ia à API como id e voltava "Not Found". A lista é relida, e só ela diz qual fluxo é; sem relê-la, a
+  // recusa de leitura (describe "sem conseguir ler a lista", abaixo).
+  it('sem a lista (falhou), o id roda depois de relida a lista, e o resultado traz o nome que ela tem', async () => {
+    const reler = releitura(async () => {
+      useWorkflowStore.setState({ workflowsStatus: 'loaded', workflows: [...FLUXOS, novo] as never })
+      return true
     })
-    container = document.createElement('div')
-    document.body.appendChild(container)
-    root = createRoot(container)
-    await act(async () => { root!.render(h(MemoryRouter, { initialEntries: ['/workflows'] }, h(CopilotAppOperator))) })
+    await mountWithList('failed', reler)
     workflowApiMock.get.mockResolvedValue(montado)
     post.mockResolvedValue({ executionId: 'exec-8', status: 'RUNNING' })
 
-    const r = await run({ workflowId: 'wf-79304824' })
-
-    expect(r).toMatchObject({ ok: true, workflowId: 'wf-79304824', executionId: 'exec-8' })
-    expect(r).not.toHaveProperty('workflowName')
+    expect(await run({ workflowId: 'wf-79304824' })).toEqual({
+      ok: true, workflowId: 'wf-79304824', workflowName: 'qa10 copilot realmente vazio',
+      executionId: 'exec-8', status: 'RUNNING',
+    })
   })
 
   it('a descrição manda chamar com o nome fora da lista, nunca um parecido, e citar o workflowName', () => {
@@ -293,6 +416,21 @@ describe('runWorkflow diz qual fluxo resolveu e não troca por um parecido (RCHF
       expect(tool.description).toContain('a similar name is another flow')
       expect(tool.description).toContain('workflowName')
       expect(tool.parameters.shape.workflowId.description).toContain('or its name exactly as the user said it')
+    })
+  })
+
+  // Achado 10 da revisão: "quando o usuário nomeia um fluxo fora da lista, chame a ferramenta" valia também para uma
+  // pergunta ("tenho um fluxo Cobrança?"), e a única ferramenta que relê a lista é a que executa — perguntar rodava o
+  // fluxo recém-criado.
+  it('a regra de chamar fora da lista é só para pedido de execução; pergunta de existência se responde pela lista', () => {
+    return mountThenLoad().then(() => {
+      const { description } = tools.get('runWorkflow') as unknown as { description: string }
+      expect(description).toContain('Only for a request to RUN a flow')
+      expect(description).toContain('when the user asks to run a flow that has no exact match in the list, call this '
+        + 'tool anyway')
+      expect(description).not.toContain('when the user names a flow')
+      expect(description).toContain('is answered from the list and never with this tool')
+      expect(description).toContain('a flow created moments ago may be missing from it')
     })
   })
 })

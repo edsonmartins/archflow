@@ -2277,6 +2277,7 @@
             "runStarted": "Workflow started",
             "runFailed": "Run failed",
             "runUnknown": "There is no flow \"{{workflowId}}\" in your list.",
+            "runListUnavailable": "Couldn't read the workflow list to find \"{{workflowId}}\". Try again in a moment.",
             "runEmpty": "The flow \"{{name}}\" has no steps: open it in the editor and build it before running.",
             "runNeedsInput": "The flow \"{{name}}\" needs an input: tell the Copilot what to send and ask it to run again.",
             "runNeedsInputTitle": "Input required"
