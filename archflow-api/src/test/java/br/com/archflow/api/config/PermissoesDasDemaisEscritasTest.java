@@ -21,6 +21,8 @@ import br.com.archflow.api.knowledge.SpringKnowledgeController;
 import br.com.archflow.api.linktor.LinktorConfigController;
 import br.com.archflow.api.linktor.LinktorHttpClient;
 import br.com.archflow.api.mcp.McpInspectionController;
+import br.com.archflow.api.mcp.dto.McpInspectionDtos.McpServerIntrospectionDto;
+import br.com.archflow.api.mcp.dto.McpInspectionDtos.McpToolDto;
 import br.com.archflow.api.mcp.server.SpringMcpServerController;
 import br.com.archflow.api.mcp.server.WorkflowMcpServer;
 import br.com.archflow.api.orchestration.DynamicWorkflowService;
@@ -40,6 +42,9 @@ import br.com.archflow.api.web.mcp.SpringMcpInspectionController;
 import br.com.archflow.api.web.orchestration.SpringDynamicWorkflowController;
 import br.com.archflow.api.web.skills.SpringSkillsController;
 import br.com.archflow.api.web.triggers.SpringScheduledTriggerController;
+import br.com.archflow.api.web.workflow.SpringWorkflowMcpToolsController;
+import br.com.archflow.api.workflow.WorkflowConfigController;
+import br.com.archflow.api.workflow.dto.McpServerDto;
 import br.com.archflow.conversation.form.FormRegistry;
 import br.com.archflow.conversation.service.ConversationService;
 import br.com.archflow.conversation.state.SuspendedConversation;
@@ -136,6 +141,7 @@ class PermissoesDasDemaisEscritasTest {
     private BrainSentryConfigController brainSentry;
     private LinktorHttpClient linktorInbox;
     private McpInspectionController mcpInspection;
+    private WorkflowConfigController editorConfig;
     private EscalationChannel escalation;
     private LLMConfigResolver llm;
     private ConversationService conversations;
@@ -189,6 +195,7 @@ class PermissoesDasDemaisEscritasTest {
         brainSentry = mock(BrainSentryConfigController.class);
         linktorInbox = mock(LinktorHttpClient.class);
         mcpInspection = mock(McpInspectionController.class);
+        editorConfig = mock(WorkflowConfigController.class);
         escalation = mock(EscalationChannel.class);
         llm = mock(LLMConfigResolver.class);
         conversations = mock(ConversationService.class);
@@ -229,6 +236,7 @@ class PermissoesDasDemaisEscritasTest {
                         new SpringLinktorInboxController(linktorInbox),
                         new SpringLinktorEscalationController(escalation),
                         new SpringMcpInspectionController(mcpInspection),
+                        new SpringWorkflowMcpToolsController(editorConfig, mcpInspection, authEnabled),
                         conversa, invoke, invokeEmFluxo, sonda)
                 .setControllerAdvice(new QualquerFalha())
                 .addFilters(new JwtAuthenticationFilter(jwtService, null, apiKeys, authEnabled, ""),
@@ -421,6 +429,43 @@ class PermissoesDasDemaisEscritasTest {
             assertPassou(como("ADMIN", get("/api/admin/mcp/servers")));
             assertPassou(como("SUPERADMIN", get("/api/admin/mcp/servers/linktor")));
             verify(mcpInspection).introspect("linktor");
+        }
+
+        /**
+         * RCHFLW-267: o painel do nó "MCP tool" lia /api/admin/mcp/servers/{nome} e o DESIGNER levava 403. A rota do
+         * editor conecta no servidor como a de administração, então segue fechada a quem não edita fluxos.
+         */
+        @Test
+        @DisplayName("RCHFLW-267: ferramentas pela rota do editor — VIEWER e EXECUTOR não sobem o processo")
+        void ferramentasMcpDoEditorSemEdicao() throws Exception {
+            when(editorConfig.listMcpServers()).thenReturn(List.of(new McpServerDto("linktor", "stdio", "x", null, 0)));
+            mvcAtual = mvc(true);
+            for (String papel : List.of("VIEWER", "EXECUTOR")) {
+                assertNegado(como(papel, get("/api/workflow/mcp-servers/linktor/tools")), "workflow:update", papel);
+            }
+            verifyNoInteractions(mcpInspection);
+        }
+
+        @Test
+        @DisplayName("RCHFLW-267: DESIGNER e ADMIN leem as ferramentas pela rota do editor, sem a de administração")
+        void ferramentasMcpDoEditor() throws Exception {
+            when(editorConfig.listMcpServers()).thenReturn(List.of(new McpServerDto("linktor", "stdio", "x", null, 0)));
+            when(mcpInspection.introspect("linktor")).thenReturn(new McpServerIntrospectionDto("linktor", true,
+                    List.of(new McpToolDto("send_message", "Envia uma mensagem", Map.of())), List.of(), List.of(),
+                    null));
+            mvcAtual = mvc(true);
+            for (String papel : List.of("DESIGNER", "ADMIN")) {
+                MvcResult res = como(papel, get("/api/workflow/mcp-servers/linktor/tools"));
+                assertThat(res.getResponse().getStatus()).as(papel).isEqualTo(200);
+                JsonNode corpo = json.readTree(res.getResponse().getContentAsString());
+                assertThat(corpo.isArray()).isTrue();
+                assertThat(corpo.get(0).path("name").asText()).isEqualTo("send_message");
+                assertThat(corpo.get(0).path("description").asText()).isEqualTo("Envia uma mensagem");
+            }
+            // Servidor que o seletor do editor não lista: 404, sem inspecionar.
+            MvcResult fora = como("DESIGNER", get("/api/workflow/mcp-servers/vendax/tools"));
+            assertThat(fora.getResponse().getStatus()).isEqualTo(404);
+            verify(mcpInspection, org.mockito.Mockito.never()).introspect("vendax");
         }
 
         @Test
