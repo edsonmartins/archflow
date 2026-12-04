@@ -29,6 +29,14 @@ spring:
       # do Spring rejeita PDFs/DOCX antes de chegarem ao endpoint.
       max-file-size: ${ARCHFLOW_STORAGE_MAX_FILE_SIZE:25MB}
       max-request-size: ${ARCHFLOW_STORAGE_MAX_REQUEST_SIZE:26MB}
+  # A frase da ResponseStatusException no corpo do erro padrão ({status, error, message, path}). No Spring Boot 4 a
+  # propriedade é spring.web.error.*: a antiga server.error.include-message foi descontinuada com nível "error" e
+  # passou a ser ignorada, então o corpo chegava sem `message` e a tela mostrava só "Bad Request" — o Salvar YAML
+  # vazio ou com id trocado não dizia o que corrigir (RCHFLW-292). O stacktrace continua fora.
+  web:
+    error:
+      include-message: always
+      include-stacktrace: never
 
 # O que GET /actuator/info responde, em qualquer perfil que exponha `info` (prod expõe).
 # `build.*` vem do build-info.properties gerado pelo Maven (versão, artefato, hora do build);
@@ -46,9 +54,6 @@ management:
 
 server:
   port: ${SERVER_PORT:16080}
-  error:
-    include-message: always
-    include-stacktrace: never
 
 # archflow-specific configuration
 archflow:
