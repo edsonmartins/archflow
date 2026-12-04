@@ -210,7 +210,7 @@ class InspecaoDosServidoresDoAgenteTest {
         McpInspectionController inspecao = inspecao(host(env));
         ObjectProvider<GlobalConfigControllerImpl> semCatalogo = mock(ObjectProvider.class);
         WorkflowConfigControllerImpl editor = new ArchflowBeanConfiguration().workflowConfigControllerImpl(
-                linktorLigado(), inspecao, semCatalogo, mock(TenantModelPolicy.class), "openai", "gpt-4o-mini");
+                inspecao, semCatalogo, mock(TenantModelPolicy.class), "openai", "gpt-4o-mini");
 
         List<McpServerDto> servidores = editor.listMcpServers();
         assertThat(servidores).extracting(McpServerDto::name).containsExactlyInAnyOrder("linktor", "self");
@@ -219,6 +219,12 @@ class InspecaoDosServidoresDoAgenteTest {
         assertThat(self.url()).isNull();
         assertThat(self.command()).isNull();
         assertThat(servidores.toString()).doesNotContain(baseUrl, "tok-1");
+        // RCHFLW-233: o Linktor também vai só com o nome. O comando MCP e a URL da API dele são configuração de
+        // administração, e esta lista responde a qualquer autenticado (VIEWER inclusive); o editor só usa o nome.
+        McpServerDto linktor = servidores.stream().filter(s -> s.name().equals("linktor")).findFirst().orElseThrow();
+        assertThat(linktor.command()).isNull();
+        assertThat(linktor.url()).isNull();
+        assertThat(servidores.toString()).doesNotContain("node linktor-mcp", "http://linktor");
 
         ResponseEntity<?> res = new SpringWorkflowMcpToolsController(inspecao, false)
                 .tools("self", new MockHttpServletRequest());

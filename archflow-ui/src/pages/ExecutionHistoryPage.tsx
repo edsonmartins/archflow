@@ -23,7 +23,9 @@ export default function ExecutionHistoryPage() {
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const locale = i18n.resolvedLanguage ?? i18n.language;
-    const { executions, workflows, loading, error, fetchExecutions, fetchWorkflows } = useWorkflowStore();
+    const {
+        executions, workflows, loading, executionsStatus, executionsError, fetchExecutions, fetchWorkflows,
+    } = useWorkflowStore();
     // O filtro de fluxo mora na URL (?workflow=<id>): no useState ele se perdia ao abrir uma execução e voltar
     // (Voltar do navegador ou breadcrumb), e a lista reaparecia com todos os fluxos (RCHFLW-188). Trocar o
     // filtro substitui a entrada do histórico em vez de empilhar uma por escolha.
@@ -155,7 +157,11 @@ export default function ExecutionHistoryPage() {
                     records={executions as unknown as Record<string, unknown>[]}
                     columns={colunas}
                     loading={loading}
-                    error={error}
+                    // O alerta é o da lista de execuções, como no Início (RCHFLW-266), não o `error` do store inteiro:
+                    // a releitura da lista de fluxos (o runWorkflow do Copilot, com ela "failed") zera esse campo, e a
+                    // tabela trocava a falha por "Nenhuma execução"; uma falha só dos fluxos punha o alerta dela aqui
+                    // (revisão do retrabalho do RCHFLW-307).
+                    error={executionsStatus === 'failed' ? executionsError : null}
                     onRetry={() => fetchExecutions(filterWorkflow || undefined)}
                     // A lista de onde veio, com o filtro: o breadcrumb do detalhe volta para ela.
                     onRowClick={(r) => navigate(`/executions/${r.id}`,

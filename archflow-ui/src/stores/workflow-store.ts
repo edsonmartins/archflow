@@ -35,6 +35,13 @@ interface WorkflowState {
      */
     executionsStatus: 'idle' | 'loading' | 'loaded' | 'failed';
     /**
+     * A mensagem da falha da lista `executions`, escrita só pelo fetchExecutions — o par do `executionsStatus`. A tela
+     * Execuções mostrava o `error` do store inteiro, que a releitura da lista de fluxos zera: o runWorkflow do Copilot,
+     * relendo com a lista "failed", trocava o alerta "falha ao carregar execuções" por "Nenhuma execução" (revisão do
+     * retrabalho do RCHFLW-307).
+     */
+    executionsError: string | null;
+    /**
      * Quando a lista `workflows` chegou do servidor pela última vez (Date.now()), escrito só pelo fetchWorkflows que
      * deu certo. O chat do Copilot relê a lista de fundo quando abre e quando o usuário começa uma mensagem, se ela
      * não é recente (RCHFLW-307): a lista é o que o modelo recebe no contexto, e só era relida quando uma tela pedia.
@@ -104,6 +111,15 @@ let workflowsLoadedSeq = 0;
 let tenantGeneration = 0;
 
 /**
+ * A geração do tenant: muda a cada troca de personificação e a cada logout. Quem espera uma leitura e depois decide
+ * pela lista do store (o runWorkflow do Copilot) a guarda antes e confere depois — trocado o tenant no meio, a lista do
+ * store é a do outro, e um nome resolvido nela executava o fluxo homônimo de lá (revisão do retrabalho do RCHFLW-307).
+ */
+export function workflowsTenantGeneration(): number {
+    return tenantGeneration;
+}
+
+/**
  * Os passos que a lista conta, como o servidor (SpringWorkflowCrudController.toSummary): as anotações do canvas não são
  * passos. O Copilot recebe o stepCount da lista no contexto (RCHFLW-307), e a nota adesiva contada aqui sumia na
  * próxima leitura.
@@ -135,6 +151,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     error: null,
     workflowsStatus: 'idle',
     executionsStatus: 'idle',
+    executionsError: null,
     workflowsFetchedAt: null,
 
     fetchWorkflows: async (opts) => {
@@ -179,8 +196,12 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
             // Substituído (revisão do RCHFLW-307): a resposta deste não vale, e o desfecho é o de quem o substituiu —
             // a que ainda está no ar, ou a que já chegou. O tenant que mudou no meio não tem a lista deste pedido.
             if (generation !== tenantGeneration) return false;
+            // A lista já é de uma leitura mais nova que deu certo: é o contrato (revisão do retrabalho do RCHFLW-307).
+            // Seguindo antes a leitura no ar, o desfecho era o de uma terceira, que começou depois e podia falhar — e o
+            // runWorkflow dizia "não consegui ler a lista" com a lista relida depois do pedido já no store.
+            if (workflowsLoadedSeq > seq) return true;
             if (workflowsFetchInFlight) return workflowsFetchInFlight;
-            return workflowsLoadedSeq > seq;
+            return false;
         })();
         workflowsFetchInFlight = request;
         return request;
@@ -288,15 +309,15 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     },
 
     fetchExecutions: async (workflowId, limit) => {
-        set({ loading: true, error: null, executionsStatus: 'loading' });
+        set({ loading: true, error: null, executionsStatus: 'loading', executionsError: null });
         const generation = tenantGeneration;
         try {
             const executions = await executionApi.list({ workflowId, limit });
             if (generation === tenantGeneration) set({ executions, loading: false, executionsStatus: 'loaded' });
         } catch (e) {
             if (generation === tenantGeneration) {
-                set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load executions',
-                    executionsStatus: 'failed' });
+                const message = e instanceof Error ? e.message : 'Failed to load executions';
+                set({ loading: false, error: message, executionsStatus: 'failed', executionsError: message });
             }
         }
     },
@@ -347,7 +368,7 @@ export function onSessionEnded(): void {
     workflowsFetchQuiet = false;
     useWorkflowStore.setState({
         workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle', executionsStatus: 'idle',
-        workflowsFetchedAt: null,
+        executionsError: null, workflowsFetchedAt: null,
     });
 }
 
@@ -357,7 +378,7 @@ export function onTenantChanged(): void {
     workflowsFetchQuiet = false;
     useWorkflowStore.setState({
         workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle', executionsStatus: 'idle',
-        workflowsFetchedAt: null,
+        executionsError: null, workflowsFetchedAt: null,
     });
     useWorkflowStore.getState().fetchWorkflows().catch(() => { /* a página que precisar mostra o erro */ });
 }

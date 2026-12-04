@@ -8,7 +8,7 @@ import { useAgentContext, useFrontendTool, type JsonSerializable } from '@copilo
 import { api, workflowApi, type WorkflowSummary } from '../../services/api'
 import { knowledgeApi, type KnowledgeBase } from '../../services/knowledge-api'
 import { useFlowStore, type CanvasOp } from '../FlowCanvas/store/useFlowStore'
-import { useWorkflowStore } from '../../stores/workflow-store'
+import { useWorkflowStore, workflowsTenantGeneration } from '../../stores/workflow-store'
 import { newNodeId } from '../FlowCanvas/nodePlacement'
 import { NOT_EXECUTABLE_NODE_TYPES } from '../FlowCanvas/constants'
 import { branchOptions } from '../FlowCanvas/branches'
@@ -238,8 +238,21 @@ function annotationError(sourceId: string, targetId: string, nodes: CanvasNodeRe
 }
 
 type AgentMessageLike = { id: string; role: string; toolCalls?: { id: string }[] }
-/** O que o CopilotKit entrega como 2º argumento do handler (FrontendToolHandlerContext). */
-type ToolContext = { toolCall?: { id: string }; agent?: { agentId?: string; messages?: AgentMessageLike[] } }
+/**
+ * O que o CopilotKit entrega como 2º argumento do handler (FrontendToolHandlerContext). `signal` é abortado pelo
+ * stopAgent() — o Parar do chat.
+ */
+type ToolContext = {
+    toolCall?: { id: string }; agent?: { agentId?: string; messages?: AgentMessageLike[] }; signal?: AbortSignal
+}
+
+/**
+ * Quanto o runWorkflow espera a releitura da lista de fluxos antes de recusar com "a lista não pôde ser lida" (revisão
+ * do retrabalho do RCHFLW-307). O request() não tem prazo: com o GET parado o handler ficava preso, o chat sem envio e
+ * sem Parar, e quando o GET voltava o fluxo rodava e a tela navegava para a execução, muito depois do pedido. 5 s
+ * cobrem uma lista lenta; a leitura segue no ar para as telas, só a ferramenta deixa de esperar por ela.
+ */
+export const RUN_LIST_REREAD_TIMEOUT_MS = 5000
 
 /**
  * Id da mensagem do assistente que trouxe esta chamada — identifica o lote. Todas as chamadas de um lote
@@ -838,7 +851,7 @@ export default function CopilotAppOperator() {
                 + 'exactly as the user said it when it is not in the list'),
             input: z.string().optional().describe('the run input the user gave: free text, or a JSON object'),
         }),
-        handler: async ({ workflowId: ref, input }: RunWorkflowParams) => {
+        handler: async ({ workflowId: ref, input }: RunWorkflowParams, ctx?: ToolContext) => {
             // O modelo mandava o id sem o "wf-" (3 de 4 conversas): 404 cru com o fluxo existindo (QA8 CP-08).
             let found = resolveWorkflowRef(ref, workflowsRef.current.list)
             if (!found) {
@@ -850,11 +863,24 @@ export default function CopilotAppOperator() {
                 // (achado 9): com a lista carregada, a releitura não liga o carregando nem apaga o erro da tela
                 // aberta. Sem lista carregada ("failed"/"idle") ela é uma leitura comum no store, como o Atualizar.
                 const store = useWorkflowStore.getState()
-                const listRead = await store.fetchWorkflows(store.workflowsStatus === 'loading'
-                    ? { background: true }
-                    : { force: true, background: true })
-                found = resolveWorkflowRef(ref, workflowRefs(useWorkflowStore.getState().workflows))
-                if (!found && !listRead) {
+                // O tenant de quando o pedido foi feito (revisão do retrabalho do RCHFLW-307): trocado no meio (sair da
+                // personificação, logout e outro login), a lista do store é a do outro tenant, e o nome resolvido nela
+                // executava o fluxo homônimo de lá.
+                const generation = workflowsTenantGeneration()
+                // Com prazo (RUN_LIST_REREAD_TIMEOUT_MS): estourado, conta como lista não lida.
+                let deadline: ReturnType<typeof setTimeout> | undefined
+                const listRead = await Promise.race([
+                    store.fetchWorkflows(store.workflowsStatus === 'loading'
+                        ? { background: true }
+                        : { force: true, background: true }),
+                    new Promise<false>((resolve) => {
+                        deadline = setTimeout(() => resolve(false), RUN_LIST_REREAD_TIMEOUT_MS)
+                    }),
+                ]).finally(() => clearTimeout(deadline))
+                const sameTenant = generation === workflowsTenantGeneration()
+                found = sameTenant ? resolveWorkflowRef(ref, workflowRefs(useWorkflowStore.getState().workflows))
+                    : undefined
+                if (!found && (!listRead || !sameTenant)) {
                     // Sem a lista relida não se sabe (achado 8): a recusa afirmava "não há fluxo X, mesmo relendo a
                     // lista" com a releitura falhando. Sem lista nada distingue um id de um nome ("01599cb5" é id),
                     // e o pedido não vai à API como id.
@@ -931,6 +957,14 @@ export default function CopilotAppOperator() {
                     ...resolved,
                     error: `workflow ${workflowId} reads the run input and no input was given. Ask the user what `
                         + 'to send, then call runWorkflow again with `input`. Do not invent it',
+                }
+            }
+            // O Parar do chat durante as leituras acima (revisão do retrabalho do RCHFLW-307): o handler seguia e
+            // executava o fluxo depois de o usuário parar o agente.
+            if (ctx?.signal?.aborted) {
+                return {
+                    ok: false, ...resolved,
+                    error: 'the user stopped the agent before the run started: the workflow was not run',
                 }
             }
             try {
