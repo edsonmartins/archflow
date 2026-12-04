@@ -31,6 +31,7 @@ const bridgeMock = vi.hoisted(() => ({
   newCopilotGenerateNotificationId: vi.fn(() => `archflow-copilot-generate-${++idSeq.n}`),
   hideGenerationOutcome: vi.fn(),
 }))
+const scopeMock = vi.hoisted(() => ({ abandonCopilotGeneration: vi.fn() }))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -43,6 +44,7 @@ vi.mock('../../services/api', () => ({ workflowApi: workflowApiMock, executionAp
 vi.mock('../../services/workflow-yaml-api', () => ({ workflowYamlApi: { get: vi.fn(), update: vi.fn() } }))
 vi.mock('../../services/agui-client', () => ({ runAgUiWorkflow: vi.fn(() => () => {}) }))
 vi.mock('../../components/copilot/CopilotGenerateBridge', () => bridgeMock)
+vi.mock('../../components/copilot/generationScope', () => scopeMock)
 vi.mock('../../components/PublishModal', () => ({ PublishModal: () => null }))
 vi.mock('../../components/NodePalette', () => ({ NodePalette: () => null }))
 vi.mock('../../components/PropertyPanel', () => ({ PropertyPanel: () => null }))
@@ -144,5 +146,18 @@ describe('WorkflowEditor — Gerar com IA', () => {
     expect(notificationsMock.hide).not.toHaveBeenCalled()
     const ids = notificationsMock.show.mock.calls.map(([n]) => n.id)
     expect(ids).toEqual(['archflow-copilot-generate-1', 'archflow-copilot-generate-2'])
+  })
+})
+
+describe('WorkflowEditor — sair do editor encerra a geração em andamento (RCHFLW-284, QA10 CP-04)', () => {
+  it('ao desmontar, marca a geração para a ponte não avisar "Fluxo montado" sobre o canvas fechado', async () => {
+    const ui = await renderEditor()
+    await generate(ui, 'triagem de chamados')
+    expect(scopeMock.abandonCopilotGeneration).not.toHaveBeenCalled()
+
+    await act(async () => { root!.unmount() })
+    root = null
+
+    expect(scopeMock.abandonCopilotGeneration).toHaveBeenCalledTimes(1)
   })
 })

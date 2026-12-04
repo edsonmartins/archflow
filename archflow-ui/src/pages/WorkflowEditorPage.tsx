@@ -23,6 +23,7 @@ import {
     hideGenerationOutcome,
     requestCopilotGeneration,
 } from '../components/copilot/CopilotGenerateBridge'
+import { abandonCopilotGeneration } from '../components/copilot/generationScope'
 import { PublishModal } from '../components/PublishModal'
 import { RunInputModal } from '../components/RunInputModal'
 import { toAgUiRunInput } from '../lib/runInput'
@@ -796,8 +797,12 @@ export function WorkflowEditor() {
     notifications.hide(RUN_BLOCKED_NOTIFICATION_ID)
   }, [])
   useEffect(() => hideRunBlocked, [hideRunBlocked])
-  // O aviso do desfecho do "Gerar com IA" também é deste editor (RCHFLW-230).
-  useEffect(() => () => { hideGenerationOutcome() }, [])
+  // O aviso do desfecho do "Gerar com IA" também é deste editor (RCHFLW-230). Sair dele encerra, para o usuário, a
+  // geração em andamento: o "Fluxo montado" que ela anunciava ao terminar já era de um canvas fechado (RCHFLW-284).
+  useEffect(() => () => {
+    hideGenerationOutcome()
+    abandonCopilotGeneration()
+  }, [])
   // Só quando o conteúdo muda (QA8): selecionar o nó para corrigi-lo também troca o array de nós (o `selected`), e o
   // aviso sumia justo no clique que ia ao campo que ele apontava.
   useEffect(() => useFlowStore.subscribe((state, prev) => {
