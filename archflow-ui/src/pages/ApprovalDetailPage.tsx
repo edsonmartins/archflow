@@ -296,15 +296,25 @@ export default function ApprovalDetailPage() {
                             <Meta label={t('approvals.detail.execution')} value={approval.flowId ?? '—'} />
                         )}
                         <Meta label={t('approvals.detail.step')} value={approval.stepId ?? '—'} />
-                        <Meta label={t('approvals.detail.created')} value={formatInstant(approval.createdAt, locale)} />
-                        <Stack gap={2}>
-                            <Meta label={t('approvals.detail.expires')} value={formatInstant(approval.expiresAt, locale)} />
-                            {expired && (
-                                <Badge size="xs" color="red" variant="light" radius="sm" w="fit-content">
-                                    {t('approvals.time.expired')}
-                                </Badge>
-                            )}
-                        </Stack>
+                        {/* Decidido, o servidor lê o pedido do histórico de aprovações, que não guarda quando ele foi
+                            criado nem o prazo: as datas vêm nulas e a tela dizia "Criada em —" e "Expira em —"
+                            (RCHFLW-280). Sem a data, o campo sai; quem, quando e por quê ficam no quadro da decisão.
+                            No pendente nada muda: lá "Expira em —" quer dizer "sem prazo". */}
+                        {!(decided && !approval.createdAt) && (
+                            <Meta label={t('approvals.detail.created')}
+                                  value={formatInstant(approval.createdAt, locale)} />
+                        )}
+                        {!(decided && !approval.expiresAt) && (
+                            <Stack gap={2}>
+                                <Meta label={t('approvals.detail.expires')}
+                                      value={formatInstant(approval.expiresAt, locale)} />
+                                {expired && (
+                                    <Badge size="xs" color="red" variant="light" radius="sm" w="fit-content">
+                                        {t('approvals.time.expired')}
+                                    </Badge>
+                                )}
+                            </Stack>
+                        )}
                     </SimpleGrid>
                 </Stack>
             </SectionCard>
