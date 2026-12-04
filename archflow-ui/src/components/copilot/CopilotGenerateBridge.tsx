@@ -256,7 +256,12 @@ export default function CopilotGenerateBridge() {
                     // O agente pode desistir de corrigir uma condição que as ferramentas recusaram (ou o fluxo já
                     // tinha uma): o fluxo montado não roda. Dizer "montado" aí seria o silêncio do RCHFLW-116 — o
                     // aviso nomeia o nó e o campo, como o Executar do editor, junto com o resumo do copiloto.
-                    const invalid = [generatedFlowProblems(t), await unknownKnowledgeBases(t)].filter(Boolean).join(' ')
+                    const problems = generatedFlowProblems(t)
+                    const missingBases = await unknownKnowledgeBases(t)
+                    // A conferência das bases é um GET: "Descartar e sair" durante ele também fecha o editor, e o
+                    // aviso que viesse depois sairia na lista de Fluxos (revisão do RCHFLW-284).
+                    if (isCopilotGenerationAbandoned(generation)) return
+                    const invalid = [problems, missingBases].filter(Boolean).join(' ')
                     if (invalid) {
                         showGenerationOutcome({
                             color: 'orange',

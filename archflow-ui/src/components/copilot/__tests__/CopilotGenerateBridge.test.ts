@@ -686,6 +686,27 @@ describe('CopilotGenerateBridge — o editor fechou no meio da geração (RCHFLW
     expect(notificationsMock.show).not.toHaveBeenCalled()
   })
 
+  // Revisão do RCHFLW-284: com nó de busca e base no canvas, a ponte ainda lê as bases (GET) depois de conferir o
+  // abandono. "Descartar e sair" durante esse GET deixava o aviso laranja, que não fecha sozinho, na lista de Fluxos.
+  it('o editor fecha enquanto a ponte confere as bases: nenhum aviso de desfecho', async () => {
+    kbMock.listBases.mockImplementation(async () => {
+      abandonCopilotGeneration()
+      return [{ id: 'kb-1', name: 'Políticas da loja' }]
+    })
+    kit.runAgent.mockImplementation(async () => {
+      buildOnCanvas([node('a', 'input', 'Pergunta'), node('r', 'rag', 'Busca FAQ', {
+        knowledgeBaseId: 'default', llmProvider: 'openai',
+      })], [edge('a', 'r')])
+      summary('Montei o FAQ.')
+    })
+
+    await act(async () => { requestCopilotGeneration('FAQ', 'toast-kb-descartado') })
+
+    expect(kbMock.listBases).toHaveBeenCalled()
+    expect(notificationsMock.hide).toHaveBeenCalledWith('toast-kb-descartado')
+    expect(notificationsMock.show).not.toHaveBeenCalled()
+  })
+
   it('a geração seguinte, no editor aberto, volta a avisar', async () => {
     kit.runAgent.mockImplementationOnce(async () => { abandonCopilotGeneration() })
     await act(async () => { requestCopilotGeneration('primeira', 'toast-1') })
