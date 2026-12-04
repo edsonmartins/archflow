@@ -273,6 +273,23 @@ class ObservabilityServiceTest {
         assertThat(small.findById("t4")).isPresent();
     }
 
+    @Test
+    @DisplayName("RCHFLW-298: trace gravado antes com o corpo cru do provedor sai legível no detalhe e na lista")
+    void traceAntigoComCorpoDoProvedor() {
+        // Os traces são duráveis (JdbcTraceStore): o gravado antes da correção ainda tem o corpo com o user_id.
+        String corpo = "{\"error\":{\"message\":\"qa10-g6/modelo-que-nao-existe is not a valid model ID\","
+                + "\"code\":400},\"user_id\":\"user_314F4GOabcdefXYZ\"}";
+        store.record(trace("trace-cru", "acme", "p", "flow-llm", "exec-cru", Instant.now(), 40, "ERROR", corpo));
+        String legivel = "O provedor do modelo recusou a chamada (HTTP 400, requisição inválida): "
+                + "qa10-g6/modelo-que-nao-existe is not a valid model ID";
+
+        assertThat(service.getTrace("trace-cru")).get().extracting(TraceDetailDto::error).isEqualTo(legivel);
+        assertThat(service.listTraces(new FilterDto(null, null, "acme", null, "ERROR", null, null, null, 0, 50))
+                .items()).extracting(TraceSummaryDto::error).containsExactlyInAnyOrder(legivel, "timeout");
+        // Erro que já é frase passa como está.
+        assertThat(service.getTrace("trace-3")).get().extracting(TraceDetailDto::error).isEqualTo("timeout");
+    }
+
     // ── test helpers ──────────────────────────────────────────────
 
     private static TraceDetailDto trace(

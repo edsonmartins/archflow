@@ -5,7 +5,7 @@ import { notifications } from '@mantine/notifications'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { useAgentContext, useFrontendTool, type JsonSerializable } from '@copilotkit/react-core/v2'
-import { api, workflowApi } from '../../services/api'
+import { api, workflowApi, type WorkflowSummary } from '../../services/api'
 import { knowledgeApi, type KnowledgeBase } from '../../services/knowledge-api'
 import { useFlowStore, type CanvasOp } from '../FlowCanvas/store/useFlowStore'
 import { useWorkflowStore } from '../../stores/workflow-store'
@@ -62,8 +62,10 @@ const ROUTES: Record<string, string> = {
 /**
  * O nome de cada página no menu, nos dois idiomas, para o agente casar o que o usuário diz ("Fluxos", "Agent lab",
  * "Voz") com a chave. Sem isso ele respondia que "Voz" não existia e listava nomes que não são os do menu.
+ * Cada nome é o do item do menu (PAGE_NAV_KEYS) em pt-BR e em en — um teste confere com os dois locales: o menu passou
+ * a dizer "Fluxo dinâmico" e este mapa seguiu com "Workflow Dinâmico", que o agente repetia (RCHFLW-300).
  */
-const PAGE_MENU_NAMES: Record<string, string> = {
+export const PAGE_MENU_NAMES: Record<string, string> = {
     dashboard: 'Início / Home',
     workflows: 'Fluxos / Workflows',
     editor: 'Editor',
@@ -72,11 +74,43 @@ const PAGE_MENU_NAMES: Record<string, string> = {
     approvals: 'Aprovações / Approvals',
     templates: 'Modelos / Templates',
     knowledge: 'Conhecimento / Knowledge',
-    'dynamic-workflow': 'Workflow Dinâmico / Dynamic workflow',
+    'dynamic-workflow': 'Fluxo dinâmico / Dynamic Workflow',
     'agent-lab': 'Agent lab',
     voice: 'Voz / Voice',
     'ag-ui': 'AG-UI Runner',
     copilot: 'Copilot',
+}
+
+/**
+ * A chave do i18n do item do menu (AppLayout) de cada página. O chat e o toast do navigateTo mostram o nome do menu no
+ * idioma da interface: o chat mostrava a chave crua («executions», «dynamic-workflow») e o toast, os dois idiomas
+ * juntos («Execuções / Executions») — RCHFLW-275, RCHFLW-300.
+ */
+export const PAGE_NAV_KEYS: Record<string, string> = {
+    dashboard: 'nav.dashboard',
+    workflows: 'nav.workflows',
+    editor: 'nav.editor',
+    executions: 'nav.executions',
+    conversations: 'nav.conversations',
+    approvals: 'nav.approvals',
+    templates: 'nav.templates',
+    knowledge: 'nav.knowledge',
+    'dynamic-workflow': 'nav.dynamicFlow',
+    'agent-lab': 'nav.agentLab',
+    voice: 'nav.voice',
+    'ag-ui': 'nav.aguiRunner',
+    copilot: 'nav.copilot',
+}
+
+/**
+ * O nome do menu da página que o agente pediu — pela chave ou pela rota, que o navigateTo também aceita. Página que
+ * não existe fica como veio: o navigateTo a recusa.
+ */
+export function pageMenuLabel(page: string, t: (key: string) => string): string {
+    const key = Object.prototype.hasOwnProperty.call(PAGE_NAV_KEYS, page)
+        ? page
+        : Object.keys(ROUTES).find(k => ROUTES[k] === page)
+    return key && PAGE_NAV_KEYS[key] ? t(PAGE_NAV_KEYS[key]) : page
 }
 
 /** O fluxo que o agente quis dizer: o id exato, o id sem o prefixo "wf-" (QA8 CP-08) ou o nome. */
@@ -88,6 +122,11 @@ export function resolveWorkflowRef<W extends { id: string; name: string }>(ref: 
     return workflows.find(w => w.id === wanted)
         ?? workflows.find(w => w.id === `wf-${wanted}`)
         ?? workflows.find(w => w.name.trim().toLowerCase() === lower)
+}
+
+/** A lista do store como o agente a vê (e o resolveWorkflowRef a lê): sem nome, o id no lugar. */
+function workflowRefs(workflows: readonly WorkflowSummary[]) {
+    return workflows.map((w) => ({ id: w.id, name: w.name ?? w.id, stepCount: w.stepCount }))
 }
 
 /** A 1ª frase da recusa, para o toast: o resto (instrução ao modelo) ficava à vista do usuário (QA8 CP-09). */
@@ -120,7 +159,9 @@ export function NavigationInChat({ args }: { args: Partial<NavigateToParams> }) 
     const { t } = useTranslation()
     const page = typeof args?.page === 'string' ? args.page.trim() : ''
     if (!page) return null
-    return <div data-testid="copilot-navigation-message">{t('copilot.tools.opening', { page })}</div>
+    return <div data-testid="copilot-navigation-message">
+        {t('copilot.tools.opening', { page: pageMenuLabel(page, t) })}
+    </div>
 }
 
 export function RunInChat({ args }: { args: Partial<RunWorkflowParams> }) {
@@ -621,9 +662,13 @@ export default function CopilotAppOperator() {
     const storeWorkflows = useWorkflowStore((s) => s.workflows)
     const workflowsStatus = useWorkflowStore((s) => s.workflowsStatus)
     const fetchWorkflows = useWorkflowStore((s) => s.fetchWorkflows)
-    const workflows = useMemo(
-        () => storeWorkflows.map((w) => ({ id: w.id, name: w.name ?? w.id, stepCount: w.stepCount })),
-        [storeWorkflows])
+    const workflows = useMemo(() => workflowRefs(storeWorkflows), [storeWorkflows])
+    // A lista para o runWorkflow, como o path e o canEdit acima: o useFrontendTool v2 registra o handler uma vez só (o
+    // efeito do hook não depende dele), e o fechamento via a lista da 1ª renderização — vazia, carregando. Com ela,
+    // "wf-demo-001" ia à API e voltava "HTTP 404" e o aviso de entrada mostrava o id no lugar do nome (RCHFLW-284,
+    // RCHFLW-295). O "sem passos" não se decide por ela: o stepCount da lista fica velho depois do Salvar.
+    const workflowsRef = useRef({ list: workflows, status: workflowsStatus })
+    workflowsRef.current = { list: workflows, status: workflowsStatus }
     // Live mirror of the editor canvas (store is kept in sync from React Flow).
     const canvasNodes = useFlowStore((s) => s.nodes)
     const canvasEdges = useFlowStore((s) => s.edges)
@@ -738,7 +783,6 @@ export default function CopilotAppOperator() {
                 notifications.show({ color: 'red', message: t('copilot.tools.unknownPage', { page }) })
                 return { ok: false, error: `unknown page: ${page}. The pages are: ${Object.keys(ROUTES).join(', ')}` }
             }
-            notifications.show({ message: t('copilot.tools.opening', { page: PAGE_MENU_NAMES[page] ?? page }) })
             navigate(path)
             // A troca pode ser segurada pelo aviso de alterações não salvas do editor (QA8 CP-07): o chat dizia "abri a
             // página" com o usuário ainda no editor. Só conta como aberta se a rota mudou.
@@ -751,6 +795,9 @@ export default function CopilotAppOperator() {
                         + 'them. Do not say the page was opened',
                 }
             }
+            // Depois da conferência: com o aviso de não salvo segurando a troca, o toast "Abrindo…" saía assim mesmo
+            // (RCHFLW-284). O nome é o do menu, no idioma da interface (RCHFLW-275, RCHFLW-300).
+            notifications.show({ message: t('copilot.tools.opening', { page: pageMenuLabel(page, t) }) })
             return { ok: true, opened: page }
         },
         render: NavigationInChat,
@@ -775,22 +822,33 @@ export default function CopilotAppOperator() {
         }),
         handler: async ({ workflowId: ref, input }: RunWorkflowParams) => {
             // O modelo mandava o id sem o "wf-" (3 de 4 conversas): 404 cru com o fluxo existindo (QA8 CP-08).
-            const found = resolveWorkflowRef(ref, workflows)
-            if (workflowsStatus === 'loaded' && !found) {
+            const { list, status } = workflowsRef.current
+            let found = resolveWorkflowRef(ref, list)
+            if (status === 'loaded' && !found) {
+                // A lista é a da última leitura: um fluxo criado depois dela (outra aba, outra pessoa) não está
+                // nela, e a recusa dizia que não existe um fluxo que roda (revisão do RCHFLW-284). Relê antes de
+                // recusar; a ref só muda no próximo render, então a lista relida vem direto do store.
+                await useWorkflowStore.getState().fetchWorkflows({ force: true })
+                found = resolveWorkflowRef(ref, workflowRefs(useWorkflowStore.getState().workflows))
+            }
+            if (status === 'loaded' && !found) {
                 notifications.show({ color: 'red', title: t('copilot.tools.runFailed'),
                     message: t('copilot.tools.runUnknown', { workflowId: ref }) })
                 return { ok: false, error: `there is no workflow "${ref}" in the list; use an id from the context` }
-            }
-            // Fluxo sem passos: o servidor aceitava e a execução falhava na validação, sob o toast verde.
-            if (found && found.stepCount === 0) {
-                notifications.show({ color: 'orange', title: t('copilot.tools.runFailed'),
-                    message: t('copilot.tools.runEmpty', { name: found.name }) })
-                return { ok: false, error: `workflow ${found.id} has no steps: it cannot run. Tell the user` }
             }
             const workflowId = found?.id ?? ref
             // RCHFLW-243: a mesma checagem do Rodar da lista, sobre o documento que o /execute roda. Sem ela o Copilot
             // criava a execução que terminava FAILED. Sem conseguir ler o documento, segue: o servidor recusa o mesmo.
             const check = await productionRunCheck(workflowId)
+            // Fluxo sem passos: o servidor aceitava e a execução falhava na validação, sob o toast verde. Decide
+            // pelo documento, não pelo stepCount da lista: o Salvar não o atualiza, e o fluxo criado pelo chat (0
+            // passos), montado e salvo era recusado como vazio (revisão do RCHFLW-284). Com versão publicada, segue
+            // para a "Execução impedida", que aponta a versão: "monte no editor" não resolveria.
+            if (check?.blockers.empty && check.target.kind !== 'published') {
+                notifications.show({ color: 'orange', title: t('copilot.tools.runFailed'),
+                    message: t('copilot.tools.runEmpty', { name: found?.name ?? workflowId }) })
+                return { ok: false, error: `workflow ${workflowId} has no steps: it cannot run. Tell the user` }
+            }
             if (check && hasRunBlockers(check.blockers)) {
                 notifications.show({
                     id: RUN_BLOCKED_NOTIFICATION_ID,
@@ -813,7 +871,9 @@ export default function CopilotAppOperator() {
             // A entrada que o modal do Rodar pede: o Copilot rodava com {} e o fluxo que lê ${input} recebia "".
             if (input === undefined && check && readsRunInput(check.data.steps,
                 check.data.connections.map(c => c.condition ?? '').filter(c => c !== ''))) {
-                notifications.show({ color: 'orange', title: t('copilot.tools.runFailed'),
+                // É uma pergunta ao usuário, não uma falha: o título "Falha ao executar" contradizia o chat
+                // (RCHFLW-295).
+                notifications.show({ color: 'orange', title: t('copilot.tools.runNeedsInputTitle'),
                     message: t('copilot.tools.runNeedsInput', { name: found?.name ?? workflowId }) })
                 return {
                     ok: false,

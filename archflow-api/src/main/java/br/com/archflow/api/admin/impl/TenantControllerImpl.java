@@ -145,6 +145,14 @@ public class TenantControllerImpl implements TenantController {
     private static final java.util.regex.Pattern EMAIL =
             java.util.regex.Pattern.compile("(?=.{3,254}$)[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
 
+    /**
+     * Os ids do tenant padrão: o canônico ({@link DefaultTenant#ID}) e o {@code "default"} que a UI usava antes da
+     * unificação. Só o canônico era protegido, e o reteste criou e suspendeu um tenant {@code "default"} como se
+     * fosse comum — e o cadastro aceitava um {@code __default__}, que penduraria limites e allowedModels no tenant
+     * da plataforma (RCHFLW-277). Nenhum dos dois se cadastra nem se suspende.
+     */
+    private static final java.util.Set<String> IDS_DO_PADRAO = java.util.Set.of(DefaultTenant.ID, "default");
+
     @Override
     public TenantDto createTenant(CreateTenantRequest request) {
         // Sem id não há chave no cadastro: o put no ConcurrentHashMap lançava NPE e a resposta era um 500
@@ -158,9 +166,18 @@ public class TenantControllerImpl implements TenantController {
             throw new IllegalArgumentException("tenantId must use only letters, digits, '_' or '-' (max 64): "
                     + request.tenantId());
         }
+        if (IDS_DO_PADRAO.contains(request.tenantId())) {
+            throw new IllegalArgumentException("tenantId '" + request.tenantId()
+                    + "' is reserved for the platform's default tenant");
+        }
         if (request.adminEmail() != null && !request.adminEmail().isBlank()
                 && !EMAIL.matcher(request.adminEmail().trim()).matches()) {
             throw new IllegalArgumentException("Invalid admin e-mail: " + request.adminEmail().trim());
+        }
+        // O Setor é obrigatório na tela desde o RCHFLW-241, mas pela API um sector ausente ou "" passava e o tenant
+        // ficava cadastrado sem setor (RCHFLW-274). Só exige que venha: a lista de setores é da tela.
+        if (request.sector() == null || request.sector().isBlank()) {
+            throw new IllegalArgumentException("sector is required");
         }
         log.info("Creating tenant: {} ({})", request.name(), request.tenantId());
         var limits = request.limits() != null ? request.limits() : planDefaults.apply(request.plan())
@@ -260,12 +277,14 @@ public class TenantControllerImpl implements TenantController {
 
     /**
      * O tenant padrão não se suspende. É onde cai todo token sem a claim de tenant — inclusive o do
-     * admin da plataforma —, e desde o QA2 P6 a suspensão tranca de fato: suspendê-lo (o cadastro
-     * aceita criar um {@code __default__}) deixaria a plataforma inteira com 403, e só um ADMIN de outro
-     * tenant ou um restart desfaria. Recusa, em vez de ignorar, para o status nunca mentir na tela.
+     * admin da plataforma —, e desde o QA2 P6 a suspensão tranca de fato: suspendê-lo deixaria a plataforma
+     * inteira com 403, e só um ADMIN de outro tenant ou um restart desfaria. Recusa, em vez de ignorar, para o
+     * status nunca mentir na tela. Vale para os dois ids do padrão ({@link #IDS_DO_PADRAO}, RCHFLW-277): um
+     * cadastro antigo com um deles continua sem suspensão.
      */
     private static void recusaSuspenderOPadrao(String tenantId) {
-        if (DefaultTenant.ID.equals(tenantId)) {
+        // Set.of recusa contains(null) com NPE; um id nulo cai no "Tenant not found" de sempre.
+        if (tenantId != null && IDS_DO_PADRAO.contains(tenantId)) {
             throw new IllegalArgumentException("The default tenant (" + tenantId + ") cannot be suspended");
         }
     }

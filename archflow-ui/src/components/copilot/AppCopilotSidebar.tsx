@@ -1,13 +1,17 @@
-import { useMemo } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import {
+    CopilotChatAssistantMessage,
+    CopilotChatInput,
     CopilotModalHeader,
     CopilotSidebar,
+    type CopilotChatInputProps,
     type CopilotChatLabels,
     type CopilotModalHeaderProps,
 } from '@copilotkit/react-core/v2';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { usePermissions } from '../../lib/permissions';
+import { useWorkflowStore } from '../../stores/workflow-store';
 
 /**
  * Todos os textos visíveis do chat do CopilotKit, vindos do i18n (RCHFLW-82). Sem a prop {@code labels}
@@ -73,6 +77,70 @@ const TranslatedHeader = Object.assign(TranslatedHeaderView, {
 });
 
 /**
+ * A caixa de mensagem do chat, que não envia enquanto a lista de fluxos carrega (RCHFLW-284, QA10 CP-01). O agente lê
+ * a lista (e o total) do contexto que o CopilotAppOperator registra; carregando, o contexto diz "not loaded" e manda
+ * não afirmar número nenhum — e, 1 vez em 3, o modelo respondia "Você tem 0 fluxos" mesmo assim. A regra no contexto
+ * não trava nada; aqui o envio fica desligado (sem onSubmitMessage o botão desabilita e o Enter não envia, e o texto
+ * digitado fica na caixa) até a lista chegar, e a mensagem só sai com o contexto já com o total.
+ *
+ * <p>Só "loading": "failed" libera (o contexto segue dizendo "not loaded" e nada vai carregar sozinho), e uma releitura
+ * de lista já carregada não volta a "loading" (workflow-store). Vai como componente de identidade estável no módulo,
+ * pelo motivo do cabeçalho acima.</p>
+ *
+ * <p>Com o agente rodando, a caixa fica como sempre (revisão do RCHFLW-284): na biblioteca, Enter sem onSubmitMessage
+ * durante uma execução chama onStop, e a execução — o copiloto montando um fluxo — era abortada; com ele, a mensagem
+ * espera a execução terminar. Um onSubmitMessage que não envia não serve: depois dele a biblioteca esvazia a caixa.</p>
+ */
+function WorkflowsAwareInputView(props: CopilotChatInputProps) {
+    const { t } = useTranslation();
+    const loading = useWorkflowStore((s) => s.workflowsStatus === 'loading');
+    if (!loading || props.isRunning) return <CopilotChatInput {...props} />;
+    return (
+        <CopilotChatInput
+            {...props}
+            onSubmitMessage={undefined}
+            textArea={{ placeholder: t('copilot.chat.waitingWorkflows') }}
+        />
+    );
+}
+
+// O slot tipa o componente como typeof CopilotChatInput, com os subcomponentes estáticos: leva os da biblioteca, como
+// o cabeçalho acima.
+const WorkflowsAwareInput = Object.assign(WorkflowsAwareInputView, CopilotChatInput);
+
+/**
+ * O destino de um link do Markdown que o chat mostra como link. O Streamdown passa os links pelo rehype-harden, sem
+ * origem padrão: com esquema ("https:", "mailto:"…), com "/", "./", "../" ou "#" o link fica; o relativo solto
+ * ("workflows", "executions/exec-1") ou vazio é trocado pelo texto com "[blocked]" ao lado.
+ */
+const CHAT_LINK_TARGET = /^(?:[a-z][a-z0-9+.-]*:|\/|\.{1,2}\/|#)/i;
+const MARKDOWN_LINK = /(?<!!)\[([^\]\n]*)\]\(\s*<?([^\s)>]*)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g;
+
+/**
+ * O Markdown da resposta sem os links que o chat bloquearia (RCHFLW-284): o modelo escrevia "[Fluxos / Workflows]
+ * (workflows)" e o usuário lia "…página de Fluxos / Workflows [blocked]…". Esses links viram só o texto; os demais
+ * (e o que tem esquema perigoso, que o sanitizador continua marcando) ficam como vieram. Código (bloco ou `inline`)
+ * não é mexido.
+ */
+export function withoutBlockedChatLinks(markdown: string): string {
+    return markdown
+        .split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/)
+        .map((part, i) => (i % 2 === 1 ? part : part.replace(MARKDOWN_LINK, (link, text: string, href: string) =>
+            (CHAT_LINK_TARGET.test(href) ? link : text))))
+        .join('');
+}
+
+type ChatMarkdownProps = ComponentProps<typeof CopilotChatAssistantMessage.MarkdownRenderer>;
+
+/** O renderizador de Markdown da própria biblioteca, com o texto já sem os links que ela bloquearia. */
+function ChatMarkdown({ content, ...props }: ChatMarkdownProps) {
+    return <CopilotChatAssistantMessage.MarkdownRenderer {...props} content={withoutBlockedChatLinks(content ?? '')} />;
+}
+
+// Identidade estável, como os outros slots: um objeto novo a cada render refaria a lista de mensagens.
+const MESSAGE_VIEW = { assistantMessage: { markdownRenderer: ChatMarkdown } };
+
+/**
  * A barra lateral do copilot montada no layout, com os rótulos no idioma atual da interface.
  *
  * <p>Só para quem tem {@code workflow:execute}: cada mensagem é um {@code POST /ag-ui/agent}, que o servidor
@@ -85,5 +153,14 @@ export default function AppCopilotSidebar() {
     const labels = useMemo(() => copilotChatLabels(t), [t]);
     const canRunAgent = usePermissions()('workflow:execute');
     if (!canRunAgent) return null;
-    return <CopilotSidebar agentId="archflow" defaultOpen={false} labels={labels} header={TranslatedHeader} />;
+    return (
+        <CopilotSidebar
+            agentId="archflow"
+            defaultOpen={false}
+            labels={labels}
+            header={TranslatedHeader}
+            input={WorkflowsAwareInput}
+            messageView={MESSAGE_VIEW}
+        />
+    );
 }

@@ -1,11 +1,16 @@
 package br.com.archflow.api.config;
 
+import br.com.archflow.api.admin.impl.GlobalConfigControllerImpl;
 import br.com.archflow.api.agent.mcp.McpAgentHost;
 import br.com.archflow.api.agent.mcp.McpAgentRunner;
 import br.com.archflow.api.linktor.LinktorConfigController;
 import br.com.archflow.api.mcp.McpInspectionController;
 import br.com.archflow.api.mcp.dto.McpInspectionDtos.McpServerIntrospectionDto;
 import br.com.archflow.api.mcp.dto.McpInspectionDtos.McpToolDto;
+import br.com.archflow.api.web.workflow.SpringWorkflowMcpToolsController;
+import br.com.archflow.api.workflow.dto.McpServerDto;
+import br.com.archflow.api.workflow.impl.WorkflowConfigControllerImpl;
+import br.com.archflow.langchain4j.provider.TenantModelPolicy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
@@ -14,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -103,11 +109,15 @@ class InspecaoDosServidoresDoAgenteTest {
     private McpInspectionController inspecao(McpAgentHost host) {
         ObjectProvider<McpAgentHost> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(host);
-        // Linktor ativado: desativado ele sai da lista (RCHFLW-194, LinktorDesativadoForaDaInspecaoTest).
+        return new ArchflowBeanConfiguration().mcpInspectionController(linktorLigado(), provider);
+    }
+
+    /** Linktor ativado: desativado ele sai da lista (RCHFLW-194, LinktorDesativadoForaDaInspecaoTest). */
+    private static LinktorConfigController linktorLigado() {
         LinktorConfigController linktor = mock(LinktorConfigController.class);
         when(linktor.get()).thenReturn(new br.com.archflow.api.linktor.dto.LinktorConfigDto(
                 true, "http://linktor", null, null, "node linktor-mcp", 30));
-        return new ArchflowBeanConfiguration().mcpInspectionController(linktor, provider);
+        return linktor;
     }
 
     @Test
@@ -182,6 +192,38 @@ class InspecaoDosServidoresDoAgenteTest {
 
         assertThat(dto.tools()).isEmpty();
         assertThat(dto.error()).startsWith("tools/list failed:").contains("tenant obrigatorio");
+    }
+
+    /**
+     * RCHFLW-267: o nó "MCP tool" lê a lista do seletor do editor ({@code GET /api/workflow/mcp-servers}) e as
+     * ferramentas pela rota do editor. As duas eram só o Linktor: num nó com o {@code ref} de um servidor de
+     * {@code archflow.mcp.servers}, o seletor abria vazio e a rota respondia 404 — também para o ADMIN, que antes via
+     * esses servidores pela rota de administração. Agora as duas saem da lista da inspeção.
+     */
+    @Test
+    @DisplayName("RCHFLW-267: o seletor do editor e a rota de ferramentas do nó MCP tool têm os servidores da inspeção")
+    @SuppressWarnings("unchecked")
+    void editorComOsServidoresDaInspecao() {
+        MockEnvironment env = new MockEnvironment()
+                .withProperty("archflow.mcp.servers.self.base-url", baseUrl)
+                .withProperty("archflow.mcp.servers.self.service-token", "tok-1");
+        McpInspectionController inspecao = inspecao(host(env));
+        ObjectProvider<GlobalConfigControllerImpl> semCatalogo = mock(ObjectProvider.class);
+        WorkflowConfigControllerImpl editor = new ArchflowBeanConfiguration().workflowConfigControllerImpl(
+                linktorLigado(), inspecao, semCatalogo, mock(TenantModelPolicy.class), "openai", "gpt-4o-mini");
+
+        List<McpServerDto> servidores = editor.listMcpServers();
+        assertThat(servidores).extracting(McpServerDto::name).containsExactlyInAnyOrder("linktor", "self");
+        // Do servidor de archflow.mcp.servers vai só o nome: a rota é de qualquer autenticado.
+        McpServerDto self = servidores.stream().filter(s -> s.name().equals("self")).findFirst().orElseThrow();
+        assertThat(self.url()).isNull();
+        assertThat(self.command()).isNull();
+        assertThat(servidores.toString()).doesNotContain(baseUrl, "tok-1");
+
+        ResponseEntity<?> res = new SpringWorkflowMcpToolsController(inspecao, false)
+                .tools("self", new MockHttpServletRequest());
+        assertThat(res.getStatusCode().value()).isEqualTo(200);
+        assertThat((List<McpToolDto>) res.getBody()).extracting(McpToolDto::name).containsExactly("buscar_pedido");
     }
 
     @Test

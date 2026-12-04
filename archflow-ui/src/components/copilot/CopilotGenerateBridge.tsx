@@ -11,6 +11,7 @@ import { isAnnotationStep } from '../FlowCanvas/constants'
 import { KNOWLEDGE_NODE_TYPES, knowledgeBaseOf } from '../FlowCanvas/dataNodeKeys'
 import { knowledgeApi } from '../../services/knowledge-api'
 import { failedDecisionMissesHuman, switchCasesWithoutEdge } from './humanPath'
+import { isCopilotGenerationAbandoned, startCopilotGeneration } from './generationScope'
 
 export const COPILOT_GENERATE_EVENT = 'archflow:copilot-generate'
 
@@ -215,10 +216,18 @@ export default function CopilotGenerateBridge() {
             // O canvas antes da geração: "montado" só se ela mudou alguma coisa (RCHFLW-150).
             hideGenerationOutcome()
             const before = canvasSignature()
+            const generation = startCopilotGeneration()
             void copilotkit
                 .runAgent({ agent })
                 .then(async () => {
                     if (reportedRef.current || abortedRef.current) return
+                    // O usuário saiu do editor no meio da geração (RCHFLW-284): o canvas que ela montava fechou, e
+                    // qualquer aviso sobre ele ("Fluxo montado", "ainda não executa") seria sobre o que já foi
+                    // descartado — saía na lista de Fluxos depois do "O fluxo gerado pela IA foi descartado".
+                    if (isCopilotGenerationAbandoned(generation)) {
+                        if (notificationId) notifications.hide(notificationId)
+                        return
+                    }
                     // O resumo do modelo ia para o chat lateral; agora a conversa é só desta geração, então ele
                     // aparece aqui — o usuário vê o que o copiloto diz ter feito ao lado do canvas montado.
                     if (notificationId) notifications.hide(notificationId)
@@ -247,7 +256,12 @@ export default function CopilotGenerateBridge() {
                     // O agente pode desistir de corrigir uma condição que as ferramentas recusaram (ou o fluxo já
                     // tinha uma): o fluxo montado não roda. Dizer "montado" aí seria o silêncio do RCHFLW-116 — o
                     // aviso nomeia o nó e o campo, como o Executar do editor, junto com o resumo do copiloto.
-                    const invalid = [generatedFlowProblems(t), await unknownKnowledgeBases(t)].filter(Boolean).join(' ')
+                    const problems = generatedFlowProblems(t)
+                    const missingBases = await unknownKnowledgeBases(t)
+                    // A conferência das bases é um GET: "Descartar e sair" durante ele também fecha o editor, e o
+                    // aviso que viesse depois sairia na lista de Fluxos (revisão do RCHFLW-284).
+                    if (isCopilotGenerationAbandoned(generation)) return
+                    const invalid = [problems, missingBases].filter(Boolean).join(' ')
                     if (invalid) {
                         showGenerationOutcome({
                             color: 'orange',

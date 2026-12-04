@@ -123,6 +123,20 @@ describe('TracesPage', () => {
     expect(document.body.textContent).not.toContain('admin.observability.traces.emptyHint')
   })
 
+  it('RCHFLW-282: o seletor de status cabe "Aguardando aprovação" e "Recusada na aprovação" inteiros', async () => {
+    // jsdom não mede texto: o teste fixa a largura. No reteste, a 1600 px, "Aguardando aprovação" pedia 182 px de
+    // campo (scrollWidth) e o seletor tinha 128 (w=130); "Recusada na aprovação" é um caractere mais longo.
+    apiMock.listTraces.mockResolvedValue({ page: 0, pageSize: 50, total: 0, items: [] })
+    await render(TracesPage)
+    await waitFor(() => expect(byTestId('traces-status')).not.toBeNull())
+
+    let el: HTMLElement | null = byTestId('traces-status')
+    while (el && !el.style.width) el = el.parentElement
+    const rem = /calc\(([\d.]+)rem/.exec(el?.style.width ?? '')
+    expect(rem, el?.style.width).not.toBeNull()
+    expect(Number(rem![1]) * 16).toBeGreaterThanOrEqual(200)
+  })
+
   it('trace PAUSED aparece como aguardando aprovação, não como erro', async () => {
     apiMock.listTraces.mockResolvedValue({ page: 0, pageSize: 50, total: 1, items: [{
       traceId: 'trace-f347bad6-756', tenantId: 'acme', personaId: null, flowId: 'wf-1', executionId: 'exec-1',

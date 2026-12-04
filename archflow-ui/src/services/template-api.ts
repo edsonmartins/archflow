@@ -305,7 +305,7 @@ export const templateApi = {
      * Clone a template into the user's workspace. Returns the persisted
      * workflow id so the caller can navigate straight to the editor.
      */
-    async clone(templateId: string, options?: { name?: string }): Promise<WorkflowDetail> {
+    async clone(templateId: string, options?: { name?: string; description?: string }): Promise<WorkflowDetail> {
         const template = getTemplateSync(templateId);
         if (!template) {
             throw new Error(`Template not found: ${templateId}`);
@@ -314,7 +314,8 @@ export const templateApi = {
         const payload: Partial<WorkflowDetail> = {
             metadata: {
                 name: options?.name ?? `${template.name} (copy)`,
-                description: template.summary,
+                // A tela manda o resumo no idioma dela, como o nome; o do pacote é em inglês (RCHFLW-300).
+                description: options?.description ?? template.summary,
                 version: '1.0.0',
                 category: template.category,
                 tags: [...template.tags, 'from-template', `template:${template.id}`],
@@ -336,9 +337,13 @@ export const templateApi = {
     /**
      * Instala um template do backend pelo POST /api/templates/{id}/install — o único caminho que aplica os
      * parâmetros de quem instala sobre os defaults; o clone grava o grafo que o GET já resolveu com os defaults
-     * (RCHFLW-204). O servidor grava o rascunho e devolve o id dele.
+     * (RCHFLW-204). O servidor grava o rascunho e devolve o id dele. A `description` vai no idioma da tela; sem ela o
+     * servidor grava a do template, em inglês (RCHFLW-300).
      */
-    install(templateId: string, request: { name: string; parameters: Record<string, unknown> }): Promise<InstallResult> {
+    install(
+        templateId: string,
+        request: { name: string; parameters: Record<string, unknown>; description?: string },
+    ): Promise<InstallResult> {
         return api.post<InstallResult>(`/templates/${encodeURIComponent(templateId)}/install`, request);
     },
 

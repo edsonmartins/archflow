@@ -19,7 +19,8 @@
         "missingToken": "This invitation link is incomplete. Ask the administrator for a new link.",
         "failed": "Could not accept the invitation",
         "target": "Invitation for {{email}}.",
-        "targetWithWorkspace": "Invitation for {{email}} in workspace {{workspace}}."
+        "targetWithWorkspace": "Invitation for {{email}} in workspace {{workspace}}.",
+        "defaultWorkspace": "platform default"
     },
     "workspaceUserErrors": {
         "BODY_REQUIRED": "The request arrived without data. Reload the page and try again.",
@@ -93,6 +94,11 @@
         "close": "Close",
         "back": "Back",
         "appName": "Archflow",
+        "screenLoadFailedTitle": "This screen could not be loaded",
+        "screenLoadFailedHint": "The server did not respond, or the system was updated while this tab was open. Reload the page; if it keeps happening, try again in a moment.",
+        "screenCrashedTitle": "This screen hit an error",
+        "screenCrashedHint": "Something unexpected happened while showing this screen. Reload the page; if the error repeats, tell your administrator.",
+        "reloadPage": "Reload the page",
         "notFoundTitle": "Page not found",
         "notFoundHint": "This address does not exist or the page is no longer in the app. Check the link or go back to the start.",
         "backHome": "Back to start",
@@ -473,6 +479,8 @@
             "execStoppedMsg": "The run was cancelled",
             "execStopUnconfirmed": "Cancellation not confirmed",
             "execStopUnconfirmedMsg": "Stop came before the run started and the server did not confirm its id in time: it may have run. Check Executions.",
+            "execStopTooLate": "The run had already finished",
+            "execStopTooLateMsg": "It finished before Stop reached the server: nothing was cancelled. Check the result in Executions.",
             "invalidDraftTitle": "A field has an invalid value",
             "invalidDraftMsg": "Fix it before saving or running: {{fields}}. The invalid text does not go into the flow.",
             "execStopError": "Could not cancel the run",
@@ -685,6 +693,7 @@
                 "userMessageHint": "Empty: the previous step's output (after a Decision or Condition, the classification JSON). Use ${<Input node id>} for the run's original message; ${input} is the previous step's output. On its own, the reference yields the message (text, or the message field of a JSON input); in mixed text, objects go as JSON. A reference with no value fails the step.",
                 "temperature": "Temperature",
                 "maxTokens": "Max tokens",
+                "maxTokensInteger": "Use a whole number of tokens, with no decimals — this value was not saved.",
                 "maxIterations": "Max iterations",
                 "advanced": "Advanced",
                 "timeoutSec": "Timeout (seconds)",
@@ -1266,6 +1275,9 @@
                 "statusOk": "Completed"
             },
             "traceDetail": {
+                "spanKinds": {
+                    "INTERNAL": "Internal"
+                },
                 "notFoundTitle": "Trace unavailable",
                 "depthHint_one": "{{count}} level deep",
                 "depthHint_other": "{{count}} levels deep",
@@ -1961,6 +1973,13 @@
             "sales": "Sales assistant",
             "general": "General assistant"
         },
+        "personas": {
+            "order_tracking": "Order Tracking",
+            "customer_support": "Customer Support",
+            "product_recommendation": "Product Recommendation",
+            "code_review": "Code Review",
+            "data_analysis": "Data Analysis"
+        },
         "errors": {
             "micDenied": "Microphone permission denied. Allow the microphone for this site in the browser settings.",
             "micNotFound": "No microphone found on this device.",
@@ -2229,6 +2248,7 @@
         "run": "Run",
         "stop": "Stop",
         "stopped": "Run stopped.",
+        "stopTooLate": "The run had already finished when Stop reached the server: nothing was cancelled. Check the result in Executions.",
         "stopError": "Could not cancel the run on the server; it may still be running. Check Executions.",
         "stopByDisconnect": "Your role cannot cancel through the API (requires execution:manage). The connection was closed and the server stops the run as soon as it notices the disconnect. Check Executions.",
         "events": "AG-UI events",
@@ -2258,7 +2278,8 @@
             "runFailed": "Run failed",
             "runUnknown": "There is no flow \"{{workflowId}}\" in your list.",
             "runEmpty": "The flow \"{{name}}\" has no steps: open it in the editor and build it before running.",
-            "runNeedsInput": "The flow \"{{name}}\" needs an input: tell the Copilot what to send and ask it to run again."
+            "runNeedsInput": "The flow \"{{name}}\" needs an input: tell the Copilot what to send and ask it to run again.",
+            "runNeedsInputTitle": "Input required"
         },
         "errors": {
             "queuedConnectFailed": "Connection requested from the copilot not applied: node {{source}} or {{target}} is not in the flow.",
@@ -2296,6 +2317,7 @@
         "hint": "Direct AG-UI connection (no Node runtime): the Java backend is the security boundary.",
         "chat": {
             "inputPlaceholder": "Type a message...",
+            "waitingWorkflows": "Loading your workflows… send when it is done.",
             "startTranscribe": "Transcribe",
             "cancelTranscribe": "Cancel",
             "finishTranscribe": "Finish",
@@ -2347,6 +2369,7 @@
             "content-writer": { "name": "Long-form content writer", "summary": "Outlines, drafts and polishes a long-form article from a brief.", "description": "Three sequential LLM steps: an outliner turns the brief into a section structure, a drafter writes the full article from the brief and the outline, and an editor revises the draft for clarity, consistency and fidelity to the brief. Each step receives the original brief alongside the previous step's output. Useful for blog posts, newsletters and product descriptions." },
             "web-research": { "name": "Web research → report", "summary": "Searches the web, scrapes top results and summarizes them into a structured report.", "description": "Issues a web search, fetches the top results in parallel, runs an extractor to get clean text, and uses an LLM to compile a report with sources. Citations propagate to the chat surface for verification." },
             "email-triage": { "name": "Email triage assistant", "summary": "Classifies incoming emails, drafts replies and routes high-priority ones to a human.", "description": "Pulls a new email, classifies it (sales, support, spam, urgent), drafts a reply via LLM, and sends low-confidence cases to the human approval queue. Demonstrates the human-in-the-loop pattern." },
+            "support-triage": { "name": "Customer support triage", "summary": "A typed decision routes each ticket: confident answers go out from the help center, the rest go to a human.", "description": "Triage classifies the customer message with a Decision node (intent + needs a human?) and branches on its route. AUTO searches the help center and writes the reply; REVIEW asks the customer for the order details inside the conversation and sends the ticket to a support lead; ESCALATE goes straight to the lead. Choose the knowledge base on the Search help center node before running." },
             "customer-support": { "name": "Customer Support with RAG", "summary": "Searches the knowledge base you choose, classifies the inquiry as billing, technical, sales or general and answers it with the matching LLM agent. Optionally flags frustrated customers. For frustrated customers, and for inquiries the classifier cannot classify with enough confidence, an LLM drafts the reply from the knowledge base and the draft waits in the archflow approval queue: the reviewer approves it as the answer, edits it, or rejects it to end the run without an answer. No e-mail is sent." },
             "knowledge-base": { "name": "Knowledge Base with RAG", "summary": "RAG-powered knowledge base for intelligent document Q&A with citations" },
             "document-processing": { "name": "Document Processing with Extraction", "summary": "Automated document processing with text extraction, entity recognition, and summarization" },
@@ -2546,7 +2569,7 @@
             "disabledTitle": "Linktor is turned off",
             "disabledBody": "Enable the integration to see conversations, contacts and channels here.",
             "openConfig": "Open settings",
-            "errors": {"notConfigured": "The Linktor base URL is not configured. Fill it in under Linktor configuration.", "unreachable": "Linktor did not respond at the configured address. Check the base URL under Linktor configuration and whether the service is up.", "unauthorized": "Linktor rejected the API key (invalid or expired). Check it under Linktor configuration.", "forbidden": "The Linktor API key is not allowed to do this.", "notFound": "Linktor did not find what was requested (the conversation may have been deleted).", "httpStatus": "Linktor responded with an error (HTTP {{status}})."},
+            "errors": {"notConfigured": "The Linktor base URL is not configured. Fill it in under Linktor configuration.", "badCredential": "The Linktor API key (or token) has characters that cannot be sent — for example \"…\", curly quotes (“ ”), an emoji or a line break. Paste the whole key, as Linktor shows it, in the Linktor settings.", "unreachable": "Linktor did not respond at the configured address. Check the base URL under Linktor configuration and whether the service is up.", "unauthorized": "Linktor rejected the API key (invalid or expired). Check it under Linktor configuration.", "forbidden": "The Linktor API key is not allowed to do this.", "notFound": "Linktor did not find what was requested (the conversation may have been deleted).", "httpStatus": "Linktor responded with an error (HTTP {{status}})."},
             "channelStatus": {"connected": "Connected", "connecting": "Connecting", "disconnected": "Disconnected", "error": "Error"},
             "conversationsTitle": "Conversations",
             "conversationsHint": "Click a conversation to reply or hand it off",
@@ -2892,6 +2915,7 @@
         "assistant":        { "label": "Assistant",       "description": "Interactive assistant" },
         "llm-chat":         { "label": "LLM Chat",        "description": "Language model call" },
         "llm-streaming":    { "label": "LLM Streaming",   "description": "Runs as LLM Chat, no streaming" },
+        "orchestrate":      { "label": "Orchestrate",     "description": "Dynamic multi-agent workflow" },
         "condition":        { "label": "Condition",       "description": "Branch on condition" },
         "parallel":         { "label": "Parallel",        "description": "Run branches in parallel" },
         "loop":             { "label": "Loop",            "description": "Iterate over items" },
@@ -2930,12 +2954,19 @@
         "tenantNotFound": "Tenant not found: {{id}}",
         "defaultNotSuspendable": "The default tenant ({{id}}) cannot be suspended.",
         "tenantIdRequired": "Enter the tenant ID.",
+        "sectorRequired": "Choose the tenant's sector.",
+        "tenantIdReserved": "The ID {{id}} is reserved for the platform's default tenant. Choose another ID.",
         "tenantSuspended": "Tenant {{id}} is suspended.",
         "adminOnly": "Only administrators can do this.",
+        "metricsPlatformOnly": "Metrics add up every tenant in the installation; only the platform administrator can see them.",
         "requiresPermission": "Your role does not have the {{permission}} permission for this action.",
         "modelDisabled": "The model {{model}} was disabled by the platform administrator (global configuration). Choose another model in the node or in the flow default.",
         "mcpCommandNotAllowed": "The MCP command {{command}} is not on the allow-list. Permitted: {{allowed}}. To allow it, add it to the server's ARCHFLOW_MCP_ALLOWED_COMMANDS environment variable (comma-separated; * disables the check) and restart.",
         "mcpEnvNotAllowed": "The environment variable {{variable}} is not allowed for MCP servers (it can inject code into the process).",
-        "mcpCommandEmpty": "Enter the MCP server command."
+        "mcpCommandEmpty": "Enter the MCP server command.",
+        "linktorUrlRequired": "Enter the Linktor base URL to enable the integration.",
+        "linktorUrlTooLong": "The Linktor base URL is too long (at most {{max}} characters).",
+        "linktorUrlScheme": "The Linktor base URL must start with http:// or https:// and have a host (e.g. http://host:port/api/v1): {{url}}",
+        "linktorUrlInvalid": "The Linktor base URL is not a valid URL (check for spaces and special characters): {{url}}"
     }
 }

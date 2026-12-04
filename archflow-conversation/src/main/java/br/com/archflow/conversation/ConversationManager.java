@@ -301,6 +301,17 @@ public class ConversationManager {
     }
 
     /**
+     * As conversas que ainda esperam o formulário ({@code WAITING}), inclusive as que já passaram do próprio prazo e
+     * continuam no store (ninguém as leu nem as limpou). Para quem encerra a espera pelo prazo de outro relógio — o
+     * da execução que o envio continuaria, que vence alguns milissegundos depois do da conversa (RCHFLW-303).
+     */
+    public List<SuspendedConversation> getWaitingConversations() {
+        return store.findAll().stream()
+                .filter(s -> s.getStatus() == SuspendedConversation.ConversationStatus.WAITING)
+                .toList();
+    }
+
+    /**
      * Subscribes to conversation events (all tenants — backward compat).
      */
     public void subscribe(String subscriberId, Consumer<ArchflowEvent> handler) {

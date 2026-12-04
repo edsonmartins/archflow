@@ -87,6 +87,44 @@ class TenantControllerImplTest {
     }
 
     @Test
+    @DisplayName("RCHFLW-274: sem Setor (ausente, vazio ou só espaços) a criação é recusada (400), como na tela")
+    void recusaSemSetor() {
+        for (String setor : new String[] {null, "", "   "}) {
+            assertThatThrownBy(() -> controller.createTenant(new CreateTenantRequest("Sem setor", "sem_setor",
+                    "beta@empresa.com", setor, "trial", null, null, null)))
+                    .as("sector=%s", setor)
+                    .isInstanceOf(IllegalArgumentException.class).hasMessage("sector is required");
+        }
+        assertThat(controller.listTenants()).extracting(TenantDto::id).doesNotContain("sem_setor");
+    }
+
+    @Test
+    @DisplayName("RCHFLW-277: 'default' e '__default__' são do tenant padrão — não se cadastram")
+    void idsDoPadraoReservados() {
+        for (String id : new String[] {"default", "__default__"}) {
+            assertThatThrownBy(() -> controller.createTenant(new CreateTenantRequest("Padrão", id,
+                    "a@b.com", "Other", "starter", null, null, null)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("tenantId '" + id + "' is reserved for the platform's default tenant");
+        }
+        assertThat(controller.listTenants()).extracting(TenantDto::id).doesNotContain("default", "__default__");
+    }
+
+    @Test
+    @DisplayName("RCHFLW-277: 'default' não se suspende, nem por /suspend nem por status=suspended")
+    void defaultNaoSeSuspende() {
+        for (String id : new String[] {"default", "__default__"}) {
+            assertThatThrownBy(() -> controller.suspendTenant(id))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("The default tenant (" + id + ") cannot be suspended");
+            assertThatThrownBy(() -> controller.updateTenant(id, new TenantDto(null, null, null, "suspended",
+                    null, null, null, null, null, null)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("The default tenant (" + id + ") cannot be suspended");
+        }
+    }
+
+    @Test
     @DisplayName("should create trial tenant with trial status")
     void shouldCreateTrialTenant() {
         var request = new CreateTenantRequest("Trial Co", "tenant_trial", "a@b.com",

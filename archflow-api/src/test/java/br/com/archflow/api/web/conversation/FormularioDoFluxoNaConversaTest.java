@@ -104,6 +104,7 @@ class FormularioDoFluxoNaConversaTest {
     private ConversationControllerImpl impl;
     private ConversationReplyService reply;
     private FormRegistry forms;
+    private InMemorySuspendedConversationStore suspensas;
 
     @BeforeEach
     void monta() {
@@ -118,8 +119,8 @@ class FormularioDoFluxoNaConversaTest {
         queue = new ApprovalQueueService(stateManager, engine, Duration.ofHours(24), java.time.Clock.systemUTC(),
                 null, store);
 
-        service = new DefaultConversationService(
-                new ConversationManager(Duration.ofMinutes(30), new InMemorySuspendedConversationStore()));
+        suspensas = new InMemorySuspendedConversationStore();
+        service = new DefaultConversationService(new ConversationManager(Duration.ofMinutes(30), suspensas));
         registry = new RegistryQueAnota();
         forms = InMemoryFormRegistry.withTemplates();
         impl = new ConversationControllerImpl(service, forms);
@@ -487,6 +488,91 @@ class FormularioDoFluxoNaConversaTest {
                 java.time.Clock.fixed(pedido.plus(Duration.ofMinutes(31)), java.time.ZoneOffset.UTC), null, store);
         assertThat(depois.expireStale()).isEqualTo(1);
         aguardaRegistro(executionId, "STOPPED");
+    }
+
+    @Test
+    @DisplayName("RCHFLW-302: enviado o formulário, a conversa ACTIVE não devolve mais o token, o formulário nem a "
+            + "execução dele")
+    void conversaRetomadaSemOFormularioConsumido() throws Exception {
+        abreConversa();
+        String workflowId = criaFluxo(camposDoDesigner());
+        String executionId = executa(workflowId, Map.of(ExecutionKeys.CONVERSATION_ID, CONVERSA));
+        aguardaRegistro(executionId, "PAUSED");
+        String token = controller.getConversation(CONVERSA).resumeToken();
+
+        controller.resume(new ResumeRequest(token, Map.of("email", "ana@exemplo.com", "plano", "pro")));
+        aguardaRegistro(executionId, "COMPLETED");
+
+        var conversa = controller.getConversation(CONVERSA);
+        assertThat(conversa.status()).isEqualTo("ACTIVE");
+        assertThat(conversa.resumeToken()).as("o token só leva a um 409").isNull();
+        assertThat(conversa.formData()).isNull();
+        assertThat(conversa.executionId()).isNull();
+        // O fluxo de onde ela veio continua lá: é da conversa, não do formulário.
+        assertThat(conversa.workflowId()).isEqualTo(workflowId);
+    }
+
+    @Test
+    @DisplayName("RCHFLW-303: vencido o prazo, a varredura retira o formulário do chat aberto mesmo com a conversa já "
+            + "vencida pelo próprio relógio, a execução diz 'formulário' e o envio atrasado é recusado em português, "
+            + "sem o token")
+    void prazoVencidoRetiraOFormularioDoChatAberto() throws Exception {
+        abreConversa();
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("formTitle", "Rápido");
+        config.put("formFields", List.of(Map.of("name", "email", "type", "email")));
+        config.put("formTimeoutMinutes", 30);
+        String workflowId = salva(List.of(
+                Map.of("id", "pedido", "type", "form", "componentId", "form", "config", config,
+                        "connections", List.of(Map.of("sourceId", "pedido", "targetId", "fim"))),
+                Map.of("id", "fim", "type", "output", "componentId", "output")));
+        String executionId = executa(workflowId, Map.of(ExecutionKeys.CONVERSATION_ID, CONVERSA));
+        aguardaRegistro(executionId, "PAUSED");
+        aguardaEvento(ArchflowDomain.INTERACTION, ArchflowEventType.FORM);
+        String token = controller.getConversation(CONVERSA).resumeToken();
+
+        // A conversa é suspensa antes do pedido da execução, com o mesmo prazo: vence alguns milissegundos antes dele.
+        // Quando a varredura passa, ela já está vencida pelo próprio relógio — e ninguém a leu (o chat só escuta).
+        SuspendedConversation espera = suspensas.findById(CONVERSA).orElseThrow();
+        suspensas.save(SuspendedConversation.builder()
+                .conversationId(CONVERSA)
+                .resumeToken(espera.getResumeToken())
+                .workflowId(espera.getWorkflowId())
+                .workflowExecutionId(espera.getWorkflowExecutionId())
+                .form(espera.getForm())
+                .createdAt(espera.getCreatedAt())
+                .expiresAt(Instant.now().minusSeconds(1))
+                .context(espera.getContext())
+                .build());
+
+        // A varredura no vencimento da execução, com o aviso às conversas ligado como no servidor.
+        Instant pedido = Instant.parse(String.valueOf(stateManager.loadState(executionId).getVariables()
+                .get(ExecutionKeys.APPROVAL_REQUESTED_AT)));
+        ApprovalQueueService varredura = new ApprovalQueueService(stateManager, engine, Duration.ofHours(24),
+                java.time.Clock.fixed(pedido.plus(Duration.ofMinutes(31)), java.time.ZoneOffset.UTC), null, store);
+        new ConversationResumeService(impl, service, reply, varredura, store, registry);
+        assertThat(varredura.expireStale()).isEqualTo(1);
+
+        Map<String, Object> record = aguardaRegistro(executionId, "STOPPED");
+        assertThat(String.valueOf(record.get("error")))
+                .isEqualTo("Formulário «Rápido» (pedido) não preenchido: ninguém o enviou em 30 min (prazo do "
+                        + "formulário)");
+
+        // O chat aberto tira o formulário (interaction/cancel) e a transcrição diz por quê; a conversa volta a ATIVA.
+        aguardaEvento(ArchflowDomain.INTERACTION, ArchflowEventType.CANCEL);
+        assertThat(service.getMessages(CONVERSA)).extracting(ConversationMessage::content)
+                .anyMatch(m -> m.startsWith("O prazo do formulário da execução " + executionId + " venceu sem envio")
+                        && m.contains("o formulário foi retirado"))
+                .noneMatch(m -> m.contains("aprovação"));
+        var conversa = controller.getConversation(CONVERSA);
+        assertThat(conversa.status()).isEqualTo("ACTIVE");
+        assertThat(conversa.resumeToken()).isNull();
+
+        // O formulário velho enviado de uma tela sem o aviso: recusa em português, sem expor o token na transcrição.
+        assertThatThrownBy(() -> controller.resume(new ResumeRequest(token, Map.of("email", "a@b.c"))))
+                .isInstanceOf(br.com.archflow.api.conversation.ConversationController.NotFoundException.class)
+                .hasMessage("Formulário não encontrado ou expirado: o prazo dele venceu ou ele foi retirado da "
+                        + "conversa.");
     }
 
     @Test

@@ -47,6 +47,23 @@ class TraceStoreRecorderTest {
 
     // ── tests ────────────────────────────────────────────────────
 
+    /** O corpo que o reteste viu no banner do trace (RCHFLW-298), com o user_id da conta OpenRouter. */
+    private static final String CORPO_OPENROUTER = "{\"error\":{\"message\":\"qa10-g6/modelo-que-nao-existe is not a "
+            + "valid model ID\",\"code\":400},\"user_id\":\"user_314F4GOabcdefXYZ\"}";
+
+    @Test
+    @DisplayName("RCHFLW-298: erro de provedor de LLM vira a frase legível no trace, sem JSON cru nem user_id")
+    void erroDoProvedorLegivelNoTrace() {
+        recorder.onFlowEnd("exec-llm", "qa8-cliente", mockResult(ExecutionStatus.FAILED,
+                List.of(error("dev.langchain4j.exception.InvalidRequestException: " + CORPO_OPENROUTER))), 40L);
+
+        TraceDetailDto trace = store.findById(store.query("qa8-cliente", null, null, null, null, null)
+                .get(0).traceId()).orElseThrow();
+        assertThat(trace.error()).isEqualTo("O provedor do modelo recusou a chamada (HTTP 400, requisição "
+                + "inválida): qa10-g6/modelo-que-nao-existe is not a valid model ID");
+        assertThat(trace.error()).doesNotContain("user_").doesNotContain("{");
+    }
+
     @Test
     @DisplayName("onFlowStart is a no-op — store remains empty")
     void onFlowStartIsNoOp() {

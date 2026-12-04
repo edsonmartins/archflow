@@ -5,6 +5,7 @@ import br.com.archflow.agent.streaming.ArchflowEvent;
 import br.com.archflow.agent.streaming.ArchflowEventType;
 import br.com.archflow.agent.streaming.EventStreamRegistry;
 import br.com.archflow.api.config.TenantContext;
+import br.com.archflow.api.flow.ErroDoProvedorLegivel;
 import br.com.archflow.conversation.message.ConversationMessage;
 import br.com.archflow.conversation.service.ConversationService;
 import br.com.archflow.langchain4j.provider.LLMConfigResolver;
@@ -109,9 +110,11 @@ public class ConversationReplyService {
         } catch (Exception e) {
             Throwable cause = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
             log.warn("Falha ao gerar resposta para conversa {}: {}", conversationId, cause.toString());
+            // A mensagem de um provedor que recusou é o corpo HTTP dele, com o user_id da conta OpenRouter da
+            // plataforma; o chat a mostrava crua (RCHFLW-298). Na tela, a frase legível; o original fica no log acima.
             broadcast(tenantId, conversationId, ArchflowEventType.ERROR, Map.of(
                     "conversationId", conversationId,
-                    "message", "Falha ao gerar resposta: " + cause.getMessage()));
+                    "message", "Falha ao gerar resposta: " + ErroDoProvedorLegivel.paraUsuario(cause.getMessage())));
         }
     }
 

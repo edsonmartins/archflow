@@ -132,7 +132,9 @@ export default function TracesPage() {
                             setStatusFilter(v ?? 'all');
                         }}
                         allowDeselect={false}
-                        w={130}
+                        // Com 130 o campo cortava "Aguardando ap" e "Recusada na (": só a coluna da tabela tinha sido
+                        // alargada (RCHFLW-282). O texto pede ~182 px; 210 cabe a opção mais longa nos dois idiomas.
+                        w={210}
                         data-testid="traces-status"
                     />
                     <Tooltip label={t('common.refresh')}>

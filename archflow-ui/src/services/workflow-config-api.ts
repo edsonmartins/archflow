@@ -80,10 +80,17 @@ export interface GovernanceProfileInfo {
 
 export interface McpServerInfo {
   name:      string
-  transport: 'stdio' | 'sse'
+  // 'http': os servidores de archflow.mcp.servers.<ref>, que vêm só com o nome (RCHFLW-267).
+  transport: 'stdio' | 'sse' | 'http'
   command:   string | null
   url:       string | null
   toolCount: number
+}
+
+export interface McpServerToolInfo {
+  name:        string
+  description: string
+  inputSchema: Record<string, unknown> | null
 }
 
 // ── Service ─────────────────────────────────────────────────────
@@ -94,4 +101,10 @@ export const workflowConfigApi = {
   getPersonas:           (): Promise<PersonaInfo[]>           => getJson('/workflow/personas'),
   getGovernanceProfiles: (): Promise<GovernanceProfileInfo[]> => getJson('/workflow/governance-profiles'),
   getMcpServers:         (): Promise<McpServerInfo[]>         => getJson('/workflow/mcp-servers'),
+  /**
+   * As ferramentas de um servidor da lista acima, para o nó "MCP tool" (RCHFLW-267). Conecta no servidor, por isso
+   * pede workflow:update — quem configura o nó; a inspeção de /api/admin/mcp é só do ADMIN (RCHFLW-233).
+   */
+  getMcpServerTools:     (name: string): Promise<McpServerToolInfo[]> =>
+    getJson(`/workflow/mcp-servers/${encodeURIComponent(name)}/tools`),
 }

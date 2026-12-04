@@ -33,6 +33,8 @@ vi.mock('@copilotkit/react-core/v2', () => ({
     sidebar.headerProps.push(props)
     return null
   }, { Title: () => null, CloseButton: () => null, DrawerLauncher: () => null }),
+  // A caixa de mensagem que espera a lista de fluxos (RCHFLW-284) leva os estáticos dela.
+  CopilotChatInput: () => null,
 }))
 
 import i18n from '../../../i18n'

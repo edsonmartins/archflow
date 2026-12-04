@@ -48,6 +48,7 @@ vi.mock('@copilotkit/react-core/v2', () => ({
 }))
 
 import { useFlowStore } from '../../FlowCanvas/store/useFlowStore'
+import { abandonCopilotGeneration } from '../generationScope'
 import CopilotGenerateBridge, {
   hideGenerationOutcome,
   COPILOT_GENERATE_AGENT_ID,
@@ -666,5 +667,56 @@ describe('CopilotGenerateBridge — onde fica o aviso do desfecho (RCHFLW-230, o
     const montado = notificationsMock.show.mock.calls.map(c => c[0]).find(o => o.title === 'editor.ai.done')
     expect(montado).toBeTruthy()
     expect(montado.position).toBeUndefined()
+  })
+})
+
+describe('CopilotGenerateBridge — o editor fechou no meio da geração (RCHFLW-284, QA10 CP-04)', () => {
+  it('nenhum aviso de desfecho sobre o canvas descartado; o "montando" fecha', async () => {
+    kit.runAgent.mockImplementation(async () => {
+      buildOnCanvas([node('a', 'input', 'Entrada do Chamado'), node('b', 'llm-chat', 'Classificar Urgência')],
+        [edge('a', 'b')])
+      // "Descartar e sair": o editor desmonta antes de a execução terminar.
+      abandonCopilotGeneration()
+      summary('Montei a triagem de chamados.')
+    })
+
+    await act(async () => { requestCopilotGeneration('triagem de chamados', 'toast-descartado') })
+
+    expect(notificationsMock.hide).toHaveBeenCalledWith('toast-descartado')
+    expect(notificationsMock.show).not.toHaveBeenCalled()
+  })
+
+  // Revisão do RCHFLW-284: com nó de busca e base no canvas, a ponte ainda lê as bases (GET) depois de conferir o
+  // abandono. "Descartar e sair" durante esse GET deixava o aviso laranja, que não fecha sozinho, na lista de Fluxos.
+  it('o editor fecha enquanto a ponte confere as bases: nenhum aviso de desfecho', async () => {
+    kbMock.listBases.mockImplementation(async () => {
+      abandonCopilotGeneration()
+      return [{ id: 'kb-1', name: 'Políticas da loja' }]
+    })
+    kit.runAgent.mockImplementation(async () => {
+      buildOnCanvas([node('a', 'input', 'Pergunta'), node('r', 'rag', 'Busca FAQ', {
+        knowledgeBaseId: 'default', llmProvider: 'openai',
+      })], [edge('a', 'r')])
+      summary('Montei o FAQ.')
+    })
+
+    await act(async () => { requestCopilotGeneration('FAQ', 'toast-kb-descartado') })
+
+    expect(kbMock.listBases).toHaveBeenCalled()
+    expect(notificationsMock.hide).toHaveBeenCalledWith('toast-kb-descartado')
+    expect(notificationsMock.show).not.toHaveBeenCalled()
+  })
+
+  it('a geração seguinte, no editor aberto, volta a avisar', async () => {
+    kit.runAgent.mockImplementationOnce(async () => { abandonCopilotGeneration() })
+    await act(async () => { requestCopilotGeneration('primeira', 'toast-1') })
+    expect(notificationsMock.show).not.toHaveBeenCalled()
+
+    kit.runAgent.mockImplementationOnce(async () => {
+      buildOnCanvas([node('a', 'input', 'Entrada'), node('b', 'output', 'Saída')], [edge('a', 'b')])
+      summary('Montei Entrada e Saída.')
+    })
+    await act(async () => { requestCopilotGeneration('segunda', 'toast-2') })
+    expect(notificationsMock.show).toHaveBeenCalledWith(expect.objectContaining({ title: 'editor.ai.done' }))
   })
 })

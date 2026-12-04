@@ -29,6 +29,16 @@ spring:
       # do Spring rejeita PDFs/DOCX antes de chegarem ao endpoint.
       max-file-size: ${ARCHFLOW_STORAGE_MAX_FILE_SIZE:25MB}
       max-request-size: ${ARCHFLOW_STORAGE_MAX_REQUEST_SIZE:26MB}
+  # O erro padrão do Spring ({timestamp, status, error, path}) sai SEM `message`, de propósito. No Spring Boot 4 a
+  # propriedade é spring.web.error.* (a antiga server.error.include-message foi descontinuada com nível "error" e é
+  # ignorada). Ligada para a API inteira, ela punha no corpo a frase de qualquer exceção sem handler: o 400 de corpo
+  # vazio em /api/agents/invoke (rota pública, a do VendaX Core) trazia a assinatura Java do controller, e um 500
+  # trazia a mensagem interna da exceção. Quem precisa da frase a entrega no próprio controller — as recusas do
+  # Salvar YAML (RCHFLW-292) vêm do @ExceptionHandler do SpringWorkflowYamlController.
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
 
 # O que GET /actuator/info responde, em qualquer perfil que exponha `info` (prod expõe).
 # `build.*` vem do build-info.properties gerado pelo Maven (versão, artefato, hora do build);
@@ -46,9 +56,6 @@ management:
 
 server:
   port: ${SERVER_PORT:16080}
-  error:
-    include-message: always
-    include-stacktrace: never
 
 # archflow-specific configuration
 archflow:

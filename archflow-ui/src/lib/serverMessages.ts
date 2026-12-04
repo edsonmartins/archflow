@@ -10,8 +10,17 @@ const REGRAS: { padrao: RegExp; chave: string; campos?: string[] }[] = [
     { padrao: /^The default tenant \((.+)\) cannot be suspended$/, chave: 'serverErrors.defaultNotSuspendable',
       campos: ['id'] },
     { padrao: /^tenantId is required$/, chave: 'serverErrors.tenantIdRequired' },
+    // Criação de tenant pela API sem Setor (RCHFLW-274): a tela já exige, mas a recusa do servidor chega aqui também.
+    { padrao: /^sector is required$/, chave: 'serverErrors.sectorRequired' },
+    // Os ids do tenant padrão ('default' e '__default__') não se cadastram (RCHFLW-277).
+    { padrao: /^tenantId '(.+)' is reserved for the platform's default tenant$/, chave: 'serverErrors.tenantIdReserved',
+      campos: ['id'] },
     { padrao: /^Tenant (.+) is suspended$/, chave: 'serverErrors.tenantSuspended', campos: ['id'] },
     { padrao: /^Administration endpoints require the ADMIN role$/, chave: 'serverErrors.adminOnly' },
+    // O snapshot de métricas soma todos os tenants e é só do admin da plataforma (TenantScope.requirePlatformWide); o
+    // ADMIN de um tenant cliente via a recusa em inglês na aba Métricas (RCHFLW-291).
+    { padrao: /^The metrics snapshot aggregates all tenants and requires the ADMIN role$/,
+      chave: 'serverErrors.metricsPlatformOnly' },
     // O 503 do login com o banco de usuários fora (JwtAuthenticationFilter).
     { padrao: /^Authentication is temporarily unavailable/, chave: 'serverErrors.authUnavailable' },
     { padrao: /^This action requires the permission (\S+), which the current roles/, chave:
@@ -27,6 +36,16 @@ const REGRAS: { padrao: RegExp; chave: string; campos?: string[] }[] = [
     { padrao: /Environment variable '([^']*)' is not allowed for MCP subprocesses/, chave:
         'serverErrors.mcpEnvNotAllowed', campos: ['variable'] },
     { padrao: /MCP command executable is empty/, chave: 'serverErrors.mcpCommandEmpty' },
+    // As recusas da URL base no save do Linktor (LinktorConfigControllerImpl.validarUrlBase) chegavam em inglês no
+    // toast (RCHFLW-282).
+    { padrao: /^Linktor base URL is required when the integration is enabled$/,
+      chave: 'serverErrors.linktorUrlRequired' },
+    { padrao: /^Linktor base URL is too long \(max (\d+) characters\)$/, chave: 'serverErrors.linktorUrlTooLong',
+      campos: ['max'] },
+    { padrao: /^Linktor base URL must be http\(s\):\/\/host\[:port\]\/path: ([\s\S]*)$/,
+      chave: 'serverErrors.linktorUrlScheme', campos: ['url'] },
+    { padrao: /^Linktor base URL is not a valid URL: ([\s\S]*)$/, chave: 'serverErrors.linktorUrlInvalid',
+      campos: ['url'] },
 ]
 
 export function traduzirRecusa(mensagem: string, t: Traduzir): string {

@@ -75,7 +75,11 @@ export default function VoicePlaygroundPage() {
     const canRun = usePermissions()('workflow:execute');
     // null = a lista do servidor ainda não veio (ou falhou): vale a de reserva, com os nomes no idioma da interface.
     const [serverPersonas, setPersonas] = useState<{ value: string; label: string }[] | null>(null);
-    const personas = serverPersonas ?? FALLBACK_PERSONAS.map(p => ({
+    // As do servidor vêm com o rótulo em inglês ("Order Tracking"): traduzidas pelo id, como os modelos da galeria;
+    // uma persona sem tradução (de um plugin, por exemplo) segue com o rótulo como veio (RCHFLW-287).
+    const personas = serverPersonas?.map(p => ({
+        value: p.value, label: t(`voicePlayground.personas.${p.value}`, { defaultValue: p.label }),
+    })) ?? FALLBACK_PERSONAS.map(p => ({
         value: p.value, label: `${p.icon} ${t(`voicePlayground.fallbackPersonas.${p.value}`)}`,
     }));
     const [persona, setPersona]   = useState<string>(FALLBACK_PERSONAS[0].value);

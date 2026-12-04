@@ -12,6 +12,7 @@ import { useCatalog } from '../useCatalog'
 import { useChatProviders } from '../useChatProviders'
 import { useWorkflowStore } from '../../../stores/workflow-store'
 import { UpstreamRefs } from './NodeReferences'
+import { IntegerNumberInput } from './IntegerNumberInput'
 import type { ProviderInfo } from '../../../services/workflow-config-api'
 import {
   getConfig, dedupeByValue, findModel, ctxLabel, INHERIT,
@@ -382,14 +383,16 @@ export function AgentFields({ nodeData, update, isAssistant, nodeId }: AgentFiel
             styles={FIELD_STYLES}
           />
 
-          {/* Gap 3: Max tokens */}
-          <NumberInput
+          {/* Gap 3: Max tokens. Tokens são inteiros (QA8 ED-19: "12,7" gravava 12.7); o decimal é recusado com aviso,
+              não descartado em silêncio (RCHFLW-279: virava 127). O key zera o rascunho recusado ao trocar de nó. */}
+          <IntegerNumberInput
+            key={nodeId}
             label={f('maxTokens')}
+            decimalError={f('maxTokensInteger')}
             value={numero('maxTokens')}
             placeholder={herdado('maxTokens')}
             onChange={gravarNumero('maxTokens')}
             min={1}
-            allowDecimal={false} /* tokens são inteiros (QA8 ED-19: "12,7" gravava 12.7) */
             max={ctxWindow}
             step={256}
             size="xs"

@@ -139,3 +139,43 @@ describe('ApprovalDetailPage — decidido em outra aba (RCHFLW-188, item 3)', ()
     expect(byTestId('approval-submit-error')!.textContent).toBe('Internal Server Error')
   })
 })
+
+describe('ApprovalDetailPage — pedido já decidido sem as datas do pedido (RCHFLW-280)', () => {
+  // Decidido, o servidor lê o pedido do histórico de aprovações, que não guarda quando ele foi criado nem o prazo:
+  // os dois vêm nulos de propósito (ApprovalQueueService.decidedDetail).
+  const vencido = {
+    requestId: 'req-1', tenantId: 'acme', flowId: 'exec-1', stepId: 'gate', status: 'EXPIRED',
+    title: null, description: null, proposal: null, createdAt: null, expiresAt: null,
+    decidedBy: 'system:timeout', decidedAt: '2026-12-04T12:04:31Z', comment: 'Expirada após 1 min',
+    flowName: 'QA Aprovação',
+  }
+  const rotulos = () => Array.from(container.querySelectorAll('p')).map(p => p.textContent)
+
+  it('não mostra "Criada em —" nem "Expira em —"', async () => {
+    approvalApiMock.get.mockResolvedValue(vencido)
+    await render()
+
+    expect(byTestId('approval-decided')).not.toBeNull()
+    expect(rotulos()).not.toContain('approvals.detail.created')
+    expect(rotulos()).not.toContain('approvals.detail.expires')
+    // O que a decisão sabe continua: quem, quando e por quê.
+    expect(rotulos()).toContain('approvals.detail.decidedAt')
+    expect(byTestId('approval-decided-comment')!.textContent).toBe('Expirada após 1 min')
+  })
+
+  it('decidido com as datas, ou pendente, mostra as duas como antes', async () => {
+    approvalApiMock.get.mockResolvedValue({ ...vencido, createdAt: '2026-12-04T12:03:30Z',
+      expiresAt: '2026-12-04T12:04:30Z' })
+    await render()
+    expect(rotulos()).toContain('approvals.detail.created')
+    expect(rotulos()).toContain('approvals.detail.expires')
+
+    await act(async () => { root?.unmount() })
+    container.remove()
+    approvalApiMock.get.mockResolvedValue(pending)
+    await render()
+    // Pendente sem prazo: "Expira em —" quer dizer "sem prazo", e fica.
+    expect(rotulos()).toContain('approvals.detail.created')
+    expect(rotulos()).toContain('approvals.detail.expires')
+  })
+})

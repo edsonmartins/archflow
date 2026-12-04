@@ -4,7 +4,7 @@ import { Select, TextInput, Textarea, Text } from '@mantine/core'
 import { FIELD_STYLES, MONO_INPUT } from '../fieldStyles'
 import { getConfig, storedText } from './helpers'
 import type { FieldProps } from './FieldProps'
-import { mcpApi } from '../../../services/mcp-api'
+import { workflowConfigApi } from '../../../services/workflow-config-api'
 
 export function McpToolFields({ nodeData, update }: FieldProps) {
   const { t } = useTranslation()
@@ -16,17 +16,20 @@ export function McpToolFields({ nodeData, update }: FieldProps) {
   const selectedServer = getConfig(nodeData, 'mcpServer', '') as string
   const selectedTool   = getConfig(nodeData, 'mcpTool',   '') as string
 
+  // Rotas do editor, não as de /api/admin/mcp (RCHFLW-267): aquelas são só do ADMIN desde o RCHFLW-233, e o DESIGNER
+  // recebia 403 e via "Nenhum servidor MCP configurado". A lista é a da inspeção MCP (o Linktor quando ligado e os
+  // servidores de archflow.mcp.servers); as ferramentas vêm de /api/workflow/mcp-servers/{nome}/tools.
   useEffect(() => {
-    // Pull the list of registered MCP servers; default bean ships with
-    // Linktor when enabled.
-    mcpApi.listServers().then(setServers).catch(() => setServers([]))
+    workflowConfigApi.getMcpServers()
+        .then(list => setServers(list.map(s => s.name)))
+        .catch(() => setServers([]))
   }, [])
 
   useEffect(() => {
     if (!selectedServer) { setTools([]); return }
     setLoading(true)
-    mcpApi.introspect(selectedServer)
-        .then(x => setTools(x.tools.map(t => ({ name: t.name, description: t.description }))))
+    workflowConfigApi.getMcpServerTools(selectedServer)
+        .then(list => setTools(list.map(t => ({ name: t.name, description: t.description }))))
         .catch(() => setTools([]))
         .finally(() => setLoading(false))
   }, [selectedServer])

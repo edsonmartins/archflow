@@ -784,26 +784,26 @@ public class ArchflowBeanConfiguration {
     @ConditionalOnMissingBean
     public WorkflowConfigControllerImpl workflowConfigControllerImpl(
             br.com.archflow.api.linktor.LinktorConfigController linktorConfigController,
+            br.com.archflow.api.mcp.McpInspectionController mcpInspectionController,
             org.springframework.beans.factory.ObjectProvider<GlobalConfigControllerImpl> globalConfig,
             br.com.archflow.langchain4j.provider.TenantModelPolicy tenantModelPolicy,
             @Value("${archflow.llm.provider:openai}") String platformProvider,
             @Value("${archflow.llm.model:gpt-4o-mini}") String platformModel) {
-        // Linktor appears in the MCP dropdown as soon as the admin
-        // enables it in /admin/linktor — no restart needed. We resolve
-        // the list lazily so each /workflow/mcp-servers call sees the
-        // latest config state.
-        WorkflowConfigControllerImpl controller = new WorkflowConfigControllerImpl(() -> {
-            var cfg = linktorConfigController.get();
-            if (!cfg.enabled() || cfg.mcpCommand() == null || cfg.mcpCommand().isBlank()) {
-                return java.util.List.of();
-            }
-            return java.util.List.of(new br.com.archflow.api.workflow.dto.McpServerDto(
-                    br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME,
-                    "stdio",
-                    cfg.mcpCommand(),
-                    cfg.apiBaseUrl(),
-                    0));
-        });
+        // Os servidores do seletor do editor são os da inspeção (McpInspectionController.listServerNames): o Linktor
+        // quando ligado em /admin/linktor para o tenant da requisição — sem restart — e os de archflow.mcp.servers.<ref>.
+        // Antes a lista era só o Linktor, e o nó "MCP tool" de um fluxo com mcpServer: "vendax" abria vazio, inclusive
+        // para o ADMIN, que via esses servidores pela rota de administração (RCHFLW-267). Lida a cada pedido. Dos
+        // servidores de archflow.mcp.servers vai só o nome: a rota é de quem está autenticado (VIEWER inclusive), e o
+        // endereço e o token ficam no servidor.
+        WorkflowConfigControllerImpl controller = new WorkflowConfigControllerImpl(() ->
+                mcpInspectionController.listServerNames().stream().map(nome -> {
+                    if (!br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME.equals(nome)) {
+                        return new br.com.archflow.api.workflow.dto.McpServerDto(nome, "http", null, null, 0);
+                    }
+                    var cfg = linktorConfigController.get();
+                    return new br.com.archflow.api.workflow.dto.McpServerDto(nome, "stdio", cfg.mcpCommand(),
+                            cfg.apiBaseUrl(), 0);
+                }).toList());
         // Seletor de modelos = catálogo ativo ∩ permitidos do tenant da requisição (RCHFLW-79). O
         // tenant é o do JWT/impersonação; "nenhum tenant" (__default__) não tem restrição — a mesma
         // regra da execução, que usa a mesma política.
@@ -1223,9 +1223,15 @@ public class ArchflowBeanConfiguration {
         // deployments are free to override this bean entirely.
         java.util.Map<String, java.util.function.Supplier<br.com.archflow.langchain4j.mcp.McpClient>> registry =
                 new java.util.LinkedHashMap<>();
-        registry.put(
+        java.util.Map<String, java.util.function.Function<String, br.com.archflow.langchain4j.mcp.McpClient>>
+                porTenant = new java.util.LinkedHashMap<>();
+        // O Linktor é por tenant: o processo sobe com o comando e a chave que o tenant salvou em /admin/linktor. Num
+        // registro de client único o cache era só pelo nome, e o processo do primeiro tenant atendia os outros, com a
+        // chave dele (RCHFLW-267). O tenant da chave do cache é o da requisição (TenantContext), o mesmo que o
+        // clientSupplier lê, na mesma thread.
+        porTenant.put(
                 br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME,
-                () -> {
+                tenant -> {
                     var supplier = linktorConfigController.clientSupplier();
                     var client = supplier.get();
                     if (client == null) {
@@ -1234,8 +1240,6 @@ public class ArchflowBeanConfiguration {
                     }
                     return client;
                 });
-        java.util.Map<String, java.util.function.Function<String, br.com.archflow.langchain4j.mcp.McpClient>>
-                porTenant = new java.util.LinkedHashMap<>();
         registrarServidoresDoHost(registry, porTenant, mcpAgentHost.getIfAvailable());
         // Desativado em /admin/linktor, o Linktor sai da lista, com a mesma regra do seletor do editor
         // (workflowConfigControllerImpl), lida a cada pedido (RCHFLW-194).
@@ -1244,8 +1248,13 @@ public class ArchflowBeanConfiguration {
                     var cfg = linktorConfigController.get();
                     return cfg.enabled() && cfg.mcpCommand() != null && !cfg.mcpCommand().isBlank();
                 });
-        return new br.com.archflow.api.mcp.impl.McpInspectionControllerImpl(
+        var inspecao = new br.com.archflow.api.mcp.impl.McpInspectionControllerImpl(
                 registry, porTenant, TenantContext::currentTenantId, disponivel);
+        // Salvo em /admin/linktor com outra chave ou outro comando, o processo em cache daquele tenant é descartado; o
+        // próximo sobe com a configuração nova.
+        linktorConfigController.aoMudarConfiguracao(tenant -> inspecao.esquecer(
+                br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME, tenant));
+        return inspecao;
     }
 
     /**
@@ -1285,7 +1294,8 @@ public class ArchflowBeanConfiguration {
             return;
         }
         configurado.servers().forEach((ref, server) -> {
-            if (registry.containsKey(ref)) {
+            // As integrações embutidas podem estar em qualquer dos dois registros (o Linktor é por tenant).
+            if (registry.containsKey(ref) || porTenant.containsKey(ref)) {
                 log.warn("Inspeção MCP: o servidor '{}' de archflow.mcp.servers tem o nome de uma "
                         + "integração já registrada e não aparece na tela de inspeção", ref);
                 return;

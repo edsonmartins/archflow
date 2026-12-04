@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { traduzirRecusa, mensagemTraduzida } from '../serverMessages'
 import ptBR from '../../i18n/locales/pt-BR.json'
+import en from '../../i18n/locales/en.json'
 
 const t = (k: string, o?: Record<string, unknown>) => `${k}${o && Object.keys(o).length ? JSON.stringify(o) : ''}`
 
@@ -35,16 +36,40 @@ describe('traduzirRecusa', () => {
       + 'code into the spawned server)', t)).toBe('serverErrors.mcpEnvNotAllowed{"variable":"NODE_OPTIONS"}')
   })
 
+  it('RCHFLW-274: tenant criado pela API sem Setor', () => {
+    expect(traduzirRecusa('sector is required', t)).toBe('serverErrors.sectorRequired')
+  })
+
+  it('RCHFLW-277: id do tenant padrão recusado na criação; a suspensão de "default" já tem a frase', () => {
+    expect(traduzirRecusa("tenantId 'default' is reserved for the platform's default tenant", t))
+      .toBe('serverErrors.tenantIdReserved{"id":"default"}')
+    expect(traduzirRecusa("tenantId '__default__' is reserved for the platform's default tenant", t))
+      .toBe('serverErrors.tenantIdReserved{"id":"__default__"}')
+  })
+
+  it('RCHFLW-282: recusas da URL base do Linktor, com a URL e o limite', () => {
+    expect(traduzirRecusa('Linktor base URL must be http(s)://host[:port]/path: localhost:8081/api/v1', t))
+      .toBe('serverErrors.linktorUrlScheme{"url":"localhost:8081/api/v1"}')
+    expect(traduzirRecusa('Linktor base URL is not a valid URL: http://exemplo com espaço/api/v1', t))
+      .toBe('serverErrors.linktorUrlInvalid{"url":"http://exemplo com espaço/api/v1"}')
+    expect(traduzirRecusa('Linktor base URL is too long (max 2048 characters)', t))
+      .toBe('serverErrors.linktorUrlTooLong{"max":"2048"}')
+    expect(traduzirRecusa('Linktor base URL is required when the integration is enabled', t))
+      .toBe('serverErrors.linktorUrlRequired')
+  })
+
   it('o resto segue como veio; sem frase, o fallback', () => {
     expect(traduzirRecusa('disk full', t)).toBe('disk full')
     expect(mensagemTraduzida({}, t, 'falhou')).toBe('falhou')
   })
 
-  it('toda chave existe no pt-BR', () => {
+  it('toda chave existe no pt-BR e no en', () => {
     for (const k of ['tenantNotFound', 'defaultNotSuspendable', 'tenantIdRequired', 'tenantSuspended', 'adminOnly',
       'requiresPermission', 'authUnavailable', 'modelDisabled', 'mcpCommandNotAllowed', 'mcpEnvNotAllowed',
-      'mcpCommandEmpty']) {
+      'mcpCommandEmpty', 'sectorRequired', 'tenantIdReserved', 'linktorUrlRequired', 'linktorUrlTooLong',
+      'linktorUrlScheme', 'linktorUrlInvalid', 'metricsPlatformOnly']) {
       expect((ptBR as any).serverErrors[k], k).toBeTruthy()
+      expect((en as any).serverErrors[k], `en ${k}`).toBeTruthy()
     }
   })
 })

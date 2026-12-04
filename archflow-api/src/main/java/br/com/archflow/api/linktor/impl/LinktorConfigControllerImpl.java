@@ -8,8 +8,12 @@ import br.com.archflow.langchain4j.mcp.client.StdioMcpClient;
 import br.com.archflow.langchain4j.mcp.transport.McpCommandPolicy;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -34,6 +38,7 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
 
     private final LinktorConfigDto initial;
     private final Map<String, LinktorConfigDto> byTenant = new ConcurrentHashMap<>();
+    private final List<Consumer<String>> ouvintes = new CopyOnWriteArrayList<>();
 
     public LinktorConfigControllerImpl(LinktorConfigDto initial) {
         this.initial = initial;
@@ -83,19 +88,36 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
                 throw new IllegalArgumentException(e.getMessage(), e);
             }
         }
-        validarUrlBase(incoming.enabled(), incoming.apiBaseUrl());
+        // Gravada sem os espaços das pontas, a mesma forma que a validação confere: "http://h/api/v1 " (colada
+        // com espaço no fim) passava na validação e era gravada como veio, e o Inbox montava
+        // "http://h/api/v1 /conversations" e mostrava "Illegal character in path…" (RCHFLW-282).
+        String urlBase = incoming.apiBaseUrl() == null ? null : incoming.apiBaseUrl().trim();
+        validarUrlBase(incoming.enabled(), urlBase);
         String tenantId = TenantContext.currentTenantId();
+        LinktorConfigDto[] anterior = new LinktorConfigDto[1];
         LinktorConfigDto next = byTenant.compute(tenantId, (k, prev) -> {
             LinktorConfigDto previous = prev != null ? prev : initial;
+            anterior[0] = previous;
+            String apiKey      = preserveIfMasked(incoming.apiKey(),      previous.apiKey());
+            String accessToken = preserveIfMasked(incoming.accessToken(), previous.accessToken());
             return new LinktorConfigDto(
                     incoming.enabled(),
-                    incoming.apiBaseUrl(),
-                    preserveIfMasked(incoming.apiKey(),      previous.apiKey()),
-                    preserveIfMasked(incoming.accessToken(), previous.accessToken()),
+                    urlBase,
+                    apiKey,
+                    accessToken,
                     incoming.mcpCommand(),
                     incoming.timeoutSeconds());
         });
+        // Fora do compute: o ouvinte (a inspeção MCP) fecha o processo antigo, e isso não roda com o mapa travado.
+        if (!next.equals(anterior[0])) {
+            ouvintes.forEach(ouvinte -> ouvinte.accept(tenantId));
+        }
         return next.withMaskedSecrets();
+    }
+
+    @Override
+    public void aoMudarConfiguracao(Consumer<String> ouvinte) {
+        ouvintes.add(Objects.requireNonNull(ouvinte, "ouvinte"));
     }
 
     @Override
@@ -133,8 +155,16 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
     private static String preserveIfMasked(String incoming, String previous) {
         if (incoming == null) return previous;
         if (incoming.isBlank()) return "";
-        if (LinktorConfigDto.isMaskOf(incoming, previous)) return previous;
-        return incoming;
+        // Sem os espaços das pontas, como a URL base: a chave colada com uma quebra de linha no fim não é outra
+        // chave, e o cabeçalho HTTP não a aceitaria (reteste QA10).
+        String valor = incoming.trim();
+        // A máscara também é conferida como veio: o segredo inicial sai cru das propriedades, e com espaço nas pontas
+        // a máscara do GET o leva junto — aparada, deixava de ser a máscara e virava a chave gravada (revisão QA10 do
+        // RCHFLW-255).
+        if (LinktorConfigDto.isMaskOf(incoming, previous) || LinktorConfigDto.isMaskOf(valor, previous)) {
+            return previous;
+        }
+        return valor;
     }
 
     /**

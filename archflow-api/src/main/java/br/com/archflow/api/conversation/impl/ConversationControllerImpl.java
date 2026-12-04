@@ -73,8 +73,7 @@ public class ConversationControllerImpl implements ConversationController {
         log.info("Resuming conversation with token: {}", request.resumeToken());
 
         SuspendedConversation resumed = conversationService.resume(request.resumeToken(), request.formData())
-                .orElseThrow(() -> new NotFoundException(
-                        "Conversa não encontrada ou expirada para o token: " + request.resumeToken()));
+                .orElseThrow(NotFoundException::formNotAvailable);
 
         List<ConversationMessage> messages = conversationService.getMessages(resumed.getConversationId());
 

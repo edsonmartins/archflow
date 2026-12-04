@@ -88,6 +88,14 @@ export default function KnowledgeBasesPage() {
     const [searching, setSearching] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [createOpen, setCreateOpen] = useState(false)
+    // Base criada, o foco não volta ao "Nova base" (RCHFLW-270): com nome + Enter, Enter, o 2º Enter caía no botão e
+    // reabria o diálogo vazio. Cancelar (botão, Esc, clique fora) devolve o foco como sempre. Volta a valer só junto
+    // com a próxima abertura — ligar com o diálogo fechado faria o Mantine devolver o foco naquela hora.
+    const [returnFocusOnClose, setReturnFocusOnClose] = useState(true)
+    const openCreate = () => {
+        setReturnFocusOnClose(true)
+        setCreateOpen(true)
+    }
     const [newName, setNewName] = useState('')
     const [creating, setCreating] = useState(false)
     const completedJobs = useRef(new Set<string>())
@@ -210,6 +218,7 @@ export default function KnowledgeBasesPage() {
             setBases(current => [base, ...current])
             setSelectedId(base.id)
             setNewName('')
+            setReturnFocusOnClose(false)
             setCreateOpen(false)
         } catch (failure) {
             // Nome repetido (409) ou longo demais (400) — QA8 KN-12: vinham como "Internal Server Error".
@@ -363,7 +372,10 @@ export default function KnowledgeBasesPage() {
     const activeVersion = versions.find(version => version.status === 'ACTIVE')
 
     const documentColumns: VxColumn[] = [
-        colunaDupla({ field: 'name', title: t('knowledge.file'), width: 'auto', minWidth: 260 },
+        // A mensagem de erro do documento (2ª linha) sai cortada na linha e o aviso que a mostra inteira some: ela
+        // inteira fica no tooltip da célula (RCHFLW-273).
+        colunaDupla({ field: 'name', title: t('knowledge.file'), width: 'auto', minWidth: 260,
+            dica: (r: Registro) => (r.hasError ? String(r.detail ?? '') : undefined) },
             r => String(r.name), r => String(r.detail ?? '')),
         colunaStatus({ field: 'status', title: t('knowledge.status'), width: 190,
             fieldFormat: (r: Registro) => {
@@ -380,14 +392,18 @@ export default function KnowledgeBasesPage() {
             mostrar: r => Number(r.chunks ?? 0) > 0 }]),
     ]
 
+    // Em 1600 px os dois ids por inteiro (largura do conteúdo) empurravam a tabela: "Criada" cortava a hora e o
+    // Restaurar só aparecia rolando na horizontal (RCHFLW-286). Os ids têm teto (cortados, a VTable mostra o inteiro
+    // no tooltip), a data cabe inteira e as ações ficam presas à direita (rightFrozenColCount na tabela).
     const versionColumns: VxColumn[] = [
-        colunaApagada({ field: 'id', title: t('knowledge.versionId'), width: 'auto', minWidth: 240 }),
+        colunaApagada({ field: 'id', title: t('knowledge.versionId'), width: 'auto', minWidth: 140, maxWidth: 200 }),
         colunaStatus({ field: 'status', title: t('knowledge.status'), width: 150,
             fieldFormat: (r: Registro) => t(`knowledge.statuses.${r.status}`, { defaultValue: String(r.status) }) },
             r => statusColor(String(r.status))),
-        colunaApagada({ field: 'createdAt', title: t('knowledge.created'), width: 200,
+        colunaApagada({ field: 'createdAt', title: t('knowledge.created'), width: 'auto', minWidth: 200,
             fieldFormat: (r: Registro) => formatDate(r.createdAt as string | null) }),
-        colunaApagada({ field: 'basedOnVersionId', title: t('knowledge.basedOnCol'), width: 'auto', minWidth: 180,
+        colunaApagada({ field: 'basedOnVersionId', title: t('knowledge.basedOnCol'), width: 'auto', minWidth: 120,
+            maxWidth: 200,
             fieldFormat: (r: Registro) => (r.basedOnVersionId ? String(r.basedOnVersionId) : '—') }),
         colunaAcoes([{ nome: 'rollback', icone: 'refresh', rotulo: t('knowledge.rollback'), cor: 'blue',
             mostrar: r => canUpdate && r.status === 'INACTIVE' }]),
@@ -403,7 +419,7 @@ export default function KnowledgeBasesPage() {
                 actions={<PermissionTooltip missing={missing}>
                     <Button leftSection={<IconPlus size={16} />} disabled={!canUpdate}
                         data-testid="knowledge-new-base"
-                        onClick={() => setCreateOpen(true)}>{t('knowledge.newBase')}</Button>
+                        onClick={openCreate}>{t('knowledge.newBase')}</Button>
                 </PermissionTooltip>}
             />
 
@@ -450,7 +466,7 @@ export default function KnowledgeBasesPage() {
                                         // Sem workflow:update, o atalho não aparece (QA8 KN-10: abria o modal e o
                                         // servidor recusava com a frase em inglês).
                                         actionLabel={canUpdate ? t('knowledge.newBase') : undefined}
-                                        onAction={canUpdate ? () => setCreateOpen(true) : undefined} />
+                                        onAction={canUpdate ? openCreate : undefined} />
                         ) : (
                             <Stack gap={4} p="xs">
                                 {bases.map(base => {
@@ -612,6 +628,7 @@ export default function KnowledgeBasesPage() {
                                             legenda={t('knowledge.versions')}
                                             records={versions as unknown as Registro[]}
                                             columns={versionColumns}
+                                            rightFrozenColCount={1}
                                             onIconClick={(nome, r) => {
                                                 if (nome === 'rollback') void rollback(r as unknown as IndexVersion)
                                             }}
@@ -631,6 +648,7 @@ export default function KnowledgeBasesPage() {
             </Grid>
 
             <Modal opened={createOpen} onClose={() => { setCreateOpen(false); setNewName('') }}
+                returnFocus={returnFocusOnClose}
                 title={t('knowledge.createBase')}>
                 <Stack>
                     <TextInput label={t('knowledge.name')} value={newName}

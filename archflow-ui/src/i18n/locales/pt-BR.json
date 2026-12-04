@@ -19,7 +19,8 @@
         "missingToken": "Este link de convite está incompleto. Peça ao administrador um link novo.",
         "failed": "Não foi possível aceitar o convite",
         "target": "Convite para {{email}}.",
-        "targetWithWorkspace": "Convite para {{email}} no workspace {{workspace}}."
+        "targetWithWorkspace": "Convite para {{email}} no workspace {{workspace}}.",
+        "defaultWorkspace": "padrão da plataforma"
     },
     "workspaceUserErrors": {
         "BODY_REQUIRED": "A requisição chegou sem dados. Recarregue a página e tente de novo.",
@@ -93,6 +94,11 @@
         "close": "Fechar",
         "back": "Voltar",
         "appName": "Archflow",
+        "screenLoadFailedTitle": "Não foi possível carregar esta tela",
+        "screenLoadFailedHint": "O servidor não respondeu ou o sistema foi atualizado enquanto esta aba estava aberta. Recarregue a página; se continuar, tente de novo em instantes.",
+        "screenCrashedTitle": "Esta tela encontrou um erro",
+        "screenCrashedHint": "Algo inesperado aconteceu ao mostrar esta tela. Recarregue a página; se o erro se repetir, avise o administrador.",
+        "reloadPage": "Recarregar a página",
         "notFoundTitle": "Página não encontrada",
         "notFoundHint": "Este endereço não existe ou a página saiu do app. Confira o link ou volte ao início.",
         "backHome": "Voltar ao início",
@@ -336,8 +342,8 @@
         },
         "title": "Fluxos",
         "subtitle": "Projete e gerencie seus fluxos de IA",
-        "newWorkflow": "Novo Fluxo",
-        "createWorkflow": "Criar Fluxo",
+        "newWorkflow": "Novo fluxo",
+        "createWorkflow": "Criar fluxo",
         "browseTemplates": "Ver templates",
         "createModal": {
             "title": "Criar fluxo",
@@ -473,6 +479,8 @@
             "execStoppedMsg": "A execução foi cancelada",
             "execStopUnconfirmed": "Cancelamento não confirmado",
             "execStopUnconfirmedMsg": "O Parar veio antes de a execução começar e o servidor não confirmou o id a tempo: ela pode ter rodado. Confira em Execuções.",
+            "execStopTooLate": "A execução já tinha terminado",
+            "execStopTooLateMsg": "Ela terminou antes de o Parar chegar ao servidor: nada foi cancelado. Confira o resultado em Execuções.",
             "invalidDraftTitle": "Há campo com valor inválido",
             "invalidDraftMsg": "Corrija antes de salvar ou executar: {{fields}}. O texto inválido não vai para o fluxo.",
             "execStopError": "Não foi possível cancelar a execução",
@@ -685,6 +693,7 @@
                 "userMessageHint": "Vazio: a saída do passo anterior (depois de uma Decisão ou Condição, o JSON da classificação). Use ${<id da Entrada>} para a mensagem original da execução; ${input} é a saída do passo anterior. Sozinha, a referência dá a mensagem (texto, ou o campo message de uma entrada JSON); num texto misto, objeto vai como JSON. Referência sem valor falha o passo.",
                 "temperature": "Temperatura",
                 "maxTokens": "Tokens máx.",
+                "maxTokensInteger": "Use um número inteiro de tokens, sem vírgula — este valor não foi salvo.",
                 "maxIterations": "Iterações máx.",
                 "advanced": "Avançado",
                 "timeoutSec": "Timeout (segundos)",
@@ -1266,6 +1275,9 @@
                 "statusOk": "Concluída"
             },
             "traceDetail": {
+                "spanKinds": {
+                    "INTERNAL": "Interno"
+                },
                 "notFoundTitle": "Trace indisponível",
                 "depthHint_one": "{{count}} nível de profundidade",
                 "depthHint_other": "{{count}} níveis de profundidade",
@@ -1961,6 +1973,13 @@
             "sales": "Assistente de vendas",
             "general": "Assistente geral"
         },
+        "personas": {
+            "order_tracking": "Acompanhamento de pedidos",
+            "customer_support": "Atendimento ao cliente",
+            "product_recommendation": "Recomendação de produtos",
+            "code_review": "Revisão de código",
+            "data_analysis": "Análise de dados"
+        },
         "errors": {
             "micDenied": "Permissão do microfone negada. Libere o microfone para este site nas configurações do navegador.",
             "micNotFound": "Nenhum microfone encontrado neste dispositivo.",
@@ -2219,7 +2238,7 @@
         }
     },
     "agui": {
-        "title": "Runner AG-UI",
+        "title": "AG-UI Runner",
         "subtitle": "Execute um fluxo pelo protocolo AG-UI e acompanhe a sequência de eventos.",
         "requestTitle": "Executar",
         "requestHint": "Fluxo a disparar pelo endpoint AG-UI",
@@ -2229,6 +2248,7 @@
         "run": "Executar",
         "stop": "Parar",
         "stopped": "Execução parada.",
+        "stopTooLate": "A execução já tinha terminado quando o Parar chegou ao servidor: nada foi cancelado. Confira o resultado em Execuções.",
         "stopError": "Não foi possível cancelar a execução no servidor; ela pode continuar rodando. Confira em Execuções.",
         "stopByDisconnect": "Seu papel não cancela pela API (exige execution:manage). A conexão foi fechada e o servidor interrompe a execução assim que notar a desconexão. Confira em Execuções.",
         "events": "Eventos AG-UI",
@@ -2258,7 +2278,8 @@
             "runFailed": "Falha ao executar",
             "runUnknown": "Não há fluxo \"{{workflowId}}\" na sua lista.",
             "runEmpty": "O fluxo \"{{name}}\" não tem passos: abra no editor e monte antes de rodar.",
-            "runNeedsInput": "O fluxo \"{{name}}\" precisa de uma entrada: diga ao Copilot o que enviar e peça para rodar de novo."
+            "runNeedsInput": "O fluxo \"{{name}}\" precisa de uma entrada: diga ao Copilot o que enviar e peça para rodar de novo.",
+            "runNeedsInputTitle": "Entrada necessária"
         },
         "errors": {
             "queuedConnectFailed": "Conexão pedida ao copiloto não aplicada: o nó {{source}} ou {{target}} não existe no fluxo.",
@@ -2296,6 +2317,7 @@
         "hint": "Conexão AG-UI direta (sem runtime Node): o backend Java é a fronteira de segurança.",
         "chat": {
             "inputPlaceholder": "Digite uma mensagem...",
+            "waitingWorkflows": "Carregando seus fluxos… envie quando terminar.",
             "startTranscribe": "Transcrever",
             "cancelTranscribe": "Cancelar",
             "finishTranscribe": "Concluir",
@@ -2347,6 +2369,7 @@
             "content-writer": { "name": "Redator de textos longos", "summary": "Esboça, redige e revisa um artigo longo a partir de um briefing.", "description": "Três passos de LLM em sequência: o primeiro transforma o briefing numa estrutura de seções, o segundo escreve o artigo completo a partir do briefing e do esboço, e o terceiro revisa o rascunho em clareza, consistência e fidelidade ao briefing. Cada passo recebe o briefing original junto com a saída do passo anterior. Útil para posts de blog, newsletters e descrições de produto." },
             "web-research": { "name": "Pesquisa na web → relatório", "summary": "Busca na web, coleta os principais resultados e os resume num relatório estruturado.", "description": "Faz uma busca na web, baixa os principais resultados em paralelo, extrai o texto limpo com um extrator e usa um LLM para montar um relatório com as fontes. As citações seguem para a interface de chat, para conferência." },
             "email-triage": { "name": "Assistente de triagem de e-mails", "summary": "Classifica os e-mails recebidos, redige respostas e encaminha os prioritários a uma pessoa.", "description": "Lê um e-mail novo, classifica-o (vendas, suporte, spam, urgente), redige uma resposta com o LLM e manda os casos de baixa confiança para a fila de aprovação humana. Demonstra o padrão human-in-the-loop." },
+            "support-triage": { "name": "Triagem de suporte ao cliente", "summary": "Uma decisão tipada encaminha cada chamado: as respostas com confiança saem da central de ajuda; as demais vão para uma pessoa.", "description": "A triagem classifica a mensagem do cliente com um nó Decisão (intenção + precisa de uma pessoa?) e segue pela rota dele. AUTO busca na central de ajuda e redige a resposta; REVIEW pede ao cliente os dados do pedido dentro da conversa e envia o chamado a um líder de suporte; ESCALATE vai direto ao líder. Escolha a base de conhecimento no nó \"Search help center\" antes de executar." },
             "customer-support": { "name": "Atendimento ao cliente com RAG", "summary": "Busca na base de conhecimento escolhida, classifica a solicitação como cobrança, técnica, vendas ou geral e responde com o agente LLM correspondente. Opcionalmente sinaliza clientes frustrados. Para eles, e para solicitações que o classificador não consegue classificar com confiança suficiente, um LLM redige a resposta a partir da base e o rascunho aguarda na fila de aprovação do archflow: o revisor o aprova como resposta, edita ou rejeita para encerrar a execução sem resposta. Nenhum e-mail é enviado." },
             "knowledge-base": { "name": "Base de conhecimento com RAG", "summary": "Base de conhecimento com RAG para perguntas e respostas sobre documentos, com citações." },
             "document-processing": { "name": "Processamento de documentos com extração", "summary": "Processamento automático de documentos com extração de texto, reconhecimento de entidades e resumo." },
@@ -2546,7 +2569,7 @@
             "disabledTitle": "Linktor está desativado",
             "disabledBody": "Ative a integração para ver aqui as conversas, os contatos e os canais.",
             "openConfig": "Abrir configuração",
-            "errors": {"notConfigured": "A URL base do Linktor não está configurada. Preencha-a na Configuração Linktor.", "unreachable": "O Linktor não respondeu no endereço configurado. Confira a URL base na Configuração Linktor e se o serviço está no ar.", "unauthorized": "O Linktor recusou a chave de API (inválida ou expirada). Confira-a na Configuração Linktor.", "forbidden": "A chave de API do Linktor não tem permissão para esta operação.", "notFound": "O Linktor não encontrou o que foi pedido (a conversa pode ter sido apagada).", "httpStatus": "O Linktor respondeu com erro (HTTP {{status}})."},
+            "errors": {"notConfigured": "A URL base do Linktor não está configurada. Preencha-a na Configuração Linktor.", "badCredential": "A chave de API (ou o token) do Linktor tem caracteres que não podem ser enviados — por exemplo \"…\", aspas tipográficas (“ ”), emoji ou quebra de linha. Cole a chave inteira, como o Linktor a mostra, na Configuração Linktor.", "unreachable": "O Linktor não respondeu no endereço configurado. Confira a URL base na Configuração Linktor e se o serviço está no ar.", "unauthorized": "O Linktor recusou a chave de API (inválida ou expirada). Confira-a na Configuração Linktor.", "forbidden": "A chave de API do Linktor não tem permissão para esta operação.", "notFound": "O Linktor não encontrou o que foi pedido (a conversa pode ter sido apagada).", "httpStatus": "O Linktor respondeu com erro (HTTP {{status}})."},
             "channelStatus": {"connected": "Conectado", "connecting": "Conectando", "disconnected": "Desconectado", "error": "Com erro"},
             "conversationsTitle": "Conversas",
             "conversationsHint": "Clique numa conversa para responder ou transferir",
@@ -2892,6 +2915,7 @@
         "assistant":        { "label": "Assistente",         "description": "Assistente interativo" },
         "llm-chat":         { "label": "LLM Chat",           "description": "Chamada a modelo de linguagem" },
         "llm-streaming":    { "label": "LLM Streaming",      "description": "Executa como o LLM Chat, sem streaming" },
+        "orchestrate":      { "label": "Orquestrar",         "description": "Fluxo multiagente dinâmico" },
         "condition":        { "label": "Condição",           "description": "Ramificação condicional" },
         "parallel":         { "label": "Paralelo",           "description": "Executa ramos em paralelo" },
         "loop":             { "label": "Loop",               "description": "Itera sobre itens" },
@@ -2930,12 +2954,19 @@
         "tenantNotFound": "Tenant não encontrado: {{id}}",
         "defaultNotSuspendable": "O tenant padrão ({{id}}) não pode ser suspenso.",
         "tenantIdRequired": "Informe o ID do tenant.",
+        "sectorRequired": "Escolha o setor do tenant.",
+        "tenantIdReserved": "O ID {{id}} é reservado ao tenant padrão da plataforma. Escolha outro ID.",
         "tenantSuspended": "O tenant {{id}} está suspenso.",
         "adminOnly": "Só administradores podem fazer isso.",
+        "metricsPlatformOnly": "As métricas somam todos os tenants da instalação; só o administrador da plataforma pode vê-las.",
         "requiresPermission": "Seu papel não tem a permissão {{permission}} para esta ação.",
         "modelDisabled": "O modelo {{model}} foi desligado pelo administrador da plataforma (Configuração global). Escolha outro modelo no nó ou no padrão do fluxo.",
         "mcpCommandNotAllowed": "O comando MCP {{command}} não está na lista de comandos permitidos (allow-list). Permitidos: {{allowed}}. Para liberá-lo, acrescente-o à variável de ambiente ARCHFLOW_MCP_ALLOWED_COMMANDS do servidor (separada por vírgulas; * desliga a verificação) e reinicie.",
         "mcpEnvNotAllowed": "A variável de ambiente {{variable}} não é permitida para servidores MCP (ela pode injetar código no processo).",
-        "mcpCommandEmpty": "Informe o comando do servidor MCP."
+        "mcpCommandEmpty": "Informe o comando do servidor MCP.",
+        "linktorUrlRequired": "Informe a URL base do Linktor para ligar a integração.",
+        "linktorUrlTooLong": "A URL base do Linktor é longa demais (máximo de {{max}} caracteres).",
+        "linktorUrlScheme": "A URL base do Linktor precisa começar com http:// ou https:// e ter um host (ex.: http://host:porta/api/v1): {{url}}",
+        "linktorUrlInvalid": "A URL base do Linktor não é uma URL válida (confira espaços e caracteres especiais): {{url}}"
     }
 }

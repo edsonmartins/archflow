@@ -23,6 +23,7 @@ import {
     hideGenerationOutcome,
     requestCopilotGeneration,
 } from '../components/copilot/CopilotGenerateBridge'
+import { abandonCopilotGeneration } from '../components/copilot/generationScope'
 import { PublishModal } from '../components/PublishModal'
 import { RunInputModal } from '../components/RunInputModal'
 import { toAgUiRunInput } from '../lib/runInput'
@@ -37,7 +38,7 @@ import YamlEditor            from '../components/CodeEditor/YamlEditor'
 import { useFlowStore }      from '../components/FlowCanvas/store/useFlowStore'
 import { useWorkflowStore }  from '../stores/workflow-store'
 import { workflowYamlApi }   from '../services/workflow-yaml-api'
-import type { FlowNodeData, WorkflowData } from '../components/FlowCanvas/types'
+import type { FlowNodeData, NodeExecutionState, WorkflowData } from '../components/FlowCanvas/types'
 import { canvasToDocumentSteps, workflowDataFromDocument } from '../components/FlowCanvas/workflowSerde'
 import { hasRunBlockers, runBlockers, runBlockersMessage, RUN_BLOCKED_NOTIFICATION_ID } from '../components/FlowCanvas/runReadiness'
 import { referencedInputFields } from '../components/FlowCanvas/controlExpressions'
@@ -164,6 +165,29 @@ function saveFailureMessage(e: unknown, t: (key: string) => string): string {
   if (status === 404) return t('editor.notif.saveErrorNotFound')
   if (status === 403) return t('editor.notif.saveErrorForbidden')
   return t('editor.notif.saveErrorMsg')
+}
+
+/**
+ * A frase de um RUN_ERROR. Fluxo excluído em outra aba (RCHFLW-292): o /ag-ui/workflows/{id} responde 200 com o RUN_ERROR
+ * "workflow not found: <id>" em vez de um 404, então o tratamento do 404 do run nunca era usado e quem só executa
+ * (EXECUTOR) lia a frase crua, em inglês. Vira a mesma frase do 404 do Salvar.
+ */
+function runErrorMessage(message: unknown, t: (key: string) => string): string {
+  if (typeof message !== 'string' || !message) return t('editor.notif.execFailedMsg')
+  if (/^workflow not found: /.test(message)) return t('editor.notif.saveErrorNotFound')
+  return message
+}
+
+/**
+ * O motivo de um run que terminou FAILED (RCHFLW-302): os erros que o servidor mandou nos STEP_FINISHED dos passos que
+ * falharam — já na frase legível, a mesma do registro da execução —, sem repetir e unidos por "; ", como o resumo de
+ * erro do registro (WorkflowRuntimeStore.failureSummary). Vazio quando nenhum passo trouxe erro.
+ */
+function failedStepsReason(state: Record<string, NodeExecutionState>): string {
+  const erros = Object.values(state)
+    .filter(s => s.status === 'error' && typeof s.error === 'string' && s.error.trim() !== '')
+    .map(s => s.error!.trim())
+  return [...new Set(erros)].join('; ')
 }
 
 /** O PUT foi recusado porque o fluxo mudou no servidor desde que o editor o leu (RCHFLW-125). */
@@ -751,6 +775,23 @@ export function WorkflowEditor() {
           unknown:   { title: 'execUnknown',  message: 'execUnknownMsg',  color: 'gray' },
         }[outcome]
         const status = (ev.result as { status?: unknown } | undefined)?.status
+        const motivo = outcome === 'failed' ? failedStepsReason(useFlowStore.getState().executionState) : ''
+        if (motivo) {
+          // O motivo no próprio aviso (RCHFLW-302): antes era só "O fluxo terminou com erro", que fechava sozinho em
+          // segundos, e o motivo ficava na aba Logs do nó e no detalhe da execução. Vai no lugar persistente do
+          // "Execução impedida" (mesmo id): sai no próximo Executar, ao mudar o canvas e ao sair do editor (RCHFLW-214).
+          runBlockedShownRef.current = true
+          notifications.show({
+            id:       RUN_BLOCKED_NOTIFICATION_ID,
+            title:    t('editor.notif.execFailed'),
+            message:  motivo,
+            styles:   LONG_NOTIFICATION_STYLES,
+            color:    'red',
+            autoClose: false,
+            position: EDITOR_PERSISTENT_NOTIFICATION_POSITION,
+          })
+          break
+        }
         notifications.show({
           title:   t(`editor.notif.${toast.title}`),
           message: t(`editor.notif.${toast.message}`, { status: typeof status === 'string' ? status : '?' }),
@@ -765,9 +806,7 @@ export function WorkflowEditor() {
         void fillNodeOutputs()
         notifications.show({
           title:   t('editor.notif.execFailed'),
-          message: typeof ev.message === 'string' && ev.message
-            ? ev.message
-            : t('editor.notif.execFailedMsg'),
+          message: runErrorMessage(ev.message, t),
           color:   'red',
         })
         break
@@ -796,8 +835,12 @@ export function WorkflowEditor() {
     notifications.hide(RUN_BLOCKED_NOTIFICATION_ID)
   }, [])
   useEffect(() => hideRunBlocked, [hideRunBlocked])
-  // O aviso do desfecho do "Gerar com IA" também é deste editor (RCHFLW-230).
-  useEffect(() => () => { hideGenerationOutcome() }, [])
+  // O aviso do desfecho do "Gerar com IA" também é deste editor (RCHFLW-230). Sair dele encerra, para o usuário, a
+  // geração em andamento: o "Fluxo montado" que ela anunciava ao terminar já era de um canvas fechado (RCHFLW-284).
+  useEffect(() => () => {
+    hideGenerationOutcome()
+    abandonCopilotGeneration()
+  }, [])
   // Só quando o conteúdo muda (QA8): selecionar o nó para corrigi-lo também troca o array de nós (o `selected`), e o
   // aviso sumia justo no clique que ia ao campo que ele apontava.
   useEffect(() => useFlowStore.subscribe((state, prev) => {
@@ -817,8 +860,11 @@ export function WorkflowEditor() {
         // O "interrompida" só sai quando o servidor aceitou; se recusou, a execução pode seguir
         // rodando, e dizer "cancelada" seria repetir o defeito. Recusa por permissão (403) não é
         // isso: a desconexão cancela, só um pouco depois (ver StopOutcome no agui-client).
+        // Terminou antes de o cancelamento sair (RCHFLW-279): nada foi cancelado, e "cancelada" seria mentira.
         notifications.show(desfecho === 'failed'
           ? { title: t('editor.notif.execStopError'), message: t('editor.notif.execStopErrorMsg'), color: 'red' }
+          : desfecho === 'finished'
+            ? { title: t('editor.notif.execStopTooLate'), message: t('editor.notif.execStopTooLateMsg'), color: 'blue' }
           : desfecho === 'unconfirmed'
             ? { title: t('editor.notif.execStopUnconfirmed'), message: t('editor.notif.execStopUnconfirmedMsg'),
                 color: 'orange' }
@@ -832,14 +878,15 @@ export function WorkflowEditor() {
     // Nó sem execução ou campo obrigatório vazio: o run nem começa, e o aviso diz qual nó (e qual campo)
     // corrigir (RCHFLW-11, RCHFLW-92). Com YAML não salvo na aba Código, o canvas não é o que vai rodar —
     // aí quem recusa é o servidor, no início da execução.
+    // Um aviso novo substitui o anterior (mesmo id); sem bloqueio, o que estava aberto sai (RCHFLW-214). Fora do if: o
+    // aviso de falha do run anterior (RCHFLW-302) também ocupa esse lugar e sai no Executar com YAML não salvo.
+    hideRunBlocked()
     if (!(view === 'yaml' && yamlDirty)) {
       // Com as arestas: ramo que o nó não declara (RCHFLW-147), destino inexistente e ciclo (RCHFLW-188).
       const snapshot = useFlowStore.getState().getCanvasSnapshot()
       const blockers = runBlockers(snapshot.steps.map(s => ({
         id: s.id, label: s.label, componentId: s.componentId, type: s.type, config: s.config,
       })), snapshot.connections)
-      // Um aviso novo substitui o anterior (mesmo id); sem bloqueio, o que estava aberto sai (RCHFLW-214).
-      hideRunBlocked()
       if (hasRunBlockers(blockers)) {
         runBlockedShownRef.current = true
         notifications.show({
@@ -896,9 +943,11 @@ export function WorkflowEditor() {
       // Mesma mensagem que o Salvar YAML mostraria no editor: o erro de validação do backend é o que
       // diz ao usuário o que corrigir.
       if (viaYaml) setYamlError(mensagemDeYamlInvalido(e, t, t('editor.notif.yamlErrorMsg')))
+      // A frase do Salvar (RCHFLW-292): com o fluxo excluído em outra aba, o Executar do DESIGNER (que salva antes)
+      // dizia só "Falha ao salvar o fluxo", enquanto o Salvar já dizia que o fluxo não existe mais.
       notifications.show({
         title:   t('editor.notif.execStartError'),
-        message: t('editor.notif.saveErrorMsg'),
+        message: saveFailureMessage(e, t),
         color:   'red',
       })
       return

@@ -5,6 +5,7 @@ import { useWorkflowStore } from '../../stores/workflow-store'
 import { useWorkflowConfig } from './useWorkflowConfig'
 import { FIELD_STYLES } from './fieldStyles'
 import { ReadOnlyFieldset } from './ReadOnlyFieldset'
+import { IntegerNumberInput } from './fields/IntegerNumberInput'
 
 /**
  * Flow-level LLM defaults — the "flow" tier of the model inheritance chain
@@ -150,13 +151,15 @@ export function FlowDefaultsPanel({ readOnly = false }: { readOnly?: boolean } =
             styles={FIELD_STYLES}
           />
 
-          <NumberInput
+          {/* Tokens são inteiros (QA8 ED-19); o decimal é recusado com aviso, não descartado: "12,7" virava 127
+              (RCHFLW-279). */}
+          <IntegerNumberInput
             label={f('maxTokens')}
+            decimalError={f('maxTokensInteger')}
             value={stored('maxTokens')}
             placeholder={f('modelDefault')}
             onChange={patchNumber('maxTokens')}
             min={1}
-            allowDecimal={false} /* tokens são inteiros (QA8 ED-19: "12,7" gravava 12.7) */
             step={256}
             size="xs"
             styles={FIELD_STYLES}

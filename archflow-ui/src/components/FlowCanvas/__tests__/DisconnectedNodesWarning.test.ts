@@ -95,4 +95,31 @@ describe('DisconnectedNodesWarning', () => {
     await render([node('a'), node('b')], [edge('a', 'b')])
     expect(warning()).toBeNull()
   })
+
+  // RCHFLW-292: no topo do canvas o aviso cobre os nós logo abaixo da barra; antes não havia como tirá-lo.
+  it('fecha pelo X e só volta quando o conjunto de nós soltos muda', async () => {
+    await render([node('a'), node('b'), node('c', 'llm-chat', 'Resumo')], [edge('a', 'b')])
+    const fechar = warning()!.querySelector('button') as HTMLButtonElement
+    expect(fechar).not.toBeNull()
+    expect(fechar.getAttribute('aria-label')).toBe('common.close')
+
+    await act(async () => { fechar.click() })
+    expect(warning()).toBeNull()
+
+    // O mesmo nó solto (o canvas re-renderiza com arrays novos): continua fechado.
+    await act(async () => {
+      root!.render(h(MantineProvider, null, h(DisconnectedNodesWarning, {
+        nodes: [node('a'), node('b'), node('c', 'llm-chat', 'Resumo')], edges: [edge('a', 'b')] })))
+    })
+    expect(warning()).toBeNull()
+
+    // Outro nó solto: informação nova, o aviso volta.
+    await act(async () => {
+      root!.render(h(MantineProvider, null, h(DisconnectedNodesWarning, {
+        nodes: [node('a'), node('b'), node('c', 'llm-chat', 'Resumo'), node('d', 'llm-chat', 'Saída 2')],
+        edges: [edge('a', 'b')] })))
+    })
+    expect(warning()).not.toBeNull()
+    expect(warning()!.textContent).toContain('Saída 2')
+  })
 })

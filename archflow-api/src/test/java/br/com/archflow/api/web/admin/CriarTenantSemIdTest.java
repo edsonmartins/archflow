@@ -45,4 +45,21 @@ class CriarTenantSemIdTest {
         assertThat(r.getResponse().getContentAsString()).contains("tenantId is required");
         assertThat(tenants.listTenants()).isEmpty();
     }
+
+    /** RCHFLW-274: o reteste mandou o mesmo corpo da tela sem sector, e com sector "", e recebeu 200. */
+    @ParameterizedTest(name = "corpo {0}")
+    @ValueSource(strings = {
+            "{\"name\":\"Beta\",\"tenantId\":\"qa10-api\",\"adminEmail\":\"beta@empresa.com\",\"plan\":\"trial\"}",
+            "{\"name\":\"Beta\",\"tenantId\":\"qa10-api\",\"adminEmail\":\"beta@empresa.com\",\"plan\":\"trial\","
+                    + "\"sector\":\"\"}"})
+    void semSetorRecusado(String corpo) throws Exception {
+        MvcResult r = mvc.perform(post("/api/admin/tenants")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(corpo))
+                .andReturn();
+
+        assertThat(r.getResponse().getStatus()).isEqualTo(400);
+        assertThat(r.getResponse().getContentAsString()).contains("sector is required");
+        assertThat(tenants.listTenants()).isEmpty();
+    }
 }

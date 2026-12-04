@@ -17,11 +17,26 @@ vi.mock('@copilotkit/react-core/v2', () => ({
   useFrontendTool: (tool: { name: string; handler: Handler }) => { tools.set(tool.name, tool) },
 }))
 vi.mock('@mantine/notifications', () => ({ notifications: { show, hide: vi.fn(), update: vi.fn() } }))
-vi.mock('../../../services/api', () => ({
-  api: { post },
-  workflowApi: { list: vi.fn(async () => []), create: vi.fn() },
-  executionApi: {},
-}))
+vi.mock('../../../services/api', async (importOriginal) => {
+  const { ApiError } = await importOriginal<typeof import('../../../services/api')>()
+  const saida = {
+    id: 'saida', type: 'output', componentId: 'output', label: 'Saída', configuration: {}, connections: [],
+  }
+  return {
+    ApiError,
+    api: { post },
+    workflowApi: {
+      list: vi.fn(async () => []), create: vi.fn(),
+      // O "sem passos" sai do documento que o /execute roda, não do stepCount da lista (revisão do RCHFLW-284). Sem
+      // versão em PRODUCTION, esse documento é o rascunho.
+      deployment: vi.fn(async () => { throw new ApiError(404, 'not found') }),
+      get: vi.fn(async (id: string) => ({
+        id, metadata: { name: id }, configuration: {}, steps: id === 'wf-d63296e1' ? [] : [saida],
+      })),
+    },
+    executionApi: {},
+  }
+})
 vi.mock('../../../services/knowledge-api', () => ({ knowledgeApi: { listBases: vi.fn(async () => []) } }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),

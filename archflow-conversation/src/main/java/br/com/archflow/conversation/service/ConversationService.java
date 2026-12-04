@@ -69,5 +69,13 @@ public interface ConversationService {
 
     List<SuspendedConversation> getActiveConversations();
 
+    /**
+     * As conversas que esperam um formulário, mesmo as que já passaram do próprio prazo e ainda não foram limpas
+     * (RCHFLW-303). A {@link #getActiveConversations()} as deixa de fora; quem encerra a espera de uma execução precisa
+     * delas: a conversa de um nó Formulário é suspensa antes do pedido da execução e vence alguns milissegundos antes
+     * dele, então a varredura do prazo da execução já não a encontrava "ativa" e o chat aberto nunca era avisado.
+     */
+    List<SuspendedConversation> getWaitingConversations();
+
     int cleanupExpired();
 }

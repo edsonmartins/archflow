@@ -57,6 +57,8 @@ import java.util.Optional;
 @RequestMapping("/api/conversations")
 public class SpringConversationController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SpringConversationController.class);
+
     /** Chave do tenant dono nos metadados da mensagem que abre a conversa e no contexto da suspensa. */
     public static final String TENANT_METADATA = "tenantId";
 
@@ -247,8 +249,7 @@ public class SpringConversationController {
         }
         Optional<SuspendedConversation> state = conversationService.getByToken(request.resumeToken());
         if (state.isPresent() && !belongsToCaller(state.get().getConversationId())) {
-            throw new ConversationController.NotFoundException(
-                    "Conversa não encontrada ou expirada para o token: " + request.resumeToken());
+            throw ConversationController.NotFoundException.formNotAvailable();
         }
         if (authEnabled && state.isPresent() && state.get().getWorkflowExecutionId() != null
                 && !state.get().getWorkflowExecutionId().isBlank()) {
@@ -345,6 +346,7 @@ public class SpringConversationController {
     @PostMapping("/{id}/messages")
     public SendMessageResponse sendMessage(@PathVariable String id,
                                            @RequestBody SendMessageRequest request) {
+        requireCanSend(id);
         String tenantId = TenantContext.currentTenantId();
         ConversationMessage message;
         String workflowId = null;
@@ -355,7 +357,7 @@ public class SpringConversationController {
             requireNotCancelled(id);
             workflowId = flows == null ? null : flows.linkedWorkflow(id).orElse(null);
             if (workflowId != null) {
-                requireCanRunLinkedFlow(id, workflowId);
+                requireNotAwaitingForm(id);
             }
             message = ConversationMessage.user(id, request.content());
         } else {
@@ -376,24 +378,40 @@ public class SpringConversationController {
     }
 
     /**
-     * A fala numa conversa ligada a um fluxo executa o fluxo, então exige o que o {@code POST /api/workflows/{id}/execute}
-     * exige ({@code workflow:execute}) de quem envia — conferido aqui também, e não só pelo interceptor de
-     * {@code /api/conversations/**}: é esta regra que não pode afrouxar se a das conversas mudar. E, enquanto a conversa
-     * espera o formulário de uma execução, a fala livre é recusada (409): uma nova execução tentaria pedir outro
-     * formulário na mesma conversa e falharia. Nos dois casos nada é gravado.
+     * Falar na conversa exige {@code workflow:execute}: cada fala aciona o agente ou, numa conversa ligada a um fluxo,
+     * executa o fluxo — o que o {@code POST /api/workflows/{id}/execute} exige. Conferido aqui, antes de qualquer
+     * gravação, e não no interceptor de {@code /api/conversations/**} (que deixa esta rota para cá,
+     * {@link WorkflowPermissionInterceptor#refusedByController}): numa conversa ligada a recusa diz por quê, e o
+     * interceptor, que só vê o caminho, respondia antes com a frase genérica em inglês — a daqui nunca era alcançada
+     * (RCHFLW-304). Conversa de outro tenant, ou que não existe, recebe a genérica: a recusa não revela o vínculo dela.
      */
-    private void requireCanRunLinkedFlow(String conversationId, String workflowId) {
-        if (authEnabled) {
-            Optional<Map<String, Object>> refusal = WorkflowPermissionInterceptor.refusal(currentRequest(),
-                    ApiKeyScope.WORKFLOW_EXECUTE.getPermission());
-            if (refusal.isPresent()) {
-                Map<String, Object> body = new LinkedHashMap<>(refusal.get());
-                body.put("message", "Esta conversa está ligada ao fluxo " + workflowId + ": cada mensagem executa o "
-                        + "fluxo, o que exige a permissão " + ApiKeyScope.WORKFLOW_EXECUTE.getPermission()
-                        + ", que você não tem. Peça a um administrador.");
-                throw new PermissionDeniedException(body);
-            }
+    private void requireCanSend(String conversationId) {
+        if (!authEnabled) {
+            return;
         }
+        Optional<Map<String, Object>> refusal = WorkflowPermissionInterceptor.refusal(currentRequest(),
+                ApiKeyScope.WORKFLOW_EXECUTE.getPermission());
+        if (refusal.isEmpty()) {
+            return;
+        }
+        // A mesma linha que o interceptor registrava ao recusar: a recusa desta rota saiu de lá, o rastro não.
+        log.warn("Denying POST /api/conversations/{}/messages — {}", conversationId, refusal.get().get("message"));
+        Map<String, Object> body = new LinkedHashMap<>(refusal.get());
+        String workflowId = flows != null && exists(conversationId) && belongsToCaller(conversationId)
+                ? flows.linkedWorkflow(conversationId).orElse(null) : null;
+        if (workflowId != null) {
+            body.put("message", "Esta conversa está ligada ao fluxo " + workflowId + ": cada mensagem executa o "
+                    + "fluxo, o que exige a permissão " + ApiKeyScope.WORKFLOW_EXECUTE.getPermission()
+                    + ", que você não tem. Peça a um administrador.");
+        }
+        throw new PermissionDeniedException(body);
+    }
+
+    /**
+     * Enquanto a conversa ligada a um fluxo espera o formulário de uma execução, a fala livre é recusada (409): uma
+     * nova execução tentaria pedir outro formulário na mesma conversa e falharia. Nada é gravado.
+     */
+    private void requireNotAwaitingForm(String conversationId) {
         if (conversationService.getById(conversationId)
                 .filter(s -> s.getStatus() == SuspendedConversation.ConversationStatus.WAITING).isPresent()) {
             throw new IllegalStateException("A conversa " + conversationId + " espera o envio do formulário; "
@@ -599,6 +617,11 @@ public class SpringConversationController {
         // O nome só para mostrar o vínculo; nulo com o fluxo apagado — a tela diz isso, em vez de um link para 404.
         String linkedWorkflowName = linkedWorkflowId == null || flows == null
                 ? null : flows.workflowName(owner, linkedWorkflowId);
+        // Token, formulário e execução só da espera em curso: o estado retomado (RESUMED) continua no store, e a
+        // conversa já ACTIVE devolvia o formulário consumido, com um token que só serve para um 409 — no "Bruto" da
+        // tela também (RCHFLW-302).
+        Optional<SuspendedConversation> waiting = state
+                .filter(s -> s.getStatus() == SuspendedConversation.ConversationStatus.WAITING);
 
         return Optional.of(new ConversationDto(
                 conversationId,
@@ -610,13 +633,13 @@ public class SpringConversationController {
                 statusOf(record, state),
                 stringValue(context.get("persona")),
                 firstNonBlank(stringValue(context.get("title")), derivedTitle(messages)),
-                state.map(SuspendedConversation::getResumeToken).orElse(null),
-                state.map(SuspendedConversation::getForm).map(SpringConversationController::toFormData).orElse(null),
+                waiting.map(SuspendedConversation::getResumeToken).orElse(null),
+                waiting.map(SuspendedConversation::getForm).map(SpringConversationController::toFormData).orElse(null),
                 createdAt,
                 updatedAt,
                 messages.size(),
                 lastMessage,
-                state.map(SuspendedConversation::getWorkflowExecutionId).filter(id -> !id.isBlank()).orElse(null),
+                waiting.map(SuspendedConversation::getWorkflowExecutionId).filter(id -> !id.isBlank()).orElse(null),
                 linkedWorkflowId,
                 linkedWorkflowName
         ));

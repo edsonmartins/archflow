@@ -12,11 +12,13 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { MantineProvider } from '@mantine/core'
 
 const acceptMock = vi.hoisted(() => vi.fn())
-const statusMock = vi.hoisted(() => vi.fn(async (): Promise<{ status: string; email?: string; workspace?: string }> => ({ status: 'VALID' })))
+const statusMock = vi.hoisted(() => vi.fn(async (): Promise<{ status: string; email?: string; workspace?: string;
+  workspaceName?: string }> => ({ status: 'VALID' })))
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (k: string, o?: Record<string, unknown>) => (o && 'username' in o ? `${k}:${String(o.username)}` : k),
+    t: (k: string, o?: Record<string, unknown>) => (o && 'username' in o ? `${k}:${String(o.username)}`
+      : o && 'workspace' in o ? `${k}:${String(o.workspace)}` : k),
     i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' },
   }),
 }))
@@ -140,7 +142,25 @@ describe('AcceptInvitePage — para quem é o convite (QA8 RCHFLW-251)', () => {
     await render('/accept-invite?token=u-1.segredo')
     await act(async () => { await Promise.resolve() })
 
-    expect(byTestId('accept-invite-target')!.textContent).toBe('acceptInvite.targetWithWorkspace')
+    expect(byTestId('accept-invite-target')!.textContent).toBe('acceptInvite.targetWithWorkspace:acme')
+  })
+
+  it('RCHFLW-298: com o nome cadastrado, mostra o nome, não o id', async () => {
+    statusMock.mockResolvedValue({ status: 'VALID', email: 'c***@empresa.com', workspace: 'qa8-cliente',
+      workspaceName: 'QA8 Cliente' })
+    await render('/accept-invite?token=u-1.segredo')
+    await act(async () => { await Promise.resolve() })
+
+    expect(byTestId('accept-invite-target')!.textContent).toBe('acceptInvite.targetWithWorkspace:QA8 Cliente')
+  })
+
+  it('RCHFLW-298: o tenant padrão aparece com um rótulo legível, não como __default__', async () => {
+    statusMock.mockResolvedValue({ status: 'VALID', email: 'c***@empresa.com', workspace: '__default__' })
+    await render('/accept-invite?token=u-1.segredo')
+    await act(async () => { await Promise.resolve() })
+
+    expect(byTestId('accept-invite-target')!.textContent)
+      .toBe('acceptInvite.targetWithWorkspace:acceptInvite.defaultWorkspace')
   })
 })
 

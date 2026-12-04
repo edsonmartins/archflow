@@ -105,9 +105,9 @@ class SuspensaoDeTenantTest {
         users = new InMemoryUserRepository();
         apiKeys = new ApiKeyService(new InMemoryApiKeyRepository(), users);
         cadastro = new TenantControllerImpl(false);
-        cadastro.createTenant(new CreateTenantRequest("QA2 B", SUSPENSO, "admin@b.local", null, "starter", null,
+        cadastro.createTenant(new CreateTenantRequest("QA2 B", SUSPENSO, "admin@b.local", "Other", "starter", null,
                 null, null));
-        cadastro.createTenant(new CreateTenantRequest("QA2 C", OUTRO, "admin@c.local", null, "starter", null,
+        cadastro.createTenant(new CreateTenantRequest("QA2 C", OUTRO, "admin@c.local", "Other", "starter", null,
                 null, null));
         vendax = mock(VendaxAgentDispatcher.class);
         sonda = new Sonda();
@@ -188,14 +188,13 @@ class SuspensaoDeTenantTest {
     }
 
     /**
-     * O cadastro aceita criar um {@code __default__}; suspendê-lo trancaria todo token sem claim de
-     * tenant, inclusive o do admin da plataforma. Recusado pelos dois caminhos que gravam o status.
+     * Suspender o {@code __default__} trancaria todo token sem claim de tenant, inclusive o do admin da
+     * plataforma. Recusado pelos dois caminhos que gravam o status. O cadastro já não aceita criar um
+     * {@code __default__} (RCHFLW-277), e a recusa vem antes da busca: vale mesmo sem cadastro.
      */
     @Test
     @DisplayName("o tenant padrão não se suspende (nem por /suspend nem por PUT status=suspended)")
     void tenantPadraoNaoSeSuspende() throws Exception {
-        cadastro.createTenant(new CreateTenantRequest("Plataforma", DefaultTenant.ID, "admin@p.local", null,
-                "enterprise", null, null, null));
         MockMvc mvc = mvc(true);
         String admin = jwt(OUTRO, "ADMIN");
 

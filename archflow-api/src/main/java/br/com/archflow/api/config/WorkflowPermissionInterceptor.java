@@ -68,8 +68,9 @@ public class WorkflowPermissionInterceptor implements HandlerInterceptor {
         if (!authEnabled) {
             return true;
         }
-        Optional<String> required = requiredPermission(request.getMethod(), lookupSegments(request));
-        if (required.isEmpty()) {
+        List<String> segments = lookupSegments(request);
+        Optional<String> required = requiredPermission(request.getMethod(), segments);
+        if (required.isEmpty() || refusedByController(request.getMethod(), segments)) {
             return true;
         }
         Optional<Map<String, Object>> refusal = refusal(request, required.get());
@@ -113,6 +114,18 @@ public class WorkflowPermissionInterceptor implements HandlerInterceptor {
         }
         return Optional.of(forbidden(permission, "This action requires the permission " + permission
                 + ", which the current roles " + roleNames + " do not grant"));
+    }
+
+    /**
+     * A fala numa conversa ({@code POST /api/conversations/{id}/messages}) exige {@code workflow:execute}, como toda
+     * escrita de conversas ({@link #requiredPermission} continua dizendo isso), mas quem recusa é o controller
+     * ({@code SpringConversationController.sendMessage}), pela mesma regra ({@link #refusal}) e antes de qualquer
+     * gravação: só ele sabe se a conversa está ligada a um fluxo, e a recusa diz isso. Recusada aqui, a frase dele
+     * nunca era alcançada e quem não tinha a permissão lia a genérica, em inglês (RCHFLW-304). Só esta rota.
+     */
+    static boolean refusedByController(String method, List<String> segments) {
+        return "POST".equalsIgnoreCase(method) && segments.size() == 4 && startsWith(segments, "api", "conversations")
+                && "messages".equals(segments.get(3));
     }
 
     private static Map<String, Object> forbidden(String permission, String message) {

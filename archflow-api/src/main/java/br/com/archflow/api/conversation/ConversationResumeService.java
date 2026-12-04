@@ -8,6 +8,7 @@ import br.com.archflow.api.approval.impl.ApprovalQueueService;
 import br.com.archflow.api.conversation.dto.ConversationResponse;
 import br.com.archflow.api.conversation.dto.ResumeRequest;
 import br.com.archflow.api.flow.ConversationForms;
+import br.com.archflow.api.flow.ErroDoProvedorLegivel;
 import br.com.archflow.api.web.conversation.SpringConversationController;
 import br.com.archflow.api.web.workflow.WorkflowRuntimeStore;
 import br.com.archflow.conversation.domain.Conversation;
@@ -93,15 +94,41 @@ public class ConversationResumeService implements ConversationForms {
      * A execução acabou num portão sem aprovação: cada conversa que esperava o formulário dela perde o
      * formulário e recebe o aviso. Antes ela ficava SUSPENDED, e cada envio mostrava o 409 "não está
      * aguardando uma decisão humana" e devolvia o formulário — o chat travava (RCHFLW-194).
+     *
+     * <p>As conversas vêm de {@link ConversationService#getWaitingConversations}, e não das "ativas": a conversa de um
+     * nó Formulário é suspensa antes do pedido da execução, com o mesmo prazo, e vence alguns milissegundos antes dele.
+     * Quando a varredura recusava a execução pelo prazo, a conversa já não contava como ativa, nada era retirado e o
+     * chat aberto seguia com o formulário, o campo travado e o selo SUSPENSA até recarregar (RCHFLW-303).</p>
      */
     void encerrarEsperas(String executionId, boolean porPrazo) {
-        String motivo = porPrazo
-                ? "A aprovação da execução " + executionId + " expirou sem decisão"
-                : "A aprovação da execução " + executionId + " foi recusada";
-        for (SuspendedConversation waiting : conversationService.getActiveConversations()) {
+        String motivo;
+        if (esperavaFormulario(executionId)) {
+            // O nó Formulário não é uma aprovação: quem está no chat nunca viu uma (RCHFLW-303).
+            motivo = porPrazo
+                    ? "O prazo do formulário da execução " + executionId + " venceu sem envio"
+                    : "O formulário da execução " + executionId + " foi recusado";
+        } else {
+            motivo = porPrazo
+                    ? "A aprovação da execução " + executionId + " expirou sem decisão"
+                    : "A aprovação da execução " + executionId + " foi recusada";
+        }
+        for (SuspendedConversation waiting : conversationService.getWaitingConversations()) {
             if (executionId.equals(waiting.getWorkflowExecutionId())) {
                 retirarFormulario(waiting.getConversationId(), motivo);
             }
+        }
+    }
+
+    /**
+     * Se a execução parou num nó Formulário — só para escolher a frase do aviso. Sem o estado legível, a frase de
+     * aprovação de antes: o aviso e a retirada do formulário importam mais que o nome do nó.
+     */
+    private boolean esperavaFormulario(String executionId) {
+        try {
+            return approvals.pausedAtForm(executionId);
+        } catch (RuntimeException e) {
+            log.debug("Não foi possível ler o tipo do portão da execução {}: {}", executionId, e.getMessage());
+            return false;
         }
     }
 
@@ -212,8 +239,7 @@ public class ConversationResumeService implements ConversationForms {
      */
     public synchronized ConversationResponse resume(ResumeRequest request, String tenantId, String responderId) {
         SuspendedConversation state = conversationService.getByToken(request.resumeToken())
-                .orElseThrow(() -> new ConversationController.NotFoundException(
-                        "Conversation not found or expired for token: " + request.resumeToken()));
+                .orElseThrow(ConversationController.NotFoundException::formNotAvailable);
         if (state.getStatus() != SuspendedConversation.ConversationStatus.WAITING) {
             throw new IllegalStateException("A conversa " + state.getConversationId()
                     + " não está aguardando o formulário (status " + state.getStatus() + ")");
@@ -429,21 +455,28 @@ public class ConversationResumeService implements ConversationForms {
 
     /**
      * A razão da falha, não o invólucro: o motor embrulha a exceção ({@code CompletionException} →
-     * {@code FlowEngineException("Error executing flow: …")}) — a mesma regra do registro da execução.
+     * {@code FlowEngineException("Error executing flow: …")}) — a mesma regra do registro da execução. Em frase
+     * legível, como os erros do resultado ({@link #errorsOf}).
      */
     private static String rootMessage(Throwable t) {
         Throwable cause = t;
         while (cause.getCause() != null && cause.getCause() != cause) {
             cause = cause.getCause();
         }
-        return messageOf(cause);
+        return ErroDoProvedorLegivel.paraUsuario(messageOf(cause));
     }
 
+    /**
+     * Os erros do resultado, para o chat. O de um passo de LLM é o corpo HTTP do provedor, com o {@code user_id} da
+     * conta OpenRouter da plataforma: o chat o mostrava cru, como o banner do trace (RCHFLW-298); sai na frase legível
+     * do registro da execução ({@link ErroDoProvedorLegivel}).
+     */
     private static String errorsOf(List<ExecutionError> errors) {
         if (errors == null || errors.isEmpty()) {
             return "";
         }
         return ": " + errors.stream().map(ExecutionError::message).filter(Objects::nonNull)
+                .map(ErroDoProvedorLegivel::paraUsuario)
                 .collect(Collectors.joining("; "));
     }
 

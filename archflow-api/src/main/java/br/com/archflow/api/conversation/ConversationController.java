@@ -71,5 +71,15 @@ public interface ConversationController {
         public NotFoundException(String message) {
             super(message);
         }
+
+        /**
+         * O envio de um formulário cujo token não leva mais a uma espera: o prazo venceu, o formulário foi retirado,
+         * o token é de outro tenant ou nunca existiu — a mesma resposta nos quatro casos. Sem o token: a frase vai ao
+         * chat como fala de sistema, e antes saía em inglês, com o token de retomada na transcrição (RCHFLW-303).
+         */
+        public static NotFoundException formNotAvailable() {
+            return new NotFoundException("Formulário não encontrado ou expirado: o prazo dele venceu ou ele foi "
+                    + "retirado da conversa.");
+        }
     }
 }

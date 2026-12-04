@@ -1,7 +1,9 @@
 package br.com.archflow.api.web.auth;
 
+import br.com.archflow.api.admin.dto.TenantDto;
 import br.com.archflow.api.admin.dto.UserDto.AcceptInvitationRequest;
 import br.com.archflow.api.admin.dto.UserDto.AcceptInvitationResponse;
+import br.com.archflow.api.admin.impl.TenantControllerImpl;
 import br.com.archflow.api.audit.AuditTrail;
 import br.com.archflow.api.web.admin.SpringWorkspaceController;
 import br.com.archflow.model.security.User;
@@ -47,6 +49,17 @@ public class SpringInvitationController {
         }
     }
 
+    private TenantControllerImpl tenants;
+
+    /**
+     * O cadastro de tenants, para o convite dizer o <em>nome</em> do workspace, e não só o id (RCHFLW-298: a página
+     * mostrava "no workspace qa8-cliente" em vez de "QA8 Cliente"). Opcional: sem ele, só o id, como antes.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTenants(TenantControllerImpl tenants) {
+        this.tenants = tenants;
+    }
+
     @PostMapping("/accept")
     public AcceptInvitationResponse accept(@RequestBody(required = false) AcceptInvitationRequest request) {
         if (request == null) {
@@ -72,6 +85,8 @@ public class SpringInvitationController {
      * {@code GET /api/auth/invitations/status?token=...} → {@code {"status": "VALID"|"INVALID"|"EXPIRED"}}. Pública
      * como o aceite: a página consulta ao abrir e avisa logo que o link já foi usado ou venceu (RCHFLW-241). Não
      * consome o convite. Com o link válido, diz para quem ele é — e-mail mascarado e workspace (QA8 RCHFLW-251).
+     * {@code workspace} continua sendo o id do tenant; {@code workspaceName} vem a mais, com o nome cadastrado, quando
+     * o tenant tem cadastro (RCHFLW-298). O tenant padrão não tem: o rótulo dele é da tela, no idioma dela.
      */
     @GetMapping("/status")
     public Map<String, String> status(@RequestParam(name = "token", required = false) String token) {
@@ -79,8 +94,18 @@ public class SpringInvitationController {
         body.put("status", users.invitationStatus(token).name());
         users.invitationHint(token).ifPresent(hint -> {
             if (hint.maskedEmail() != null) body.put("email", hint.maskedEmail());
-            if (hint.tenantId() != null) body.put("workspace", hint.tenantId());
+            if (hint.tenantId() != null) {
+                body.put("workspace", hint.tenantId());
+                nomeCadastrado(hint.tenantId()).ifPresent(nome -> body.put("workspaceName", nome));
+            }
         });
         return body;
+    }
+
+    private java.util.Optional<String> nomeCadastrado(String tenantId) {
+        return tenants == null ? java.util.Optional.empty() : tenants.findTenant(tenantId)
+                .map(TenantDto::name)
+                .filter(nome -> !nome.isBlank())
+                .map(String::trim);
     }
 }

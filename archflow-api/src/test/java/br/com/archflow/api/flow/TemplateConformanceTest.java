@@ -244,6 +244,52 @@ class TemplateConformanceTest {
     }
 
     /**
+     * RCHFLW-300: o fluxo criado de um template ganhava a descrição do template em inglês ("Customer Support workflow
+     * created from template"), mostrada assim na lista em português. A tela manda a descrição no idioma dela, como já
+     * manda o nome; sem ela (cliente de API), a do template continua.
+     */
+    @Test
+    @DisplayName("POST /install grava a descrição do pedido; sem ela, a do template")
+    void installUsesTheRequestDescription() {
+        InMemoryWorkflowRuntimeStore store = new InMemoryWorkflowRuntimeStore();
+        SpringTemplateController web = new SpringTemplateController(controller, store, new NodeSupport(factory));
+        Map<String, Object> params = Map.of("knowledgeBaseId", "docs-sac", "responseLanguage", "pt");
+
+        String traduzido = (String) web.installTemplate("customer-support",
+                new InstallTemplateRequest("Meu SAC", params, "  Busca na base de conhecimento escolhida.  "))
+                .getBody().get("workflowId");
+        String semDescricao = (String) web.installTemplate("customer-support",
+                new InstallTemplateRequest("Outro SAC", params)).getBody().get("workflowId");
+
+        assertThat(((Map<?, ?>) store.getWorkflow(DefaultTenant.ID, traduzido).get("metadata")).get("description"))
+                .isEqualTo("Busca na base de conhecimento escolhida.");
+        assertThat(((Map<?, ?>) store.getWorkflow(DefaultTenant.ID, semDescricao).get("metadata")).get("description"))
+                .isEqualTo("Customer Support workflow created from template");
+    }
+
+    /** O mesmo pelo corpo JSON, como a tela o manda: o campo novo chega ao record, e o corpo sem ele continua valendo. */
+    @Test
+    @DisplayName("POST /install pelo JSON: \"description\" chega ao fluxo; sem ela, a do template")
+    void installReadsTheDescriptionFromTheJsonBody() throws Exception {
+        InMemoryWorkflowRuntimeStore store = new InMemoryWorkflowRuntimeStore();
+        org.springframework.test.web.servlet.MockMvc mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+                .standaloneSetup(new SpringTemplateController(controller, store, new NodeSupport(factory))).build();
+        String params = "\"parameters\":{\"knowledgeBaseId\":\"docs-sac\",\"responseLanguage\":\"pt\"}";
+
+        for (String corpo : List.of("{\"name\":\"Meu SAC\"," + params + ",\"description\":\"Resumo traduzido\"}",
+                "{\"name\":\"Outro SAC\"," + params + "}")) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .post("/api/templates/customer-support/install")
+                            .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(corpo))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated());
+        }
+
+        assertThat(store.workflows(DefaultTenant.ID))
+                .extracting(w -> String.valueOf(((Map<?, ?>) w.get("metadata")).get("description")))
+                .contains("Resumo traduzido", "Customer Support workflow created from template");
+    }
+
+    /**
      * RCHFLW-204: a galeria passou a instalar os templates do backend pelo /install em vez de clonar pelo
      * POST /api/workflows, que grava o CREATE do workflow. Sem o mesmo evento aqui, o fluxo criado pela galeria
      * sumia da trilha de auditoria.

@@ -85,14 +85,19 @@ public class SpringTemplateController {
         String workflowId = "wf-" + java.util.UUID.randomUUID().toString().substring(0, 8);
         Map<String, Object> document = new java.util.LinkedHashMap<>();
         document.put("id", workflowId);
+        // A descrição de quem instala, no idioma da tela (como o nome); sem ela, a do template, em inglês (RCHFLW-300).
+        String description = request.description() != null && !request.description().isBlank()
+                ? request.description().strip() : null;
         if (instance instanceof br.com.archflow.model.Workflow wf) {
             document.put("metadata", Map.of(
                     "name", wf.getName() != null ? wf.getName() : request.name(),
-                    "description", wf.getDescription() != null ? wf.getDescription() : "",
+                    "description", description != null ? description
+                            : wf.getDescription() != null ? wf.getDescription() : "",
                     "version", "1.0.0"));
             document.put("configuration", wf.getMetadata() != null ? wf.getMetadata() : Map.of());
         } else {
-            document.put("metadata", Map.of("name", request.name(), "description", "", "version", "1.0.0"));
+            document.put("metadata", Map.of("name", request.name(),
+                    "description", description != null ? description : "", "version", "1.0.0"));
             document.put("configuration", Map.of());
         }
         List<Map<String, Object>> steps = delegate.templateSteps(id, request.parameters());

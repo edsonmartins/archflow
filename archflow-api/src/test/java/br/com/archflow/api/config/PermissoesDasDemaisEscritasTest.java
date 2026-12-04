@@ -11,6 +11,7 @@ import br.com.archflow.api.agui.AgUiAgentController;
 import br.com.archflow.api.approval.ApprovalController;
 import br.com.archflow.api.brainsentry.BrainSentryConfigController;
 import br.com.archflow.api.conversation.ConversationController;
+import br.com.archflow.api.conversation.ConversationFlowService;
 import br.com.archflow.api.conversation.ConversationReplyService;
 import br.com.archflow.api.conversation.ConversationResumeService;
 import br.com.archflow.api.events.EventController;
@@ -21,6 +22,8 @@ import br.com.archflow.api.knowledge.SpringKnowledgeController;
 import br.com.archflow.api.linktor.LinktorConfigController;
 import br.com.archflow.api.linktor.LinktorHttpClient;
 import br.com.archflow.api.mcp.McpInspectionController;
+import br.com.archflow.api.mcp.dto.McpInspectionDtos.McpServerIntrospectionDto;
+import br.com.archflow.api.mcp.dto.McpInspectionDtos.McpToolDto;
 import br.com.archflow.api.mcp.server.SpringMcpServerController;
 import br.com.archflow.api.mcp.server.WorkflowMcpServer;
 import br.com.archflow.api.orchestration.DynamicWorkflowService;
@@ -40,6 +43,8 @@ import br.com.archflow.api.web.mcp.SpringMcpInspectionController;
 import br.com.archflow.api.web.orchestration.SpringDynamicWorkflowController;
 import br.com.archflow.api.web.skills.SpringSkillsController;
 import br.com.archflow.api.web.triggers.SpringScheduledTriggerController;
+import br.com.archflow.api.web.workflow.SpringWorkflowMcpToolsController;
+import br.com.archflow.conversation.domain.Conversation;
 import br.com.archflow.conversation.form.FormRegistry;
 import br.com.archflow.conversation.service.ConversationService;
 import br.com.archflow.conversation.state.SuspendedConversation;
@@ -89,6 +94,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -141,6 +147,7 @@ class PermissoesDasDemaisEscritasTest {
     private ConversationService conversations;
     private ConversationResumeService resume;
     private ConversationReplyService reply;
+    private ConversationFlowService fluxos;
     private VendaxAgentDispatcher vendax;
     private InvocacaoEmFluxo invocacaoEmFluxo;
     private MockMvc mvcAtual;
@@ -194,6 +201,7 @@ class PermissoesDasDemaisEscritasTest {
         conversations = mock(ConversationService.class);
         resume = mock(ConversationResumeService.class);
         reply = mock(ConversationReplyService.class);
+        fluxos = mock(ConversationFlowService.class);
         vendax = mock(VendaxAgentDispatcher.class);
         invocacaoEmFluxo = mock(InvocacaoEmFluxo.class);
     }
@@ -204,6 +212,7 @@ class PermissoesDasDemaisEscritasTest {
                 resume, mock(FormRegistry.class));
         // As três leem a propriedade por @Value em campo; aqui não há contexto Spring para injetá-la.
         ReflectionTestUtils.setField(conversa, "authEnabled", authEnabled);
+        conversa.setConversationFlows(fluxos);
         var invoke = new VendaxInvokeController(vendax);
         ReflectionTestUtils.setField(invoke, "invokeKey", CHAVE_DO_CORE);
         var invokeEmFluxo = new InvocacaoEmFluxoController(invocacaoEmFluxo);
@@ -229,6 +238,7 @@ class PermissoesDasDemaisEscritasTest {
                         new SpringLinktorInboxController(linktorInbox),
                         new SpringLinktorEscalationController(escalation),
                         new SpringMcpInspectionController(mcpInspection),
+                        new SpringWorkflowMcpToolsController(mcpInspection, authEnabled),
                         conversa, invoke, invokeEmFluxo, sonda)
                 .setControllerAdvice(new QualquerFalha())
                 .addFilters(new JwtAuthenticationFilter(jwtService, null, apiKeys, authEnabled, ""),
@@ -423,6 +433,62 @@ class PermissoesDasDemaisEscritasTest {
             verify(mcpInspection).introspect("linktor");
         }
 
+        /**
+         * RCHFLW-267: o painel do nó "MCP tool" lia /api/admin/mcp/servers/{nome} e o DESIGNER levava 403. A rota do
+         * editor conecta no servidor como a de administração, então segue fechada a quem não edita fluxos.
+         */
+        @Test
+        @DisplayName("RCHFLW-267: ferramentas pela rota do editor — VIEWER e EXECUTOR não sobem o processo")
+        void ferramentasMcpDoEditorSemEdicao() throws Exception {
+            when(mcpInspection.listServerNames()).thenReturn(List.of("linktor"));
+            mvcAtual = mvc(true);
+            for (String papel : List.of("VIEWER", "EXECUTOR")) {
+                assertNegado(como(papel, get("/api/workflow/mcp-servers/linktor/tools")), "workflow:update", papel);
+            }
+            verifyNoInteractions(mcpInspection);
+        }
+
+        @Test
+        @DisplayName("RCHFLW-267: DESIGNER e ADMIN leem as ferramentas pela rota do editor, sem a de administração")
+        void ferramentasMcpDoEditor() throws Exception {
+            when(mcpInspection.listServerNames()).thenReturn(List.of("linktor"));
+            when(mcpInspection.introspect("linktor")).thenReturn(new McpServerIntrospectionDto("linktor", true,
+                    List.of(new McpToolDto("send_message", "Envia uma mensagem", Map.of())), List.of(), List.of(),
+                    null));
+            mvcAtual = mvc(true);
+            for (String papel : List.of("DESIGNER", "ADMIN")) {
+                MvcResult res = como(papel, get("/api/workflow/mcp-servers/linktor/tools"));
+                assertThat(res.getResponse().getStatus()).as(papel).isEqualTo(200);
+                JsonNode corpo = json.readTree(res.getResponse().getContentAsString());
+                assertThat(corpo.isArray()).isTrue();
+                assertThat(corpo.get(0).path("name").asText()).isEqualTo("send_message");
+                assertThat(corpo.get(0).path("description").asText()).isEqualTo("Envia uma mensagem");
+            }
+            // Servidor que o seletor do editor não lista: 404, sem inspecionar.
+            MvcResult fora = como("DESIGNER", get("/api/workflow/mcp-servers/vendax/tools"));
+            assertThat(fora.getResponse().getStatus()).isEqualTo(404);
+            verify(mcpInspection, org.mockito.Mockito.never()).introspect("vendax");
+        }
+
+        /**
+         * A rota aceita os servidores da inspeção, não só o Linktor: um nó com {@code mcpServer: "vendax"} (de
+         * {@code archflow.mcp.servers}) recebia 404 e abria sem ferramentas, também para o ADMIN.
+         */
+        @Test
+        @DisplayName("RCHFLW-267: servidor de archflow.mcp.servers listado pela inspeção dá as ferramentas")
+        void ferramentasMcpDeServidorDoHost() throws Exception {
+            when(mcpInspection.listServerNames()).thenReturn(List.of("linktor", "vendax"));
+            when(mcpInspection.introspect("vendax")).thenReturn(new McpServerIntrospectionDto("vendax", true,
+                    List.of(new McpToolDto("buscar_pedido", "Busca", Map.of())), List.of(), List.of(), null));
+            mvcAtual = mvc(true);
+            for (String papel : List.of("DESIGNER", "ADMIN")) {
+                MvcResult res = como(papel, get("/api/workflow/mcp-servers/vendax/tools"));
+                assertThat(res.getResponse().getStatus()).as(papel).isEqualTo(200);
+                assertThat(json.readTree(res.getResponse().getContentAsString()).get(0).path("name").asText())
+                        .isEqualTo("buscar_pedido");
+            }
+        }
+
         @Test
         @DisplayName("ADMIN configura e usa a inbox")
         void admin() throws Exception {
@@ -606,6 +672,35 @@ class PermissoesDasDemaisEscritasTest {
             }
             assertPassou(como("VIEWER", corpo(post("/api/knowledge-bases/kb-1/search"), "{\"query\":\"x\"}")));
             assertChamado(knowledge);
+        }
+
+        @Test
+        @DisplayName("RCHFLW-304: VIEWER falando numa conversa ligada a um fluxo recebe o 403 que diz por quê; na de "
+                + "outro tenant, o genérico, sem revelar o vínculo; nada é gravado")
+        void conversaLigadaDizPorQue() throws Exception {
+            when(conversations.getRecord("conv-ligada")).thenReturn(Optional.of(new Conversation("conv-ligada",
+                    DefaultTenant.ID, "", null, null, null, null, null, null, "wf-1")));
+            when(conversations.getRecord("conv-alheia")).thenReturn(Optional.of(new Conversation("conv-alheia",
+                    "tenant-b", "", null, null, null, null, null, null, "wf-2")));
+            when(fluxos.linkedWorkflow("conv-ligada")).thenReturn(Optional.of("wf-1"));
+            when(fluxos.linkedWorkflow("conv-alheia")).thenReturn(Optional.of("wf-2"));
+            mvcAtual = mvc(true);
+
+            MvcResult ligada = como("VIEWER", corpo(post("/api/conversations/conv-ligada/messages"),
+                    "{\"content\":\"oi\"}"));
+            assertNegado(ligada, "workflow:execute", "VIEWER");
+            assertThat(json.readTree(ligada.getResponse().getContentAsString()).path("message").asText())
+                    .startsWith("Esta conversa está ligada ao fluxo wf-1:");
+
+            MvcResult alheia = como("VIEWER", corpo(post("/api/conversations/conv-alheia/messages"),
+                    "{\"content\":\"oi\"}"));
+            assertNegado(alheia, "workflow:execute", "VIEWER");
+            assertThat(json.readTree(alheia.getResponse().getContentAsString()).path("message").asText())
+                    .doesNotContain("wf-2");
+
+            verify(conversations, never()).addMessage(any());
+            verify(fluxos, never()).runAsync(any(), any(), any(), any());
+            verifyNoInteractions(reply);
         }
     }
 
