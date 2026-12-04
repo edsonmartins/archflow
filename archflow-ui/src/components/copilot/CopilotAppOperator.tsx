@@ -624,6 +624,12 @@ export default function CopilotAppOperator() {
     const workflows = useMemo(
         () => storeWorkflows.map((w) => ({ id: w.id, name: w.name ?? w.id, stepCount: w.stepCount })),
         [storeWorkflows])
+    // A lista para o runWorkflow, como o path e o canEdit acima: o useFrontendTool v2 registra o handler uma vez só (o
+    // efeito do hook não depende dele), e o fechamento via a lista da 1ª renderização — vazia, carregando. Com ela,
+    // "wf-demo-001" ia à API e voltava "HTTP 404", o fluxo sem passos caía na "Execução impedida" e o aviso de entrada
+    // mostrava o id no lugar do nome (RCHFLW-284, RCHFLW-295).
+    const workflowsRef = useRef({ list: workflows, status: workflowsStatus })
+    workflowsRef.current = { list: workflows, status: workflowsStatus }
     // Live mirror of the editor canvas (store is kept in sync from React Flow).
     const canvasNodes = useFlowStore((s) => s.nodes)
     const canvasEdges = useFlowStore((s) => s.edges)
@@ -775,8 +781,9 @@ export default function CopilotAppOperator() {
         }),
         handler: async ({ workflowId: ref, input }: RunWorkflowParams) => {
             // O modelo mandava o id sem o "wf-" (3 de 4 conversas): 404 cru com o fluxo existindo (QA8 CP-08).
-            const found = resolveWorkflowRef(ref, workflows)
-            if (workflowsStatus === 'loaded' && !found) {
+            const { list, status } = workflowsRef.current
+            const found = resolveWorkflowRef(ref, list)
+            if (status === 'loaded' && !found) {
                 notifications.show({ color: 'red', title: t('copilot.tools.runFailed'),
                     message: t('copilot.tools.runUnknown', { workflowId: ref }) })
                 return { ok: false, error: `there is no workflow "${ref}" in the list; use an id from the context` }

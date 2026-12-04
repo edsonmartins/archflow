@@ -1,0 +1,157 @@
+/**
+ * Reteste da QA8 na QA10 (RCHFLW-284, RCHFLW-295): o runWorkflow do Copilot lia a lista de fluxos da 1ª renderização.
+ *
+ * <p>O useFrontendTool do CopilotKit v2 registra a ferramenta num efeito que só depende do nome (e de `available`),
+ * então o handler que fica é o da montagem — quando a lista ainda carregava. Os outros testes do operador guardam o
+ * handler de cada renderização e não viam isso; aqui o dublê guarda só o PRIMEIRO, como a biblioteca.</p>
+ *
+ * <p>O `t` devolve a chave com as opções, para o teste ver o que vai no texto (nome ou id).</p>
+ *
+ * <p>Arquivo .ts (createElement em vez de JSX) porque o vitest.config só inclui *.test.ts.</p>
+ */
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
+import { createElement as h, act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
+
+type Handler = (args: Record<string, unknown>, ctx?: unknown) => Promise<unknown>
+const tools = vi.hoisted(() => new Map<string, { handler: Handler }>())
+const post = vi.hoisted(() => vi.fn())
+const show = vi.hoisted(() => vi.fn())
+const workflowApiMock = vi.hoisted(() => ({
+  list: vi.fn(async () => []), create: vi.fn(), get: vi.fn(), deployment: vi.fn(), version: vi.fn(),
+}))
+
+vi.mock('@copilotkit/react-core/v2', () => ({
+  useAgentContext: () => {},
+  // Como o hook real: a 1ª registração fica (o efeito não roda de novo a cada renderização).
+  useFrontendTool: (tool: { name: string; handler: Handler }) => {
+    if (!tools.has(tool.name)) tools.set(tool.name, tool)
+  },
+}))
+vi.mock('@mantine/notifications', () => ({ notifications: { show, hide: vi.fn(), update: vi.fn() } }))
+vi.mock('../../../services/api', async (importOriginal) => ({
+  ApiError: (await importOriginal<typeof import('../../../services/api')>()).ApiError,
+  api: { post },
+  workflowApi: workflowApiMock,
+  executionApi: {},
+}))
+vi.mock('../../../services/knowledge-api', () => ({ knowledgeApi: { listBases: vi.fn(async () => []) } }))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (k: string, o?: Record<string, unknown>) => (o ? `${k} ${JSON.stringify(o)}` : k),
+    i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' },
+  }),
+}))
+
+import CopilotAppOperator from '../CopilotAppOperator'
+import { useWorkflowStore } from '../../../stores/workflow-store'
+import { useFlowStore } from '../../FlowCanvas/store/useFlowStore'
+import { ApiError } from '../../../services/api'
+import i18next from 'i18next'
+import en from '../../../i18n/locales/en.json'
+
+beforeAll(async () => {
+  await i18next.init({ lng: 'en', resources: { en: { translation: en } }, interpolation: { escapeValue: false } })
+})
+
+const FLUXOS = [
+  { id: 'wf-01599cb5', name: 'qa10-g7a-copilot-CP2-simples', stepCount: 3 },
+  { id: 'wf-5e1f0a11', name: 'qa10-g7a-copilot-CP2-vazio', stepCount: 0 },
+  { id: 'wf-a9ad2c93', name: 'qa10-g7a-copilot-entrada-saida', stepCount: 2 },
+]
+
+/** Entrada → Saída: lê a entrada do run. */
+const entradaSaida = {
+  id: 'wf-a9ad2c93', metadata: { name: 'qa10-g7a-copilot-entrada-saida' }, configuration: {},
+  steps: [
+    { id: 'entrada', type: 'input', componentId: 'input', label: 'Entrada', configuration: {},
+      connections: [{ targetId: 'saida' }] },
+    { id: 'saida', type: 'output', componentId: 'output', label: 'Saída', configuration: {}, connections: [] },
+  ],
+}
+
+let root: Root | undefined
+let container: HTMLDivElement | undefined
+
+/** Monta com a lista ainda carregando (F5) e só depois a carrega: é o handler da montagem que vai ser chamado. */
+async function mountThenLoad() {
+  useWorkflowStore.setState({
+    workflowsStatus: 'loading', workflows: [], fetchWorkflows: vi.fn(async () => {}) as never,
+  })
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+  await act(async () => { root!.render(h(MemoryRouter, { initialEntries: ['/workflows'] }, h(CopilotAppOperator))) })
+  await act(async () => { useWorkflowStore.setState({ workflowsStatus: 'loaded', workflows: FLUXOS as never }) })
+}
+
+const run = (args: Record<string, unknown>) => act(() => tools.get('runWorkflow')!.handler(args))
+
+beforeEach(() => {
+  tools.clear(); post.mockReset(); show.mockReset()
+  Object.values(workflowApiMock).forEach(m => m.mockReset())
+  workflowApiMock.deployment.mockRejectedValue(new ApiError(404, 'not found'))
+  ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
+  useFlowStore.setState({ canvasApi: null, pendingCanvasOps: [], pendingCanvasTarget: null })
+})
+
+afterEach(async () => {
+  if (root) await act(async () => { root!.unmount() })
+  container?.remove()
+  root = undefined; container = undefined
+})
+
+describe('runWorkflow lê a lista de agora, não a da montagem (RCHFLW-284 CP-08)', () => {
+  it('wf-demo-001 com a lista já carregada: "não há fluxo", sem chamar a API', async () => {
+    await mountThenLoad()
+
+    const r = await run({ workflowId: 'wf-demo-001' }) as { ok: boolean; error: string }
+
+    expect(r.ok).toBe(false)
+    expect(r.error).toContain('there is no workflow "wf-demo-001"')
+    expect(workflowApiMock.get).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('copilot.tools.runUnknown'),
+    }))
+  })
+
+  it('fluxo sem passos: o aviso de que não tem passos, com o nome — não a "Execução impedida"', async () => {
+    await mountThenLoad()
+
+    const r = await run({ workflowId: 'qa10-g7a-copilot-CP2-vazio' }) as { ok: boolean; error: string }
+
+    expect(r).toMatchObject({ ok: false })
+    expect(r.error).toContain('wf-5e1f0a11 has no steps')
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'copilot.tools.runEmpty {"name":"qa10-g7a-copilot-CP2-vazio"}',
+    }))
+    expect(workflowApiMock.get).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('id sem o "wf-" resolve pela lista carregada depois da montagem', async () => {
+    await mountThenLoad()
+    workflowApiMock.get.mockResolvedValue({ ...entradaSaida, id: 'wf-01599cb5', steps: [entradaSaida.steps[1]] })
+    post.mockResolvedValue({ executionId: 'exec-1', status: 'RUNNING' })
+
+    expect(await run({ workflowId: '01599cb5' })).toMatchObject({ ok: true, executionId: 'exec-1' })
+    expect(post).toHaveBeenCalledWith('/workflows/wf-01599cb5/execute', {})
+  })
+})
+
+describe('entrada obrigatória nomeia o fluxo (RCHFLW-295)', () => {
+  it('o aviso traz o nome do fluxo, não o id', async () => {
+    await mountThenLoad()
+    workflowApiMock.get.mockResolvedValue(entradaSaida)
+
+    const r = await run({ workflowId: 'wf-a9ad2c93' }) as { ok: boolean; error: string }
+
+    expect(r).toMatchObject({ ok: false })
+    expect(post).not.toHaveBeenCalled()
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'copilot.tools.runNeedsInput {"name":"qa10-g7a-copilot-entrada-saida"}',
+    }))
+  })
+})
