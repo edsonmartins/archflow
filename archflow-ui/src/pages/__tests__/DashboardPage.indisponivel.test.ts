@@ -139,3 +139,21 @@ describe('atalho da fila de aprovações (QA8)', () => {
       .toContain('dashboard.shortcuts.approvalsHint'))
   })
 })
+
+describe('cartões enquanto a lista de fluxos carrega (RCHFLW-284)', () => {
+  /** O texto do cartão de métrica que tem este rótulo: rótulo, valor e dica. */
+  const cartao = (rotulo: string) =>
+    [...container.querySelectorAll('.af-stat')].find(c => c.textContent?.startsWith(rotulo))?.textContent
+
+  it('PUBLICADOS mostra "—" como FLUXOS, não "0"', async () => {
+    useWorkflowStore.setState({ workflows: [], workflowsStatus: 'idle' })
+    workflowApiMock.list.mockReturnValue(new Promise(() => {}))
+    executionApiMock.list.mockResolvedValue([])
+
+    await render()
+
+    expect(useWorkflowStore.getState().workflowsStatus).toBe('loading')
+    expect(cartao('dashboard.stats.workflows')).toBe('dashboard.stats.workflows—common.loading')
+    expect(cartao('dashboard.stats.published')).toBe('dashboard.stats.published—dashboard.hints.published')
+  })
+})

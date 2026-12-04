@@ -137,7 +137,9 @@ export default function DashboardPage() {
                 />
                 <StatCard
                     label={t('dashboard.stats.published')}
-                    value={workflowsUnavailable ? '—' : publishedWorkflows}
+                    // Carregando também é "—", como o cartão Fluxos ao lado: "0" afirmava que nada está publicado
+                    // (RCHFLW-284).
+                    value={workflowsUnavailable || workflowsPending ? '—' : publishedWorkflows}
                     icon={IconBolt}
                     accent="teal"
                     hint={t('dashboard.hints.published')}
