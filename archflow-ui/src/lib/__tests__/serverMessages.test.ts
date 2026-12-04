@@ -47,6 +47,17 @@ describe('traduzirRecusa', () => {
       .toBe('serverErrors.tenantIdReserved{"id":"__default__"}')
   })
 
+  it('RCHFLW-282: recusas da URL base do Linktor, com a URL e o limite', () => {
+    expect(traduzirRecusa('Linktor base URL must be http(s)://host[:port]/path: localhost:8081/api/v1', t))
+      .toBe('serverErrors.linktorUrlScheme{"url":"localhost:8081/api/v1"}')
+    expect(traduzirRecusa('Linktor base URL is not a valid URL: http://exemplo com espaço/api/v1', t))
+      .toBe('serverErrors.linktorUrlInvalid{"url":"http://exemplo com espaço/api/v1"}')
+    expect(traduzirRecusa('Linktor base URL is too long (max 2048 characters)', t))
+      .toBe('serverErrors.linktorUrlTooLong{"max":"2048"}')
+    expect(traduzirRecusa('Linktor base URL is required when the integration is enabled', t))
+      .toBe('serverErrors.linktorUrlRequired')
+  })
+
   it('o resto segue como veio; sem frase, o fallback', () => {
     expect(traduzirRecusa('disk full', t)).toBe('disk full')
     expect(mensagemTraduzida({}, t, 'falhou')).toBe('falhou')
@@ -55,7 +66,8 @@ describe('traduzirRecusa', () => {
   it('toda chave existe no pt-BR e no en', () => {
     for (const k of ['tenantNotFound', 'defaultNotSuspendable', 'tenantIdRequired', 'tenantSuspended', 'adminOnly',
       'requiresPermission', 'authUnavailable', 'modelDisabled', 'mcpCommandNotAllowed', 'mcpEnvNotAllowed',
-      'mcpCommandEmpty', 'sectorRequired', 'tenantIdReserved']) {
+      'mcpCommandEmpty', 'sectorRequired', 'tenantIdReserved', 'linktorUrlRequired', 'linktorUrlTooLong',
+      'linktorUrlScheme', 'linktorUrlInvalid']) {
       expect((ptBR as any).serverErrors[k], k).toBeTruthy()
       expect((en as any).serverErrors[k], `en ${k}`).toBeTruthy()
     }

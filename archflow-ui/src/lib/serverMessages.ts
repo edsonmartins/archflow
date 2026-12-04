@@ -32,6 +32,16 @@ const REGRAS: { padrao: RegExp; chave: string; campos?: string[] }[] = [
     { padrao: /Environment variable '([^']*)' is not allowed for MCP subprocesses/, chave:
         'serverErrors.mcpEnvNotAllowed', campos: ['variable'] },
     { padrao: /MCP command executable is empty/, chave: 'serverErrors.mcpCommandEmpty' },
+    // As recusas da URL base no save do Linktor (LinktorConfigControllerImpl.validarUrlBase) chegavam em inglês no
+    // toast (RCHFLW-282).
+    { padrao: /^Linktor base URL is required when the integration is enabled$/,
+      chave: 'serverErrors.linktorUrlRequired' },
+    { padrao: /^Linktor base URL is too long \(max (\d+) characters\)$/, chave: 'serverErrors.linktorUrlTooLong',
+      campos: ['max'] },
+    { padrao: /^Linktor base URL must be http\(s\):\/\/host\[:port\]\/path: ([\s\S]*)$/,
+      chave: 'serverErrors.linktorUrlScheme', campos: ['url'] },
+    { padrao: /^Linktor base URL is not a valid URL: ([\s\S]*)$/, chave: 'serverErrors.linktorUrlInvalid',
+      campos: ['url'] },
 ]
 
 export function traduzirRecusa(mensagem: string, t: Traduzir): string {

@@ -2949,6 +2949,10 @@
         "modelDisabled": "The model {{model}} was disabled by the platform administrator (global configuration). Choose another model in the node or in the flow default.",
         "mcpCommandNotAllowed": "The MCP command {{command}} is not on the allow-list. Permitted: {{allowed}}. To allow it, add it to the server's ARCHFLOW_MCP_ALLOWED_COMMANDS environment variable (comma-separated; * disables the check) and restart.",
         "mcpEnvNotAllowed": "The environment variable {{variable}} is not allowed for MCP servers (it can inject code into the process).",
-        "mcpCommandEmpty": "Enter the MCP server command."
+        "mcpCommandEmpty": "Enter the MCP server command.",
+        "linktorUrlRequired": "Enter the Linktor base URL to enable the integration.",
+        "linktorUrlTooLong": "The Linktor base URL is too long (at most {{max}} characters).",
+        "linktorUrlScheme": "The Linktor base URL must start with http:// or https:// and have a host (e.g. http://host:port/api/v1): {{url}}",
+        "linktorUrlInvalid": "The Linktor base URL is not a valid URL (check for spaces and special characters): {{url}}"
     }
 }

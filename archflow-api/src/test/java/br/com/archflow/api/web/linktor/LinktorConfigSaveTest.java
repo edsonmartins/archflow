@@ -97,6 +97,20 @@ class LinktorConfigSaveTest {
     }
 
     @Test
+    @DisplayName("RCHFLW-282: URL base colada com espaço nas pontas é gravada sem eles")
+    void urlBaseGravadaSemEspacos() throws Exception {
+        ObjectNode body = getConfig();
+        body.put("enabled", true);
+        body.put("apiBaseUrl", " http://localhost:18999/api/v1 ");
+
+        MvcResult r = putConfig(body);
+
+        assertThat(r.getResponse().getStatus()).isEqualTo(200);
+        assertThat(controller.rawSnapshot().apiBaseUrl()).isEqualTo("http://localhost:18999/api/v1");
+        assertThat(getConfig().path("apiBaseUrl").asText()).isEqualTo("http://localhost:18999/api/v1");
+    }
+
+    @Test
     @DisplayName("comando com launcher permitido: salva")
     void comandoPermitido() throws Exception {
         ObjectNode body = getConfig();

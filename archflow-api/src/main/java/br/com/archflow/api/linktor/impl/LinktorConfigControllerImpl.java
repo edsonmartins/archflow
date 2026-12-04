@@ -83,13 +83,17 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
                 throw new IllegalArgumentException(e.getMessage(), e);
             }
         }
-        validarUrlBase(incoming.enabled(), incoming.apiBaseUrl());
+        // Gravada sem os espaços das pontas, a mesma forma que a validação confere: "http://h/api/v1 " (colada
+        // com espaço no fim) passava na validação e era gravada como veio, e o Inbox montava
+        // "http://h/api/v1 /conversations" e mostrava "Illegal character in path…" (RCHFLW-282).
+        String urlBase = incoming.apiBaseUrl() == null ? null : incoming.apiBaseUrl().trim();
+        validarUrlBase(incoming.enabled(), urlBase);
         String tenantId = TenantContext.currentTenantId();
         LinktorConfigDto next = byTenant.compute(tenantId, (k, prev) -> {
             LinktorConfigDto previous = prev != null ? prev : initial;
             return new LinktorConfigDto(
                     incoming.enabled(),
-                    incoming.apiBaseUrl(),
+                    urlBase,
                     preserveIfMasked(incoming.apiKey(),      previous.apiKey()),
                     preserveIfMasked(incoming.accessToken(), previous.accessToken()),
                     incoming.mcpCommand(),
