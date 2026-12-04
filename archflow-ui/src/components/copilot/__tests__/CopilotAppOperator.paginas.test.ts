@@ -43,8 +43,8 @@ import { useWorkflowStore } from '../../../stores/workflow-store'
 import ptBR from '../../../i18n/locales/pt-BR.json'
 import en from '../../../i18n/locales/en.json'
 
-const nav = (locale: unknown, key: string) =>
-  key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], locale) as string | undefined
+const nav = (locale: unknown, key: string) => key.split('.')
+  .reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], locale) as string | undefined
 
 const roots: Root[] = []
 const containers: HTMLElement[] = []
@@ -62,7 +62,9 @@ async function mount(element: ReturnType<typeof h>) {
 beforeEach(async () => {
   tools.clear(); contexts.clear(); show.mockReset()
   ;(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true
-  useWorkflowStore.setState({ workflowsStatus: 'loaded', workflows: [], fetchWorkflows: vi.fn(async () => {}) as never })
+  useWorkflowStore.setState({
+    workflowsStatus: 'loaded', workflows: [], fetchWorkflows: vi.fn(async () => {}) as never,
+  })
   await i18n.changeLanguage('pt-BR')
 })
 

@@ -858,7 +858,8 @@ export default function CopilotAppOperator() {
             // A entrada que o modal do Rodar pede: o Copilot rodava com {} e o fluxo que lê ${input} recebia "".
             if (input === undefined && check && readsRunInput(check.data.steps,
                 check.data.connections.map(c => c.condition ?? '').filter(c => c !== ''))) {
-                // É uma pergunta ao usuário, não uma falha: o título "Falha ao executar" contradizia o chat (RCHFLW-295).
+                // É uma pergunta ao usuário, não uma falha: o título "Falha ao executar" contradizia o chat
+                // (RCHFLW-295).
                 notifications.show({ color: 'orange', title: t('copilot.tools.runNeedsInputTitle'),
                     message: t('copilot.tools.runNeedsInput', { name: found?.name ?? workflowId }) })
                 return {
