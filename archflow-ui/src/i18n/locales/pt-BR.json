@@ -692,6 +692,7 @@
                 "userMessageHint": "Vazio: a saída do passo anterior (depois de uma Decisão ou Condição, o JSON da classificação). Use ${<id da Entrada>} para a mensagem original da execução; ${input} é a saída do passo anterior. Sozinha, a referência dá a mensagem (texto, ou o campo message de uma entrada JSON); num texto misto, objeto vai como JSON. Referência sem valor falha o passo.",
                 "temperature": "Temperatura",
                 "maxTokens": "Tokens máx.",
+                "maxTokensInteger": "Use um número inteiro de tokens, sem vírgula — este valor não foi salvo.",
                 "maxIterations": "Iterações máx.",
                 "advanced": "Avançado",
                 "timeoutSec": "Timeout (segundos)",

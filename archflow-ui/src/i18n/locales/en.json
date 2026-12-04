@@ -692,6 +692,7 @@
                 "userMessageHint": "Empty: the previous step's output (after a Decision or Condition, the classification JSON). Use ${<Input node id>} for the run's original message; ${input} is the previous step's output. On its own, the reference yields the message (text, or the message field of a JSON input); in mixed text, objects go as JSON. A reference with no value fails the step.",
                 "temperature": "Temperature",
                 "maxTokens": "Max tokens",
+                "maxTokensInteger": "Use a whole number of tokens, with no decimals — this value was not saved.",
                 "maxIterations": "Max iterations",
                 "advanced": "Advanced",
                 "timeoutSec": "Timeout (seconds)",
