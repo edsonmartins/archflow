@@ -40,6 +40,13 @@ describe('traduzirRecusa', () => {
     expect(traduzirRecusa('sector is required', t)).toBe('serverErrors.sectorRequired')
   })
 
+  it('RCHFLW-277: id do tenant padrão recusado na criação; a suspensão de "default" já tem a frase', () => {
+    expect(traduzirRecusa("tenantId 'default' is reserved for the platform's default tenant", t))
+      .toBe('serverErrors.tenantIdReserved{"id":"default"}')
+    expect(traduzirRecusa("tenantId '__default__' is reserved for the platform's default tenant", t))
+      .toBe('serverErrors.tenantIdReserved{"id":"__default__"}')
+  })
+
   it('o resto segue como veio; sem frase, o fallback', () => {
     expect(traduzirRecusa('disk full', t)).toBe('disk full')
     expect(mensagemTraduzida({}, t, 'falhou')).toBe('falhou')
@@ -48,7 +55,7 @@ describe('traduzirRecusa', () => {
   it('toda chave existe no pt-BR e no en', () => {
     for (const k of ['tenantNotFound', 'defaultNotSuspendable', 'tenantIdRequired', 'tenantSuspended', 'adminOnly',
       'requiresPermission', 'authUnavailable', 'modelDisabled', 'mcpCommandNotAllowed', 'mcpEnvNotAllowed',
-      'mcpCommandEmpty', 'sectorRequired']) {
+      'mcpCommandEmpty', 'sectorRequired', 'tenantIdReserved']) {
       expect((ptBR as any).serverErrors[k], k).toBeTruthy()
       expect((en as any).serverErrors[k], `en ${k}`).toBeTruthy()
     }

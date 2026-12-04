@@ -12,6 +12,9 @@ const REGRAS: { padrao: RegExp; chave: string; campos?: string[] }[] = [
     { padrao: /^tenantId is required$/, chave: 'serverErrors.tenantIdRequired' },
     // Criação de tenant pela API sem Setor (RCHFLW-274): a tela já exige, mas a recusa do servidor chega aqui também.
     { padrao: /^sector is required$/, chave: 'serverErrors.sectorRequired' },
+    // Os ids do tenant padrão ('default' e '__default__') não se cadastram (RCHFLW-277).
+    { padrao: /^tenantId '(.+)' is reserved for the platform's default tenant$/, chave: 'serverErrors.tenantIdReserved',
+      campos: ['id'] },
     { padrao: /^Tenant (.+) is suspended$/, chave: 'serverErrors.tenantSuspended', campos: ['id'] },
     { padrao: /^Administration endpoints require the ADMIN role$/, chave: 'serverErrors.adminOnly' },
     // O 503 do login com o banco de usuários fora (JwtAuthenticationFilter).

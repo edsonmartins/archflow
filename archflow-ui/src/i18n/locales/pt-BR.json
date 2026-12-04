@@ -2942,6 +2942,7 @@
         "defaultNotSuspendable": "O tenant padrão ({{id}}) não pode ser suspenso.",
         "tenantIdRequired": "Informe o ID do tenant.",
         "sectorRequired": "Escolha o setor do tenant.",
+        "tenantIdReserved": "O ID {{id}} é reservado ao tenant padrão da plataforma. Escolha outro ID.",
         "tenantSuspended": "O tenant {{id}} está suspenso.",
         "adminOnly": "Só administradores podem fazer isso.",
         "requiresPermission": "Seu papel não tem a permissão {{permission}} para esta ação.",
