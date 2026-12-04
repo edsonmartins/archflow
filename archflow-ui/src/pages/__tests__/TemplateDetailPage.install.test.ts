@@ -22,9 +22,14 @@ const templateApiMock = vi.hoisted(() => ({
 const workflowApiMock = vi.hoisted(() => ({ list: vi.fn() }))
 const listBases = vi.hoisted(() => vi.fn())
 
+// Os resumos traduzidos (templates.catalogo.<id>.summary): viram a descrição do fluxo criado (RCHFLW-300).
+const RESUMOS = vi.hoisted((): Record<string, string> => ({
+  'templates.catalogo.customer-support.summary': 'Busca na base escolhida e responde',
+  'templates.catalogo.sac-basic.summary': 'SAC conversacional',
+}))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (k: string, o?: Record<string, unknown>) => (o?.name ? `${k}[${o.name}]` : k),
+    t: (k: string, o?: Record<string, unknown>) => RESUMOS[k] ?? (o?.name ? `${k}[${o.name}]` : k),
     i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' },
   }),
 }))
@@ -149,6 +154,8 @@ describe('"Usar este modelo" de um template do backend (RCHFLW-204)', () => {
     expect(templateApiMock.install).toHaveBeenCalledWith('customer-support', {
       name: 'templates.detail.copyName[Customer Support with RAG]',
       parameters: { knowledgeBaseId: 'kb-1', responseLanguage: 'en' },
+      // O resumo no idioma da tela, como o nome — não "Customer Support workflow created from template" (RCHFLW-300).
+      description: 'Busca na base escolhida e responde',
     })
     expect(templateApiMock.clone).not.toHaveBeenCalled()
     // O aviso diz que foi o servidor que criou, com os parâmetros — não "clonado".
@@ -219,7 +226,9 @@ describe('"Usar este modelo" de um template local', () => {
     await act(async () => { fireEvent.click(use) })
 
     await waitFor(() => ui.getByTestId('editor'))
-    expect(templateApiMock.clone).toHaveBeenCalledWith('sac-basic', { name: 'templates.detail.copyName[SAC]' })
+    expect(templateApiMock.clone).toHaveBeenCalledWith('sac-basic', {
+      name: 'templates.detail.copyName[SAC]', description: 'SAC conversacional',
+    })
     expect(templateApiMock.install).not.toHaveBeenCalled()
     expect(ui.queryByTestId('template-install-confirm')).toBeNull()
     expect(notifications.show).toHaveBeenCalledWith(expect.objectContaining({

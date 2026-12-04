@@ -185,6 +185,11 @@ describe('templateApi.clone', () => {
     expect(connectionsFromSteps(payload.steps)).toHaveLength(8)
   })
 
+  it('a descrição pedida (o resumo no idioma da tela) vence a do pacote, em inglês (RCHFLW-300)', async () => {
+    await templateApi.clone('sac-basic', { name: 'Agente', description: 'SAC conversacional' })
+    expect(workflowApiMock.create.mock.calls[0][0].metadata.description).toBe('SAC conversacional')
+  })
+
   it('template do backend: a condição da aresta e o type cru sobrevivem', async () => {
     apiMock.get.mockResolvedValue([customerSupport])
     apiMock.post.mockResolvedValue({})

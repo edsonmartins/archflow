@@ -166,7 +166,9 @@ export default function TemplateDetailPage() {
         setError(null);
         try {
             const name = await copyName();
-            const created = await templateApi.clone(template.id, { name });
+            // A descrição do fluxo novo é o resumo do modelo no idioma da tela, como o nome: ia o do pacote, em
+            // inglês, e a lista de fluxos em português o mostrava assim (RCHFLW-300).
+            const created = await templateApi.clone(template.id, { name, description: textos.resumo });
             opened(name, created.id, 'templates.detail.createdMsg');
             // O fluxo novo entra na lista que o copiloto e a busca leem (RCHFLW-208).
             useWorkflowStore.getState().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a anterior */ });
@@ -182,7 +184,8 @@ export default function TemplateDetailPage() {
         setInstallError(null);
         try {
             const name = await copyName();
-            const installed = await templateApi.install(template.id, { name, parameters });
+            // Sem a descrição, o servidor gravava "Customer Support workflow created from template" (RCHFLW-300).
+            const installed = await templateApi.install(template.id, { name, parameters, description: textos.resumo });
             setInstallOpen(false);
             // O fluxo novo entra na lista que o copiloto e a busca leem (RCHFLW-208).
             useWorkflowStore.getState().fetchWorkflows({ force: true }).catch(() => { /* a lista segue a anterior */ });

@@ -244,6 +244,30 @@ class TemplateConformanceTest {
     }
 
     /**
+     * RCHFLW-300: o fluxo criado de um template ganhava a descrição do template em inglês ("Customer Support workflow
+     * created from template"), mostrada assim na lista em português. A tela manda a descrição no idioma dela, como já
+     * manda o nome; sem ela (cliente de API), a do template continua.
+     */
+    @Test
+    @DisplayName("POST /install grava a descrição do pedido; sem ela, a do template")
+    void installUsesTheRequestDescription() {
+        InMemoryWorkflowRuntimeStore store = new InMemoryWorkflowRuntimeStore();
+        SpringTemplateController web = new SpringTemplateController(controller, store, new NodeSupport(factory));
+        Map<String, Object> params = Map.of("knowledgeBaseId", "docs-sac", "responseLanguage", "pt");
+
+        String traduzido = (String) web.installTemplate("customer-support",
+                new InstallTemplateRequest("Meu SAC", params, "  Busca na base de conhecimento escolhida.  "))
+                .getBody().get("workflowId");
+        String semDescricao = (String) web.installTemplate("customer-support",
+                new InstallTemplateRequest("Outro SAC", params)).getBody().get("workflowId");
+
+        assertThat(((Map<?, ?>) store.getWorkflow(DefaultTenant.ID, traduzido).get("metadata")).get("description"))
+                .isEqualTo("Busca na base de conhecimento escolhida.");
+        assertThat(((Map<?, ?>) store.getWorkflow(DefaultTenant.ID, semDescricao).get("metadata")).get("description"))
+                .isEqualTo("Customer Support workflow created from template");
+    }
+
+    /**
      * RCHFLW-204: a galeria passou a instalar os templates do backend pelo /install em vez de clonar pelo
      * POST /api/workflows, que grava o CREATE do workflow. Sem o mesmo evento aqui, o fluxo criado pela galeria
      * sumia da trilha de auditoria.
