@@ -172,6 +172,36 @@ describe('fetchWorkflows diz se a lista veio (achado 8)', () => {
     expect(await a).toBe(true)
   })
 
+  // Revisão do retrabalho do RCHFLW-307: o substituído seguia a leitura que estivesse no ar antes de olhar se a lista
+  // já era de uma mais nova que deu certo — e devolvia o desfecho de uma terceira, que começou depois e falhou. O
+  // runWorkflow dizia "não consegui ler a lista" com a lista relida depois do pedido já no store.
+  it('a mais nova já chegou e uma terceira está no ar quando a antiga volta: true, sem esperar a terceira', async () => {
+    const primeira = adiado<unknown[]>()
+    const terceira = adiado<unknown[]>()
+    workflowApiMock.list
+      .mockReturnValueOnce(primeira.promise)
+      .mockResolvedValueOnce([resumo('wf-novo')])
+      .mockReturnValueOnce(terceira.promise)
+
+    // A: a releitura do runWorkflow. B: o Ativar da lista, que a substitui e chega.
+    const a = useWorkflowStore.getState().fetchWorkflows({ force: true, background: true })
+    expect(await useWorkflowStore.getState().fetchWorkflows({ force: true })).toBe(true)
+    // C: uma tela montando, sem nada no ar — começa a sua.
+    const c = useWorkflowStore.getState().fetchWorkflows()
+    let desfechoDeA: boolean | undefined
+    void a.then((v) => { desfechoDeA = v })
+
+    // O GET de A volta com C ainda no ar.
+    primeira.resolver([resumo('wf-de-antes')])
+    await new Promise((r) => setTimeout(r, 0))
+    expect(desfechoDeA).toBe(true)
+
+    terceira.rejeitar(new Error('HTTP 503'))
+    expect(await c).toBe(false)
+    expect(await a).toBe(true)
+    expect(ids()).toEqual(['wf-novo'])
+  })
+
   it('troca de tenant no meio: false (a lista que chegou é do tenant anterior)', async () => {
     const antiga = adiado<unknown[]>()
     workflowApiMock.list.mockReturnValueOnce(antiga.promise).mockResolvedValue([resumo('wf-do-b')])

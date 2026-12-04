@@ -179,8 +179,12 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
             // Substituído (revisão do RCHFLW-307): a resposta deste não vale, e o desfecho é o de quem o substituiu —
             // a que ainda está no ar, ou a que já chegou. O tenant que mudou no meio não tem a lista deste pedido.
             if (generation !== tenantGeneration) return false;
+            // A lista já é de uma leitura mais nova que deu certo: é o contrato (revisão do retrabalho do RCHFLW-307).
+            // Seguindo antes a leitura no ar, o desfecho era o de uma terceira, que começou depois e podia falhar — e o
+            // runWorkflow dizia "não consegui ler a lista" com a lista relida depois do pedido já no store.
+            if (workflowsLoadedSeq > seq) return true;
             if (workflowsFetchInFlight) return workflowsFetchInFlight;
-            return workflowsLoadedSeq > seq;
+            return false;
         })();
         workflowsFetchInFlight = request;
         return request;
