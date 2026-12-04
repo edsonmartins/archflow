@@ -28,6 +28,14 @@ const DEFAULT: LinktorConfig = {
 }
 
 /**
+ * O formulário: a configuração, com o Timeout podendo ficar vazio enquanto se edita. Vazio é o padrão (30), mas
+ * trocá-lo por 30 já no campo não funcionava quando o valor já era 30 (RCHFLW-282): o estado não mudava, o NumberInput
+ * guardava o texto vazio e o campo seguia em branco depois de salvar. O vazio vira 30 só no envio; a resposta do
+ * servidor (30) é então uma mudança de verdade e o campo a mostra.
+ */
+type Formulario = Omit<LinktorConfig, 'timeoutSeconds'> & { timeoutSeconds: number | '' }
+
+/**
  * Como tornar a configuração permanente (RCHFLW-114). O servidor guarda o que se salva nesta tela num mapa em
  * memória por tenant (`LinktorConfigControllerImpl`) e o perde no restart; o que sobrevive são as propriedades
  * do `@Value` do bean `linktorConfigController`. Os nomes das variáveis não são a forma "natural" com `_`
@@ -58,7 +66,7 @@ export default function LinktorConfigPage() {
     // Gravar a configuração (o comando que o servidor executa e o destino da chave) exige o papel ADMIN
     // (QA2 RCHFLW-137).
     const isAdmin = useIsAdmin()
-    const [cfg, setCfg]       = useState<LinktorConfig>(DEFAULT)
+    const [cfg, setCfg]       = useState<Formulario>(DEFAULT)
     const [loading, setL]     = useState(true)
     const [saving, setS]      = useState(false)
     // Sem a configuração atual o formulário fica nos padrões, e salvá-lo mandaria chave e token em branco —
@@ -80,7 +88,8 @@ export default function LinktorConfigPage() {
     const save = async () => {
         setS(true)
         try {
-            const next = await linktorApi.update(cfg)
+            const next = await linktorApi.update({ ...cfg,
+                timeoutSeconds: cfg.timeoutSeconds === '' ? DEFAULT.timeoutSeconds : cfg.timeoutSeconds })
             setCfg({ ...DEFAULT, ...next })
             notifications.show({ color: 'green', title: t('linktor.config.title'),
                 message: t('linktor.config.saved') })
@@ -94,7 +103,8 @@ export default function LinktorConfigPage() {
 
     const installSegments = t('linktor.config.installHint').split(/<code>|<\/code>/)
 
-    const timeoutInvalido = !Number.isFinite(cfg.timeoutSeconds) || cfg.timeoutSeconds < 5 || cfg.timeoutSeconds > 300
+    const timeoutInvalido = cfg.timeoutSeconds !== ''
+        && (!Number.isFinite(cfg.timeoutSeconds) || cfg.timeoutSeconds < 5 || cfg.timeoutSeconds > 300)
 
     return (
         <Stack gap="lg" p="md" data-testid="linktor-config">
@@ -211,10 +221,10 @@ export default function LinktorConfigPage() {
                                     size="sm"
                                     label={t('linktor.config.timeout')}
                                     // Campo apagado virava 0 e o NumberInput o levava a 5 em silêncio; "2" ou "9999"
-                                    // também eram trocados sem aviso (QA8 OB-17). Vazio = padrão (30); fora da faixa,
-                                    // o campo diz e o Salvar espera.
+                                    // também eram trocados sem aviso (QA8 OB-17). Vazio = padrão (30), aplicado no
+                                    // envio (ver Formulario, RCHFLW-282); fora da faixa, o campo diz e o Salvar espera.
                                     value={cfg.timeoutSeconds}
-                                    onChange={v => setCfg({ ...cfg, timeoutSeconds: v === '' ? 30 : Number(v) })}
+                                    onChange={v => setCfg({ ...cfg, timeoutSeconds: v === '' ? '' : Number(v) })}
                                     min={5} max={300} clampBehavior="none" allowDecimal={false}
                                     error={timeoutInvalido ? t('linktor.config.timeoutRange', { min: 5, max: 300 }) : undefined}
                                     data-testid="linktor-timeout"
