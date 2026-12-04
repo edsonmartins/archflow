@@ -111,6 +111,15 @@ let workflowsLoadedSeq = 0;
 let tenantGeneration = 0;
 
 /**
+ * A geração do tenant: muda a cada troca de personificação e a cada logout. Quem espera uma leitura e depois decide
+ * pela lista do store (o runWorkflow do Copilot) a guarda antes e confere depois — trocado o tenant no meio, a lista do
+ * store é a do outro, e um nome resolvido nela executava o fluxo homônimo de lá (revisão do retrabalho do RCHFLW-307).
+ */
+export function workflowsTenantGeneration(): number {
+    return tenantGeneration;
+}
+
+/**
  * Os passos que a lista conta, como o servidor (SpringWorkflowCrudController.toSummary): as anotações do canvas não são
  * passos. O Copilot recebe o stepCount da lista no contexto (RCHFLW-307), e a nota adesiva contada aqui sumia na
  * próxima leitura.
