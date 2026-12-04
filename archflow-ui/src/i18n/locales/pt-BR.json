@@ -2915,6 +2915,7 @@
         "assistant":        { "label": "Assistente",         "description": "Assistente interativo" },
         "llm-chat":         { "label": "LLM Chat",           "description": "Chamada a modelo de linguagem" },
         "llm-streaming":    { "label": "LLM Streaming",      "description": "Executa como o LLM Chat, sem streaming" },
+        "orchestrate":      { "label": "Orquestrar",         "description": "Fluxo multiagente dinâmico" },
         "condition":        { "label": "Condição",           "description": "Ramificação condicional" },
         "parallel":         { "label": "Paralelo",           "description": "Executa ramos em paralelo" },
         "loop":             { "label": "Loop",               "description": "Itera sobre itens" },
