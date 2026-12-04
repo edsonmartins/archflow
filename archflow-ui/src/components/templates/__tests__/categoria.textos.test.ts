@@ -53,6 +53,22 @@ describe('textosDoModelo', () => {
     expect(templateCombinaComBusca(sac, 'customer support agent', t)).toBe(true)
   })
 
+  // RCHFLW-286: o "Customer support triage" entrou no pacote depois da tradução e ficou em inglês na galeria e no
+  // Ctrl+K. Um modelo novo do pacote sem tradução falha aqui, e não na homologação.
+  it('todo modelo do pacote tem nome, resumo e descrição traduzidos', () => {
+    const doPacote = templateApi.listSync()
+    expect(doPacote.map((tpl) => tpl.id)).toContain('support-triage')
+    for (const tpl of doPacote) {
+      for (const campo of ['name', 'summary', 'description']) {
+        const chave = `templates.catalogo.${tpl.id}.${campo}`
+        expect(t(chave, { defaultValue: '' }), `pt-BR ${chave}`).not.toBe('')
+        expect(tEn(chave, { defaultValue: '' }), `en ${chave}`).not.toBe('')
+      }
+    }
+    expect(textosDoModelo(doPacote.find((tpl) => tpl.id === 'support-triage')!, t).nome)
+      .toBe('Triagem de suporte ao cliente')
+  })
+
   it('pt-BR e en têm os mesmos modelos traduzidos', () => {
     const catalogo = (d: unknown) => (d as { templates: { catalogo: Record<string, Record<string, string>> } })
       .templates.catalogo
