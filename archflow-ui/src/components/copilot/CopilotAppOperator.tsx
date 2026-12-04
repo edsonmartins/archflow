@@ -62,8 +62,10 @@ const ROUTES: Record<string, string> = {
 /**
  * O nome de cada página no menu, nos dois idiomas, para o agente casar o que o usuário diz ("Fluxos", "Agent lab",
  * "Voz") com a chave. Sem isso ele respondia que "Voz" não existia e listava nomes que não são os do menu.
+ * Cada nome é o do item do menu (PAGE_NAV_KEYS) em pt-BR e em en — um teste confere com os dois locales: o menu passou
+ * a dizer "Fluxo dinâmico" e este mapa seguiu com "Workflow Dinâmico", que o agente repetia (RCHFLW-300).
  */
-const PAGE_MENU_NAMES: Record<string, string> = {
+export const PAGE_MENU_NAMES: Record<string, string> = {
     dashboard: 'Início / Home',
     workflows: 'Fluxos / Workflows',
     editor: 'Editor',
@@ -72,11 +74,43 @@ const PAGE_MENU_NAMES: Record<string, string> = {
     approvals: 'Aprovações / Approvals',
     templates: 'Modelos / Templates',
     knowledge: 'Conhecimento / Knowledge',
-    'dynamic-workflow': 'Workflow Dinâmico / Dynamic workflow',
+    'dynamic-workflow': 'Fluxo dinâmico / Dynamic Workflow',
     'agent-lab': 'Agent lab',
     voice: 'Voz / Voice',
     'ag-ui': 'AG-UI Runner',
     copilot: 'Copilot',
+}
+
+/**
+ * A chave do i18n do item do menu (AppLayout) de cada página. O chat e o toast do navigateTo mostram o nome do menu no
+ * idioma da interface: o chat mostrava a chave crua («executions», «dynamic-workflow») e o toast, os dois idiomas
+ * juntos («Execuções / Executions») — RCHFLW-275, RCHFLW-300.
+ */
+export const PAGE_NAV_KEYS: Record<string, string> = {
+    dashboard: 'nav.dashboard',
+    workflows: 'nav.workflows',
+    editor: 'nav.editor',
+    executions: 'nav.executions',
+    conversations: 'nav.conversations',
+    approvals: 'nav.approvals',
+    templates: 'nav.templates',
+    knowledge: 'nav.knowledge',
+    'dynamic-workflow': 'nav.dynamicFlow',
+    'agent-lab': 'nav.agentLab',
+    voice: 'nav.voice',
+    'ag-ui': 'nav.aguiRunner',
+    copilot: 'nav.copilot',
+}
+
+/**
+ * O nome do menu da página que o agente pediu — pela chave ou pela rota, que o navigateTo também aceita. Página que
+ * não existe fica como veio: o navigateTo a recusa.
+ */
+export function pageMenuLabel(page: string, t: (key: string) => string): string {
+    const key = Object.prototype.hasOwnProperty.call(PAGE_NAV_KEYS, page)
+        ? page
+        : Object.keys(ROUTES).find(k => ROUTES[k] === page)
+    return key && PAGE_NAV_KEYS[key] ? t(PAGE_NAV_KEYS[key]) : page
 }
 
 /** O fluxo que o agente quis dizer: o id exato, o id sem o prefixo "wf-" (QA8 CP-08) ou o nome. */
@@ -120,7 +154,9 @@ export function NavigationInChat({ args }: { args: Partial<NavigateToParams> }) 
     const { t } = useTranslation()
     const page = typeof args?.page === 'string' ? args.page.trim() : ''
     if (!page) return null
-    return <div data-testid="copilot-navigation-message">{t('copilot.tools.opening', { page })}</div>
+    return <div data-testid="copilot-navigation-message">
+        {t('copilot.tools.opening', { page: pageMenuLabel(page, t) })}
+    </div>
 }
 
 export function RunInChat({ args }: { args: Partial<RunWorkflowParams> }) {
@@ -744,7 +780,8 @@ export default function CopilotAppOperator() {
                 notifications.show({ color: 'red', message: t('copilot.tools.unknownPage', { page }) })
                 return { ok: false, error: `unknown page: ${page}. The pages are: ${Object.keys(ROUTES).join(', ')}` }
             }
-            notifications.show({ message: t('copilot.tools.opening', { page: PAGE_MENU_NAMES[page] ?? page }) })
+            // O nome é o do menu, no idioma da interface (RCHFLW-275, RCHFLW-300).
+            notifications.show({ message: t('copilot.tools.opening', { page: pageMenuLabel(page, t) }) })
             navigate(path)
             // A troca pode ser segurada pelo aviso de alterações não salvas do editor (QA8 CP-07): o chat dizia "abri a
             // página" com o usuário ainda no editor. Só conta como aberta se a rota mudou.
