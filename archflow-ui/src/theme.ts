@@ -1,4 +1,5 @@
 import { createTheme, MantineColorsTuple } from '@mantine/core'
+import { overlayQueNaoFechaAoAbrir } from './lib/cliqueForaDoDialogo'
 
 // Single brand blue: shade 6 (#2563EB) matches the CSS token `--blue`
 // (App.css), the admin logo and the `agent` node-category color, so the
@@ -36,8 +37,13 @@ export const theme = createTheme({
     Badge:  { defaultProps: { radius: 'sm' } },
     Alert:  { defaultProps: { radius: 'md' } },
     Tabs:   { classNames: { list: 'af-tabs-list', tab: 'af-tab' } },
+    // O clique no fundo não fecha o diálogo que acabou de abrir (RCHFLW-270): o 2º clique de um duplo clique no
+    // botão que o abre caía no overlay e o fechava. Vale para todo Modal e para os do @mantine/modals.
     Modal:  {
-      defaultProps: { radius: 'lg', overlayProps: { backgroundOpacity: 0.45, blur: 3 } },
+      defaultProps: {
+        radius: 'lg',
+        overlayProps: { backgroundOpacity: 0.45, blur: 3, ...overlayQueNaoFechaAoAbrir },
+      },
     },
     ThemeIcon: { defaultProps: { radius: 'md' } },
   },
