@@ -342,8 +342,8 @@
         },
         "title": "Fluxos",
         "subtitle": "Projete e gerencie seus fluxos de IA",
-        "newWorkflow": "Novo Fluxo",
-        "createWorkflow": "Criar Fluxo",
+        "newWorkflow": "Novo fluxo",
+        "createWorkflow": "Criar fluxo",
         "browseTemplates": "Ver templates",
         "createModal": {
             "title": "Criar fluxo",
@@ -2238,7 +2238,7 @@
         }
     },
     "agui": {
-        "title": "Runner AG-UI",
+        "title": "AG-UI Runner",
         "subtitle": "Execute um fluxo pelo protocolo AG-UI e acompanhe a sequência de eventos.",
         "requestTitle": "Executar",
         "requestHint": "Fluxo a disparar pelo endpoint AG-UI",
