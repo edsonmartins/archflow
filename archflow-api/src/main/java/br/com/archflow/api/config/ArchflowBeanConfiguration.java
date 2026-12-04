@@ -1223,9 +1223,15 @@ public class ArchflowBeanConfiguration {
         // deployments are free to override this bean entirely.
         java.util.Map<String, java.util.function.Supplier<br.com.archflow.langchain4j.mcp.McpClient>> registry =
                 new java.util.LinkedHashMap<>();
-        registry.put(
+        java.util.Map<String, java.util.function.Function<String, br.com.archflow.langchain4j.mcp.McpClient>>
+                porTenant = new java.util.LinkedHashMap<>();
+        // O Linktor é por tenant: o processo sobe com o comando e a chave que o tenant salvou em /admin/linktor. Num
+        // registro de client único o cache era só pelo nome, e o processo do primeiro tenant atendia os outros, com a
+        // chave dele (RCHFLW-267). O tenant da chave do cache é o da requisição (TenantContext), o mesmo que o
+        // clientSupplier lê, na mesma thread.
+        porTenant.put(
                 br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME,
-                () -> {
+                tenant -> {
                     var supplier = linktorConfigController.clientSupplier();
                     var client = supplier.get();
                     if (client == null) {
@@ -1234,8 +1240,6 @@ public class ArchflowBeanConfiguration {
                     }
                     return client;
                 });
-        java.util.Map<String, java.util.function.Function<String, br.com.archflow.langchain4j.mcp.McpClient>>
-                porTenant = new java.util.LinkedHashMap<>();
         registrarServidoresDoHost(registry, porTenant, mcpAgentHost.getIfAvailable());
         // Desativado em /admin/linktor, o Linktor sai da lista, com a mesma regra do seletor do editor
         // (workflowConfigControllerImpl), lida a cada pedido (RCHFLW-194).
@@ -1244,8 +1248,13 @@ public class ArchflowBeanConfiguration {
                     var cfg = linktorConfigController.get();
                     return cfg.enabled() && cfg.mcpCommand() != null && !cfg.mcpCommand().isBlank();
                 });
-        return new br.com.archflow.api.mcp.impl.McpInspectionControllerImpl(
+        var inspecao = new br.com.archflow.api.mcp.impl.McpInspectionControllerImpl(
                 registry, porTenant, TenantContext::currentTenantId, disponivel);
+        // Salvo em /admin/linktor com outra chave ou outro comando, o processo em cache daquele tenant é descartado; o
+        // próximo sobe com a configuração nova.
+        linktorConfigController.aoMudarConfiguracao(tenant -> inspecao.esquecer(
+                br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME, tenant));
+        return inspecao;
     }
 
     /**
@@ -1285,7 +1294,8 @@ public class ArchflowBeanConfiguration {
             return;
         }
         configurado.servers().forEach((ref, server) -> {
-            if (registry.containsKey(ref)) {
+            // As integrações embutidas podem estar em qualquer dos dois registros (o Linktor é por tenant).
+            if (registry.containsKey(ref) || porTenant.containsKey(ref)) {
                 log.warn("Inspeção MCP: o servidor '{}' de archflow.mcp.servers tem o nome de uma "
                         + "integração já registrada e não aparece na tela de inspeção", ref);
                 return;

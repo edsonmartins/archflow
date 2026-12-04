@@ -8,8 +8,12 @@ import br.com.archflow.langchain4j.mcp.client.StdioMcpClient;
 import br.com.archflow.langchain4j.mcp.transport.McpCommandPolicy;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -34,6 +38,7 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
 
     private final LinktorConfigDto initial;
     private final Map<String, LinktorConfigDto> byTenant = new ConcurrentHashMap<>();
+    private final List<Consumer<String>> ouvintes = new CopyOnWriteArrayList<>();
 
     public LinktorConfigControllerImpl(LinktorConfigDto initial) {
         this.initial = initial;
@@ -89,8 +94,10 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
         String urlBase = incoming.apiBaseUrl() == null ? null : incoming.apiBaseUrl().trim();
         validarUrlBase(incoming.enabled(), urlBase);
         String tenantId = TenantContext.currentTenantId();
+        LinktorConfigDto[] anterior = new LinktorConfigDto[1];
         LinktorConfigDto next = byTenant.compute(tenantId, (k, prev) -> {
             LinktorConfigDto previous = prev != null ? prev : initial;
+            anterior[0] = previous;
             String apiKey      = preserveIfMasked(incoming.apiKey(),      previous.apiKey());
             String accessToken = preserveIfMasked(incoming.accessToken(), previous.accessToken());
             return new LinktorConfigDto(
@@ -101,7 +108,16 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
                     incoming.mcpCommand(),
                     incoming.timeoutSeconds());
         });
+        // Fora do compute: o ouvinte (a inspeção MCP) fecha o processo antigo, e isso não roda com o mapa travado.
+        if (!next.equals(anterior[0])) {
+            ouvintes.forEach(ouvinte -> ouvinte.accept(tenantId));
+        }
         return next.withMaskedSecrets();
+    }
+
+    @Override
+    public void aoMudarConfiguracao(Consumer<String> ouvinte) {
+        ouvintes.add(Objects.requireNonNull(ouvinte, "ouvinte"));
     }
 
     @Override

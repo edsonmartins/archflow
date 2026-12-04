@@ -39,6 +39,11 @@ import java.util.function.Supplier;
  * cache passa a ser por {@code (servidor, tenant)}. Inspecionar sem tenant mostraria o catálogo do
  * tenant padrão — o {@code WorkflowMcpServer} responde por ele quando o header falta —, e não o que
  * um nó 'mcp-agent' do tenant de quem olha recebe na execução (RCHFLW-100).</p>
+ *
+ * <p>O Linktor também entra por tenant: o processo dele sobe com o comando e a chave que o tenant salvou em
+ * /admin/linktor. Cacheado só pelo nome, o processo subido para o primeiro tenant atendia todos os outros, com a
+ * chave dele (RCHFLW-267, que levou a inspeção ao DESIGNER pela rota do editor). {@link #esquecer} descarta o client
+ * de um tenant quando a configuração dele muda.</p>
  */
 public class McpInspectionControllerImpl implements McpInspectionController {
 
@@ -55,7 +60,7 @@ public class McpInspectionControllerImpl implements McpInspectionController {
     }
 
     /**
-     * @param suppliers servidores de client único (o Linktor)
+     * @param suppliers servidores de client único, o mesmo para todos os tenants
      * @param porTenant servidores cujo client é criado para um tenant; um nome que também esteja em
      *                  {@code suppliers} é recusado, porque a tela não teria como dizer qual dos dois
      *                  mostra
@@ -105,13 +110,11 @@ public class McpInspectionControllerImpl implements McpInspectionController {
     @Override
     public McpServerIntrospectionDto introspect(String serverName) {
         Supplier<McpClient> supplier = suppliers.get(serverName);
-        String chave = serverName;
+        String tenant = tenantDaRequisicao.get();
+        String chave = chave(serverName, tenant);
         Function<String, McpClient> fabrica = porTenant.get(serverName);
         if (fabrica != null) {
-            String tenant = tenantDaRequisicao.get();
             supplier = () -> fabrica.apply(tenant);
-            // '\n' não aparece num ref de propriedade, então a chave não colide entre servidores.
-            chave = serverName + "\n" + (tenant == null ? "" : tenant);
         }
         if (supplier == null || !ligado(serverName)) {
             return new McpServerIntrospectionDto(
@@ -158,6 +161,32 @@ public class McpInspectionControllerImpl implements McpInspectionController {
 
         return new McpServerIntrospectionDto(
                 serverName, client.isConnected(), tools, prompts, resources, erro);
+    }
+
+    /** A chave do cache: o nome, e para os servidores por tenant também o tenant. */
+    private String chave(String serverName, String tenant) {
+        if (!porTenant.containsKey(serverName)) {
+            return serverName;
+        }
+        // '\n' não aparece num ref de propriedade, então a chave não colide entre servidores.
+        return serverName + "\n" + (tenant == null ? "" : tenant);
+    }
+
+    /**
+     * Fecha e tira do cache o client de {@code serverName} para {@code tenant}; a próxima inspeção cria outro. Para
+     * quando a configuração daquele tenant muda — o Linktor salvo em /admin/linktor com outra chave ou outro comando:
+     * o processo em cache foi subido com os antigos e seguiria respondendo com eles (RCHFLW-267). Fechar importa: é um
+     * processo filho com a chave antiga no ambiente, e o {@link #shutdown()} só fecha o que continua no cache.
+     */
+    public void esquecer(String serverName, String tenant) {
+        McpClient antigo = cache.remove(chave(serverName, tenant));
+        if (antigo != null) {
+            try {
+                antigo.close();
+            } catch (Exception e) {
+                log.warn("Failed to close MCP client {}: {}", serverName, e.getMessage());
+            }
+        }
     }
 
     /** A mensagem da falha de verdade, sem o invólucro do future. */
