@@ -12,7 +12,8 @@ import { MantineProvider } from '@mantine/core'
 import { fireEvent, waitFor, within } from '@testing-library/dom'
 import type { AgUiEvent } from '../../services/agui-client'
 
-const stopMock = vi.hoisted(() => vi.fn(async (): Promise<'stopped' | 'byDisconnect' | 'failed'> => 'stopped'))
+const stopMock = vi.hoisted(() => vi.fn(async (): Promise<'stopped' | 'finished' | 'byDisconnect' | 'failed'> =>
+  'stopped'))
 const runMock = vi.hoisted(() => vi.fn((_id: string, _input: unknown, _onEvent: (ev: AgUiEvent) => void) => stopMock))
 
 vi.mock('react-i18next', () => ({
@@ -108,6 +109,17 @@ describe('AgUiRunnerPage — Parar', () => {
     await waitFor(() => expect(within(container).getByTestId('agui-stop-by-disconnect').textContent)
       .toBe('agui.stopByDisconnect'))
     expect(within(container).queryByTestId('agui-stop-error')).toBeNull()
+  })
+
+  // RCHFLW-279: o run terminou antes de o cancelamento sair; o RUN_FINISHED não chega ao log, e "parada" seria falso.
+  it('execução já terminada quando o Parar chegou → diz que nada foi cancelado, não "parada"', async () => {
+    stopMock.mockResolvedValueOnce('finished')
+    await runWith(null)
+
+    await act(async () => { fireEvent.click(within(container).getByTestId('agui-stop')) })
+
+    await waitFor(() => expect(within(container).getByTestId('agui-stop-too-late').textContent).toBe('agui.stopTooLate'))
+    expect(within(container).queryByTestId('agui-stopped')).toBeNull()
   })
 })
 

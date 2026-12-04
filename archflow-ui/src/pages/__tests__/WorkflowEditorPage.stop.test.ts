@@ -19,7 +19,8 @@ import type { AgUiEvent } from '../../services/agui-client'
 const workflowApiMock = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }))
 const executionApiMock = vi.hoisted(() => ({ get: vi.fn() }))
 const yamlApiMock = vi.hoisted(() => ({ get: vi.fn(), update: vi.fn() }))
-const stopMock = vi.hoisted(() => vi.fn(async (): Promise<'stopped' | 'byDisconnect' | 'failed'> => 'stopped'))
+const stopMock = vi.hoisted(() => vi.fn(async (): Promise<'stopped' | 'finished' | 'byDisconnect' | 'failed'> =>
+  'stopped'))
 const runMock = vi.hoisted(() => vi.fn((_id: string, _input: unknown, _onEvent: (ev: AgUiEvent) => void) => stopMock))
 
 vi.mock('react-i18next', () => ({
@@ -165,5 +166,19 @@ describe('WorkflowEditor — Parar', () => {
     await waitFor(() => expect(vi.mocked(notifications.show).mock.calls.map(c => c[0]).at(-1))
       .toMatchObject({ title: 'editor.notif.execStopping', message: 'editor.notif.execStoppingMsg', color: 'yellow' }))
     expect(vi.mocked(notifications.show).mock.calls.some(c => c[0].title === 'editor.notif.execStopError')).toBe(false)
+  })
+
+  // RCHFLW-279: a execução terminou antes de o cancelamento sair (rede lenta, resposta curta) — dizer "cancelada" de
+  // uma execução COMPLETED era o defeito.
+  it('execução já terminada quando o Parar chegou → avisa que nada foi cancelado, nunca "interrompida"', async () => {
+    const { notifications } = await import('@mantine/notifications')
+    stopMock.mockResolvedValueOnce('finished')
+    await startRun()
+
+    await act(async () => { fireEvent.click(within(container).getByTestId('editor-run')) })
+
+    await waitFor(() => expect(vi.mocked(notifications.show).mock.calls.map(c => c[0]).at(-1))
+      .toMatchObject({ title: 'editor.notif.execStopTooLate', message: 'editor.notif.execStopTooLateMsg' }))
+    expect(vi.mocked(notifications.show).mock.calls.some(c => c[0].title === 'editor.notif.execStopped')).toBe(false)
   })
 })

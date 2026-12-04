@@ -138,6 +138,7 @@ describe('runAgUiWorkflow — Parar cancela no servidor', () => {
         await expect(parar()).resolves.toBe('byDisconnect')
     })
 
+    // 'finished', não 'stopped' (RCHFLW-279): nada foi cancelado, a execução tinha terminado.
     it('run já terminado não é cancelado', async () => {
         const fetchMock = rede([
             { type: 'RUN_STARTED', runId: 'exec-1' },
@@ -147,8 +148,37 @@ describe('runAgUiWorkflow — Parar cancela no servidor', () => {
         const parar = runAgUiWorkflow('wf-1', {}, (e) => eventos.push(e))
         await vi.waitFor(() => expect(eventos.map((e) => e.type)).toContain('RUN_FINISHED'))
 
-        await expect(parar()).resolves.toBe('stopped')
+        await expect(parar()).resolves.toBe('finished')
         expect(cancelamentos(fetchMock)).toHaveLength(0)
+    })
+
+    // RCHFLW-279: com ~4 s de latência o Parar vem antes do RUN_STARTED, e numa resposta curta o RUN_FINISHED chega no
+    // mesmo pedaço do stream, durante a espera pelo id. Antes o Parar devolvia 'stopped' e a tela dizia "A execução foi
+    // cancelada" de uma execução COMPLETED, sem nenhum POST /cancel.
+    it('RCHFLW-279: RUN_STARTED e RUN_FINISHED chegam juntos durante a espera do Parar → finished, sem cancelar', async () => {
+        const quadros = [
+            { type: 'RUN_STARTED', runId: 'exec-1' },
+            { type: 'RUN_FINISHED', runId: 'exec-1', result: { status: 'COMPLETED' } },
+        ].map((f) => `data: ${JSON.stringify(f)}\n\n`).join('')
+        const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+            if (String(url).startsWith('/ag-ui/workflows/')) {
+                const body = new ReadableStream<Uint8Array>({
+                    start(controller) {
+                        controller.enqueue(encoder.encode(quadros))
+                        init?.signal?.addEventListener('abort', () => controller.close())
+                    },
+                })
+                return new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
+            }
+            return new Response(JSON.stringify({ id: 'exec-1', status: 'CANCELLED' }), { status: 200 })
+        })
+        vi.stubGlobal('fetch', fetchMock)
+        const eventos: AgUiEvent[] = []
+        const parar = runAgUiWorkflow('wf-1', {}, (e) => eventos.push(e))
+
+        await expect(parar()).resolves.toBe('finished')
+        expect(cancelamentos(fetchMock)).toHaveLength(0)
+        expect(eventos).toEqual([])
     })
 
     it('QA8 ED-06: Parar antes do RUN_STARTED espera o id e cancela por ele, sem repassar o evento à tela', async () => {

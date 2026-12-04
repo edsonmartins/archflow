@@ -822,8 +822,11 @@ export function WorkflowEditor() {
         // O "interrompida" só sai quando o servidor aceitou; se recusou, a execução pode seguir
         // rodando, e dizer "cancelada" seria repetir o defeito. Recusa por permissão (403) não é
         // isso: a desconexão cancela, só um pouco depois (ver StopOutcome no agui-client).
+        // Terminou antes de o cancelamento sair (RCHFLW-279): nada foi cancelado, e "cancelada" seria mentira.
         notifications.show(desfecho === 'failed'
           ? { title: t('editor.notif.execStopError'), message: t('editor.notif.execStopErrorMsg'), color: 'red' }
+          : desfecho === 'finished'
+            ? { title: t('editor.notif.execStopTooLate'), message: t('editor.notif.execStopTooLateMsg'), color: 'blue' }
           : desfecho === 'unconfirmed'
             ? { title: t('editor.notif.execStopUnconfirmed'), message: t('editor.notif.execStopUnconfirmedMsg'),
                 color: 'orange' }

@@ -23,7 +23,11 @@ export interface AgUiRunInput {
 
 /**
  * Desfecho do Parar:
- * - `stopped`: não havia o que cancelar, ou o servidor aceitou o cancelamento;
+ * - `stopped`: o servidor aceitou o cancelamento;
+ * - `finished`: o run já tinha terminado (RUN_FINISHED ou RUN_ERROR) quando o cancelamento ia sair — nada foi
+ *   cancelado. Era `stopped`, e a tela dizia "A execução foi cancelada" de uma execução COMPLETED (RCHFLW-279): com a
+ *   rede lenta o Parar vem antes do RUN_STARTED, o RUN_FINISHED chega junto dele durante a espera pelo id e, como a
+ *   tela já saiu do "executando", ele não é repassado — quem chamou precisa dizer que a execução já tinha terminado;
  * - `byDisconnect`: o servidor recusou por permissão (403). Executar pede `workflow:execute`, mas o
  *   `POST /api/executions/{id}/cancel` pede `execution:manage`, que só o ADMIN tem — DESIGNER e
  *   EXECUTOR caem aqui a cada Parar. A execução para mesmo assim: o stream já foi fechado e o
@@ -34,7 +38,7 @@ export interface AgUiRunInput {
  * - `unconfirmed`: o Parar veio antes do RUN_STARTED e o id da execução não chegou a tempo (QA8 ED-06). Só fechar
  *   a conexão não garante nada — com a rede lenta a execução seguiu até o fim e a tela dizia "cancelada".
  */
-export type StopOutcome = 'stopped' | 'byDisconnect' | 'failed' | 'unconfirmed'
+export type StopOutcome = 'stopped' | 'finished' | 'byDisconnect' | 'failed' | 'unconfirmed'
 
 /**
  * Para o run: fecha o stream e, se o RUN_STARTED já trouxe o id da execução e o run ainda não
@@ -147,7 +151,7 @@ export function runAgUiWorkflow(
             })
         }
         controller.abort()
-        if (terminado) return 'stopped'
+        if (terminado) return 'finished'
         if (!runId) return 'unconfirmed'
         const id = runId
         terminado = true

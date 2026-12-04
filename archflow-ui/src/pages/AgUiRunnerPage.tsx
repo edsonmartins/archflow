@@ -178,6 +178,12 @@ export default function AgUiRunnerPage() {
                             {t('agui.stopByDisconnect')}
                         </Text>
                     )}
+                    {/* Terminou antes de o cancelamento sair: o evento final não chega ao log (RCHFLW-279). */}
+                    {stopOutcome === 'finished' && (
+                        <Text size="sm" c="dimmed" role="status" data-testid="agui-stop-too-late">
+                            {t('agui.stopTooLate')}
+                        </Text>
+                    )}
                     <Group justify="space-between" align="center" gap="sm" wrap="wrap">
                         <Text size="xs" c="dimmed" data-testid="agui-input-hint">{inputHint}</Text>
                         {/* Parar ao lado do Executar, não no lugar dele (QA8): com o ternário, o segundo clique de
