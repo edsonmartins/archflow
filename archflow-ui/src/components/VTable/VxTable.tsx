@@ -34,6 +34,12 @@ export interface VxColumn {
     espelho?: (registro: Registro, indice: number) => ReactNode
     /** Preenchido pela `colunaAcoes`: no espelho, cada ação vira um <button>. */
     acoes?: { nome: string; rotulo: string; mostrar?: (registro: Registro) => boolean }[]
+    /**
+     * O texto inteiro da célula, num tooltip ao passar o mouse — para a célula desenhada à mão (`customLayout`), que a
+     * VTable corta com "…" sem o tooltip de texto cortado: ele só vale para o texto que ela mesma desenha. Sem texto
+     * (undefined ou vazio), nada aparece (RCHFLW-273).
+     */
+    dica?: (registro: Registro) => string | undefined
     [opcaoDaVTable: string]: unknown
 }
 
@@ -76,11 +82,19 @@ function paraVTable(coluna: VxColumn): ColunaDaVTable {
     const c: Record<string, unknown> = { ...coluna, title: coluna.title.toUpperCase() }
     delete c.espelho
     delete c.acoes
+    delete c.dica
     return c as ColunaDaVTable
 }
 
 const textoDaCelula = (c: VxColumn, r: Registro) =>
     c.fieldFormat ? c.fieldFormat(r) : r[c.field] === null || r[c.field] === undefined ? '' : String(r[c.field])
+
+/** O texto do tooltip da célula (`dica` da coluna), ou undefined — o cabeçalho (linha 0) não tem. */
+export function dicaDaCelula(colunas: VxColumn[], registros: Registro[], col: number, row: number): string | undefined {
+    const registro = row >= 1 ? registros[row - 1] : undefined
+    const texto = registro === undefined ? undefined : colunas[col]?.dica?.(registro)
+    return texto && texto.trim() ? texto : undefined
+}
 
 /**
  * A tabela do archflow, sobre a VTable (`@visactor/vtable`) — o mesmo padrão do `VxTable` do vendax-delivery e do
@@ -276,6 +290,25 @@ function Canvas<R extends Registro>({
         })
         tabela.on('selected_cell', (args: { col: number; row: number }) => {
             escolhidaRef.current = { col: args.col, row: args.row }
+        })
+        // O texto inteiro da célula cortada que a coluna oferece (`dica`): a mensagem de erro de um documento saía
+        // cortada na linha e só aparecia inteira no aviso, que some (RCHFLW-273). A VTable o esconde sozinha ao sair
+        // da célula, rolar ou clicar.
+        tabela.on('mouseenter_cell', (args: { col: number; row: number }) => {
+            const texto = dicaDaCelula(columnsRef.current, recordsRef.current, args.col, args.row)
+            if (!texto) return
+            try {
+                const t = tabela as unknown as {
+                    getCellRangeRelativeRect(c: { col: number; row: number }): unknown
+                    theme?: { tooltipStyle?: unknown }
+                }
+                tabela.showTooltip(args.col, args.row, {
+                    content: texto,
+                    referencePosition: { rect: t.getCellRangeRelativeRect({ col: args.col, row: args.row }),
+                        placement: 'bottom' },
+                    style: t.theme?.tooltipStyle,
+                } as unknown as Parameters<ListTable['showTooltip']>[2])
+            } catch { /* sem tooltip, a célula segue como estava */ }
         })
         // Enter na célula escolhida pelo teclado aciona a linha, como o clique.
         tabela.on('keydown', (args: { code?: string; key?: string; event?: KeyboardEvent }) => {
