@@ -44,8 +44,14 @@ interface WorkflowState {
     /**
      * `force`: pede de novo mesmo com uma leitura em voo — quem acabou de criar um fluxo no servidor precisa da
      * lista de depois do POST, e a leitura em voo pode ser de antes. Só a resposta do pedido mais recente vale.
+     *
+     * `background`: releitura de uma lista já carregada que não mexe no `loading`/`error` do store inteiro — só a
+     * lista (e a idade dela) muda; a falha deixa tudo como estava. É a do chat do Copilot ao enviar (RCHFLW-307), que
+     * acontece em qualquer página: a Execuções e a Fluxos mostram esse `loading`/`error`, e zerar o erro trocava
+     * "falha ao carregar execuções" por "nenhuma execução". Sem lista carregada, ou com outra leitura em voo que este
+     * pedido substituiria (`force`), é uma leitura comum.
      */
-    fetchWorkflows: (opts?: { force?: boolean }) => Promise<void>;
+    fetchWorkflows: (opts?: { force?: boolean; background?: boolean }) => Promise<void>;
     /**
      * Devolve o desfecho deste fetch. Quem precisa saber se o fluxo carregou (o editor) julga por ele, não por
      * `error`: esse campo é do store inteiro, e um fetchWorkflows que falha em paralelo (a busca global e o
@@ -125,17 +131,21 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
         const seq = ++workflowsRequestSeq;
         // Uma lista já carregada continua valendo enquanto se relê: é a que a tela mostra (RCHFLW-208).
         const keepLoaded = () => get().workflowsStatus === 'loaded';
-        set({ loading: true, error: null, workflowsStatus: keepLoaded() ? 'loaded' : 'loading' });
+        // Substituir uma leitura comum em voo sem desligar o `loading` dela o deixaria ligado para sempre.
+        const quiet = opts?.background === true && keepLoaded() && !workflowsFetchInFlight;
+        if (!quiet) set({ loading: true, error: null, workflowsStatus: keepLoaded() ? 'loaded' : 'loading' });
         const generation = tenantGeneration;
         const current = () => generation === tenantGeneration && seq === workflowsRequestSeq;
         workflowsFetchInFlight = (async () => {
             try {
                 const workflows = await workflowApi.list();
                 if (current()) {
-                    set({ workflows, loading: false, workflowsStatus: 'loaded', workflowsFetchedAt: Date.now() });
+                    set(quiet
+                        ? { workflows, workflowsStatus: 'loaded', workflowsFetchedAt: Date.now() }
+                        : { workflows, loading: false, workflowsStatus: 'loaded', workflowsFetchedAt: Date.now() });
                 }
             } catch (e) {
-                if (current()) {
+                if (current() && !quiet) {
                     set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load workflows',
                         workflowsStatus: keepLoaded() ? 'loaded' : 'failed' });
                 }

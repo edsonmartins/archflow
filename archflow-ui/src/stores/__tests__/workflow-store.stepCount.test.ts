@@ -54,7 +54,8 @@ describe('stepCount da lista segue o documento gravado (RCHFLW-307)', () => {
     expect(useWorkflowStore.getState().workflows.find(w => w.id === 'wf-3')).toMatchObject({ stepCount: 2 })
   })
 
-  it('reler o documento (o Salvar YAML recarrega por fetchWorkflow): a entrada segue o nome e os passos lidos', async () => {
+  // O Salvar YAML grava por outro caminho e recarrega o documento pelo fetchWorkflow.
+  it('reler o documento: a entrada da lista segue o nome e os passos lidos', async () => {
     workflowApiMock.get.mockResolvedValue(documento('wf-1', 'Editado no YAML'))
 
     expect(await useWorkflowStore.getState().fetchWorkflow('wf-1')).toEqual({ ok: true })
@@ -83,5 +84,35 @@ describe('idade da lista (RCHFLW-307)', () => {
     const antes = Date.now()
     await useWorkflowStore.getState().fetchWorkflows({ force: true })
     expect(useWorkflowStore.getState().workflowsFetchedAt).toBeGreaterThanOrEqual(antes)
+  })
+
+  // O chat relê a lista ao enviar, de qualquer página: o `loading`/`error` do store inteiro são o que a Execuções e a
+  // Fluxos mostram. Ligar o loading trocava a tabela vazia por esqueleto; zerar o error apagava "falha ao carregar
+  // execuções" e deixava "nenhuma execução" no lugar.
+  it('releitura de fundo de lista carregada não liga o loading nem mexe no erro do store inteiro', async () => {
+    useWorkflowStore.setState({
+      workflowsStatus: 'loaded', workflowsFetchedAt: 1, loading: false, error: 'Falha ao carregar execuções',
+    })
+    let chegar!: (v: unknown[]) => void
+    workflowApiMock.list.mockReturnValueOnce(new Promise((r) => { chegar = r }))
+
+    const relendo = useWorkflowStore.getState().fetchWorkflows({ background: true })
+    expect(useWorkflowStore.getState()).toMatchObject({ loading: false, error: 'Falha ao carregar execuções' })
+    chegar([resumo('wf-novo', 'Novo', 1)])
+    await relendo
+
+    expect(useWorkflowStore.getState()).toMatchObject({
+      loading: false, error: 'Falha ao carregar execuções', workflowsStatus: 'loaded',
+    })
+    expect(useWorkflowStore.getState().workflows.map(w => w.id)).toEqual(['wf-novo'])
+    expect(useWorkflowStore.getState().workflowsFetchedAt).toBeGreaterThan(1)
+
+    // A falha também é calada: a lista que já havia segue valendo, e o erro de outra ação continua.
+    workflowApiMock.list.mockRejectedValueOnce(new Error('rede'))
+    await useWorkflowStore.getState().fetchWorkflows({ background: true })
+    expect(useWorkflowStore.getState()).toMatchObject({
+      loading: false, error: 'Falha ao carregar execuções', workflowsStatus: 'loaded',
+    })
+    expect(useWorkflowStore.getState().workflows.map(w => w.id)).toEqual(['wf-novo'])
   })
 })

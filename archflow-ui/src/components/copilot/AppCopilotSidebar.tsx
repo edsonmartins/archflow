@@ -86,13 +86,14 @@ const WORKFLOWS_FRESH_MS = 15_000;
 /**
  * Relê a lista de fluxos se a leitura que está no contexto do Copilot não é recente (RCHFLW-307). Sem `force`: uma
  * leitura já em voo serve (é de agora), e duas mensagens seguidas esperam a mesma — não dois GETs, nem uma mensagem
- * passando a outra. A falha não segura a mensagem: ela sai com a lista que já havia, que continua "loaded".
+ * passando a outra. De fundo (`background`): o chat está em toda página, e a releitura não pode ligar o carregando nem
+ * mexer no erro da tela aberta. A falha não segura a mensagem: ela sai com a lista que já havia, que continua "loaded".
  */
 async function refreshStaleWorkflows(): Promise<void> {
     const { workflowsFetchedAt, fetchWorkflows } = useWorkflowStore.getState();
     if (workflowsFetchedAt !== null && Date.now() - workflowsFetchedAt < WORKFLOWS_FRESH_MS) return;
     try {
-        await fetchWorkflows();
+        await fetchWorkflows({ background: true });
     } catch {
         /* a mensagem sai com a lista que já havia */
     }

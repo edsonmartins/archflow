@@ -122,10 +122,10 @@ describe('caixa de mensagem com a lista de fluxos carregando (RCHFLW-284 CP-01)'
 })
 
 /**
- * RCHFLW-307: o modelo decide pela lista de fluxos do contexto, que só era relida quando uma tela pedia (Fluxos, Início,
- * Execuções, F5). Com o chat já aberto, um fluxo criado em outra aba, por outra pessoa ou pela API não estava nela, e o
- * modelo dizia que ele não existia ou rodava outro de nome parecido. O envio relê a lista antes de a mensagem sair,
- * se a leitura que está no contexto não for recente.
+ * RCHFLW-307: o modelo decide pela lista de fluxos do contexto, que só era relida quando uma tela pedia (Fluxos,
+ * Início, Execuções, F5). Com o chat já aberto, um fluxo criado em outra aba, por outra pessoa ou pela API não estava
+ * nela, e o modelo dizia que ele não existia ou rodava outro de nome parecido. O envio relê a lista antes de a
+ * mensagem sair, se a leitura que está no contexto não for recente.
  */
 describe('envio relê a lista de fluxos que ficou velha (RCHFLW-307)', () => {
   const ordem: string[] = []
@@ -149,6 +149,8 @@ describe('envio relê a lista de fluxos que ficou velha (RCHFLW-307)', () => {
 
     const onSubmitMessage = await enviar('rode o fluxo qa10 copilot realmente vazio')
 
+    // De fundo: a releitura não pisca a tela de onde o usuário fala com o chat nem mexe no erro dela.
+    expect(reler).toHaveBeenCalledWith({ background: true })
     expect(reler).toHaveBeenCalledTimes(1)
     expect(onSubmitMessage).toHaveBeenCalledWith('rode o fluxo qa10 copilot realmente vazio')
     expect(ordem).toEqual(['releu', 'enviou'])

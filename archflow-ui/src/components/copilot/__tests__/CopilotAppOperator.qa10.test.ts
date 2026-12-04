@@ -217,9 +217,8 @@ describe('runWorkflow diz qual fluxo resolveu e não troca por um parecido (RCHF
 
   it('pelo nome de um fluxo criado em outra aba: roda esse, e o resultado traz o id e o nome dele', async () => {
     await mountThenLoad()
-    useWorkflowStore.setState({
-      fetchWorkflows: vi.fn(async () => { useWorkflowStore.setState({ workflows: [...FLUXOS, novo] as never }) }) as never,
-    })
+    const reler = vi.fn(async () => { useWorkflowStore.setState({ workflows: [...FLUXOS, novo] as never }) })
+    useWorkflowStore.setState({ fetchWorkflows: reler as never })
     workflowApiMock.get.mockResolvedValue(montado)
     post.mockResolvedValue({ executionId: 'exec-7', status: 'RUNNING' })
 
@@ -269,7 +268,9 @@ describe('runWorkflow diz qual fluxo resolveu e não troca por um parecido (RCHF
   })
 
   it('sem a lista (falhou), o pedido vai como id e o resultado não inventa o nome', async () => {
-    useWorkflowStore.setState({ workflowsStatus: 'failed', workflows: [], fetchWorkflows: vi.fn(async () => {}) as never })
+    useWorkflowStore.setState({
+      workflowsStatus: 'failed', workflows: [], fetchWorkflows: vi.fn(async () => {}) as never,
+    })
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
