@@ -35,6 +35,13 @@ interface WorkflowState {
      */
     executionsStatus: 'idle' | 'loading' | 'loaded' | 'failed';
     /**
+     * A mensagem da falha da lista `executions`, escrita só pelo fetchExecutions — o par do `executionsStatus`. A tela
+     * Execuções mostrava o `error` do store inteiro, que a releitura da lista de fluxos zera: o runWorkflow do Copilot,
+     * relendo com a lista "failed", trocava o alerta "falha ao carregar execuções" por "Nenhuma execução" (revisão do
+     * retrabalho do RCHFLW-307).
+     */
+    executionsError: string | null;
+    /**
      * Quando a lista `workflows` chegou do servidor pela última vez (Date.now()), escrito só pelo fetchWorkflows que
      * deu certo. O chat do Copilot relê a lista de fundo quando abre e quando o usuário começa uma mensagem, se ela
      * não é recente (RCHFLW-307): a lista é o que o modelo recebe no contexto, e só era relida quando uma tela pedia.
@@ -135,6 +142,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     error: null,
     workflowsStatus: 'idle',
     executionsStatus: 'idle',
+    executionsError: null,
     workflowsFetchedAt: null,
 
     fetchWorkflows: async (opts) => {
@@ -292,15 +300,15 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     },
 
     fetchExecutions: async (workflowId, limit) => {
-        set({ loading: true, error: null, executionsStatus: 'loading' });
+        set({ loading: true, error: null, executionsStatus: 'loading', executionsError: null });
         const generation = tenantGeneration;
         try {
             const executions = await executionApi.list({ workflowId, limit });
             if (generation === tenantGeneration) set({ executions, loading: false, executionsStatus: 'loaded' });
         } catch (e) {
             if (generation === tenantGeneration) {
-                set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load executions',
-                    executionsStatus: 'failed' });
+                const message = e instanceof Error ? e.message : 'Failed to load executions';
+                set({ loading: false, error: message, executionsStatus: 'failed', executionsError: message });
             }
         }
     },
@@ -351,7 +359,7 @@ export function onSessionEnded(): void {
     workflowsFetchQuiet = false;
     useWorkflowStore.setState({
         workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle', executionsStatus: 'idle',
-        workflowsFetchedAt: null,
+        executionsError: null, workflowsFetchedAt: null,
     });
 }
 
@@ -361,7 +369,7 @@ export function onTenantChanged(): void {
     workflowsFetchQuiet = false;
     useWorkflowStore.setState({
         workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle', executionsStatus: 'idle',
-        workflowsFetchedAt: null,
+        executionsError: null, workflowsFetchedAt: null,
     });
     useWorkflowStore.getState().fetchWorkflows().catch(() => { /* a página que precisar mostra o erro */ });
 }
