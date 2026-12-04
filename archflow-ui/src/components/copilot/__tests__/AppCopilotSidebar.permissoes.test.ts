@@ -19,6 +19,8 @@ vi.mock('@copilotkit/react-core/v2', () => ({
     return null
   },
   CopilotModalHeader: Object.assign(() => null, { Title: () => null, CloseButton: () => null, DrawerLauncher: () => null }),
+  // A caixa de mensagem que espera a lista de fluxos (RCHFLW-284) leva os estáticos dela.
+  CopilotChatInput: () => null,
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'pt-BR', resolvedLanguage: 'pt-BR' } }),

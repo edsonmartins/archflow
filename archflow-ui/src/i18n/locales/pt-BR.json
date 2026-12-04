@@ -2302,6 +2302,7 @@
         "hint": "Conexão AG-UI direta (sem runtime Node): o backend Java é a fronteira de segurança.",
         "chat": {
             "inputPlaceholder": "Digite uma mensagem...",
+            "waitingWorkflows": "Carregando seus fluxos… envie quando terminar.",
             "startTranscribe": "Transcrever",
             "cancelTranscribe": "Cancelar",
             "finishTranscribe": "Concluir",
