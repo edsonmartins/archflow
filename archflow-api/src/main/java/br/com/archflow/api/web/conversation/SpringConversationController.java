@@ -247,8 +247,7 @@ public class SpringConversationController {
         }
         Optional<SuspendedConversation> state = conversationService.getByToken(request.resumeToken());
         if (state.isPresent() && !belongsToCaller(state.get().getConversationId())) {
-            throw new ConversationController.NotFoundException(
-                    "Conversa não encontrada ou expirada para o token: " + request.resumeToken());
+            throw ConversationController.NotFoundException.formNotAvailable();
         }
         if (authEnabled && state.isPresent() && state.get().getWorkflowExecutionId() != null
                 && !state.get().getWorkflowExecutionId().isBlank()) {

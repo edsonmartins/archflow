@@ -821,6 +821,13 @@ public class ApprovalQueueService {
         // "Rejected at approval gate 'ap': no decision within PT2M (approval timeout)" na UI em pt-BR (RCHFLW-188,
         // item 18) — inglês, o id cru do passo e a duração ISO.
         String gate = nomeDoPortao(title, step);
+        if (TIMEOUT_DECIDER.equals(by) && decided != null && isForm(decided)) {
+            // O nó Formulário vence pelo prazo dele, e ninguém ali "decide" uma aprovação: a frase falava em
+            // "Recusado na aprovação … (prazo da aprovação)", enquanto o cancelamento da conversa dizia "Formulário …
+            // não preenchido" para o mesmo nó (RCHFLW-303).
+            return "Formulário " + gate + " não preenchido: ninguém o enviou em "
+                    + prazoLegivel(effectiveTimeout(decided)) + " (prazo do formulário)";
+        }
         if (TIMEOUT_DECIDER.equals(by)) {
             return "Recusado na aprovação " + gate + ": ninguém decidiu em " + prazoLegivel(effectiveTimeout(decided))
                     + " (prazo da aprovação)";

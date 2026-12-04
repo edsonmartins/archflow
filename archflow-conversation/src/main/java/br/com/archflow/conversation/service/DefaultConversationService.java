@@ -221,6 +221,11 @@ public class DefaultConversationService implements ConversationService {
     }
 
     @Override
+    public List<SuspendedConversation> getWaitingConversations() {
+        return conversationManager.getWaitingConversations();
+    }
+
+    @Override
     public int cleanupExpired() {
         return conversationManager.cleanupExpired();
     }
