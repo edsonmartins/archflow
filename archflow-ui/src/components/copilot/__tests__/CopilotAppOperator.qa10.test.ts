@@ -204,6 +204,98 @@ describe('runWorkflow não recusa pela lista velha (revisão do RCHFLW-284)', ()
   })
 })
 
+/**
+ * RCHFLW-307: pedido "qa10 copilot realmente vazio" (criado em outra aba, fora da lista do contexto), o modelo rodou
+ * wf-6f80e46b ("qa10-g7a-copilot-CP2-vazio") e disse que era o pedido — o resultado só trazia o executionId, e o modelo
+ * o atribuía ao nome que o usuário disse. O resultado diz qual fluxo a ferramenta resolveu; a descrição manda chamar
+ * com o nome mesmo fora da lista, em vez de escolher um parecido ou dizer que não existe.
+ */
+describe('runWorkflow diz qual fluxo resolveu e não troca por um parecido (RCHFLW-307)', () => {
+  const novo = { id: 'wf-79304824', name: 'qa10 copilot realmente vazio', stepCount: 0 }
+  /** Montado e salvo depois de criado: o documento tem passo, e não lê a entrada. */
+  const montado = { ...entradaSaida, id: 'wf-79304824', steps: [entradaSaida.steps[1]] }
+
+  it('pelo nome de um fluxo criado em outra aba: roda esse, e o resultado traz o id e o nome dele', async () => {
+    await mountThenLoad()
+    useWorkflowStore.setState({
+      fetchWorkflows: vi.fn(async () => { useWorkflowStore.setState({ workflows: [...FLUXOS, novo] as never }) }) as never,
+    })
+    workflowApiMock.get.mockResolvedValue(montado)
+    post.mockResolvedValue({ executionId: 'exec-7', status: 'RUNNING' })
+
+    expect(await run({ workflowId: 'qa10 copilot realmente vazio' })).toEqual({
+      ok: true, workflowId: 'wf-79304824', workflowName: 'qa10 copilot realmente vazio',
+      executionId: 'exec-7', status: 'RUNNING',
+    })
+  })
+
+  it('o modelo passou o id do parecido: a recusa diz o nome real do fluxo, não o pedido', async () => {
+    await mountThenLoad()
+    workflowApiMock.get.mockResolvedValue({ ...entradaSaida, id: 'wf-5e1f0a11', steps: [] })
+
+    expect(await run({ workflowId: 'wf-5e1f0a11' })).toMatchObject({
+      ok: false, workflowId: 'wf-5e1f0a11', workflowName: 'qa10-g7a-copilot-CP2-vazio',
+    })
+  })
+
+  it('entrada pedida, execução impedida e erro da API também dizem qual fluxo era', async () => {
+    await mountThenLoad()
+    const esperado = { ok: false, workflowId: 'wf-a9ad2c93', workflowName: 'qa10-g7a-copilot-entrada-saida' }
+
+    workflowApiMock.get.mockResolvedValue(entradaSaida)
+    expect(await run({ workflowId: 'a9ad2c93' })).toMatchObject(esperado)
+
+    workflowApiMock.get.mockResolvedValue({ ...entradaSaida, steps: [
+      { id: 'cond', type: 'condition', componentId: 'condition', label: 'Confere', configuration: {}, connections: [] },
+    ] })
+    expect(await run({ workflowId: 'wf-a9ad2c93', input: 'oi' })).toMatchObject(esperado)
+
+    workflowApiMock.get.mockResolvedValue(entradaSaida)
+    post.mockRejectedValue(new ApiError(500, 'boom'))
+    expect(await run({ workflowId: 'wf-a9ad2c93', input: 'oi' })).toMatchObject(esperado)
+  })
+
+  it('nem a lista relida tem o nome: a recusa não manda escolher outro da lista', async () => {
+    await mountThenLoad()
+
+    const r = await run({ workflowId: 'qa10 copilot realmente vazio' }) as Record<string, unknown>
+
+    expect(r.ok).toBe(false)
+    expect(r.error).toContain('there is no workflow "qa10 copilot realmente vazio"')
+    expect(r.error).not.toContain('use an id from the context')
+    expect(r.error).toContain('similar name')
+    expect(r).not.toHaveProperty('workflowName')
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('sem a lista (falhou), o pedido vai como id e o resultado não inventa o nome', async () => {
+    useWorkflowStore.setState({ workflowsStatus: 'failed', workflows: [], fetchWorkflows: vi.fn(async () => {}) as never })
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => { root!.render(h(MemoryRouter, { initialEntries: ['/workflows'] }, h(CopilotAppOperator))) })
+    workflowApiMock.get.mockResolvedValue(montado)
+    post.mockResolvedValue({ executionId: 'exec-8', status: 'RUNNING' })
+
+    const r = await run({ workflowId: 'wf-79304824' })
+
+    expect(r).toMatchObject({ ok: true, workflowId: 'wf-79304824', executionId: 'exec-8' })
+    expect(r).not.toHaveProperty('workflowName')
+  })
+
+  it('a descrição manda chamar com o nome fora da lista, nunca um parecido, e citar o workflowName', () => {
+    return mountThenLoad().then(() => {
+      const tool = tools.get('runWorkflow') as unknown as {
+        description: string; parameters: { shape: { workflowId: { description?: string } } }
+      }
+      expect(tool.description).toContain('call this tool anyway with the name exactly as the user said it')
+      expect(tool.description).toContain('a similar name is another flow')
+      expect(tool.description).toContain('workflowName')
+      expect(tool.parameters.shape.workflowId.description).toContain('or its name exactly as the user said it')
+    })
+  })
+})
+
 describe('entrada obrigatória nomeia o fluxo (RCHFLW-295)', () => {
   it('o aviso traz o nome do fluxo, não o id', async () => {
     await mountThenLoad()

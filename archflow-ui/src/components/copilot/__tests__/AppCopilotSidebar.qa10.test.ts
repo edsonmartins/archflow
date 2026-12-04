@@ -80,10 +80,14 @@ describe('caixa de mensagem com a lista de fluxos carregando (RCHFLW-284 CP-01)'
     expect(lib.input.at(-1)!.onSubmitMessage).toBeUndefined()
     expect(lib.input.at(-1)!.textArea).toEqual({ placeholder: 'copilot.chat.waitingWorkflows' })
 
-    await act(async () => { useWorkflowStore.setState({ workflowsStatus: 'loaded', workflows: [] }) })
+    // Lida agora: o envio não relê a lista (RCHFLW-307) e a mensagem sai como veio.
+    await act(async () => {
+      useWorkflowStore.setState({ workflowsStatus: 'loaded', workflows: [], workflowsFetchedAt: Date.now() })
+    })
 
-    expect(lib.input.at(-1)!.onSubmitMessage).toBe(onSubmitMessage)
     expect(lib.input.at(-1)!.textArea).toBeUndefined()
+    await (lib.input.at(-1)!.onSubmitMessage as (v: string) => Promise<void>)('quantos fluxos eu tenho?')
+    expect(onSubmitMessage).toHaveBeenCalledWith('quantos fluxos eu tenho?')
   })
 
   // Revisão do RCHFLW-284: na biblioteca, Enter com o agente rodando e sem onSubmitMessage chama onStop — a execução
@@ -114,6 +118,64 @@ describe('caixa de mensagem com a lista de fluxos carregando (RCHFLW-284 CP-01)'
     await mount(h(AppCopilotSidebar))
     expect(lib.sidebar[0].input).toBe(lib.sidebar[1].input)
     expect(lib.sidebar[0].messageView).toBe(lib.sidebar[1].messageView)
+  })
+})
+
+/**
+ * RCHFLW-307: o modelo decide pela lista de fluxos do contexto, que só era relida quando uma tela pedia (Fluxos, Início,
+ * Execuções, F5). Com o chat já aberto, um fluxo criado em outra aba, por outra pessoa ou pela API não estava nela, e o
+ * modelo dizia que ele não existia ou rodava outro de nome parecido. O envio relê a lista antes de a mensagem sair,
+ * se a leitura que está no contexto não for recente.
+ */
+describe('envio relê a lista de fluxos que ficou velha (RCHFLW-307)', () => {
+  const ordem: string[] = []
+
+  beforeEach(() => { ordem.length = 0 })
+
+  async function enviar(texto: string) {
+    const onSubmitMessage = vi.fn(() => { ordem.push('enviou') })
+    await slot(p => p.input, { onSubmitMessage, isRunning: false })
+    await act(async () => {
+      await (lib.input.at(-1)!.onSubmitMessage as (v: string) => Promise<void>)(texto)
+    })
+    return onSubmitMessage
+  }
+
+  it('lista lida há tempo: relê e só depois envia (o contexto da mensagem já tem o fluxo novo)', async () => {
+    const reler = vi.fn(async () => { ordem.push('releu') })
+    useWorkflowStore.setState({
+      workflowsStatus: 'loaded', workflows: [], workflowsFetchedAt: Date.now() - 60_000, fetchWorkflows: reler as never,
+    })
+
+    const onSubmitMessage = await enviar('rode o fluxo qa10 copilot realmente vazio')
+
+    expect(reler).toHaveBeenCalledTimes(1)
+    expect(onSubmitMessage).toHaveBeenCalledWith('rode o fluxo qa10 copilot realmente vazio')
+    expect(ordem).toEqual(['releu', 'enviou'])
+  })
+
+  it('lista lida há pouco: envia sem reler (o limite evita um GET a cada mensagem)', async () => {
+    const reler = vi.fn(async () => {})
+    useWorkflowStore.setState({
+      workflowsStatus: 'loaded', workflows: [], workflowsFetchedAt: Date.now() - 2_000, fetchWorkflows: reler as never,
+    })
+
+    const onSubmitMessage = await enviar('e agora?')
+
+    expect(reler).not.toHaveBeenCalled()
+    expect(onSubmitMessage).toHaveBeenCalledWith('e agora?')
+  })
+
+  it('a releitura que falha não segura a mensagem: ela sai com a lista que já havia', async () => {
+    const reler = vi.fn(async () => { throw new Error('rede') })
+    useWorkflowStore.setState({
+      workflowsStatus: 'loaded', workflows: [], workflowsFetchedAt: Date.now() - 60_000, fetchWorkflows: reler as never,
+    })
+
+    const onSubmitMessage = await enviar('rode o fluxo X')
+
+    expect(reler).toHaveBeenCalledTimes(1)
+    expect(onSubmitMessage).toHaveBeenCalledWith('rode o fluxo X')
   })
 })
 

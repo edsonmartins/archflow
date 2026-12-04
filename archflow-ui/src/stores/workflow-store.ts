@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { workflowApi, executionApi } from '../services/api';
 import type { WorkflowSummary, WorkflowDetail, ExecutionSummary } from '../services/api';
 import { useTenantStore } from './useTenantStore';
+import { isAnnotationStep } from '../components/FlowCanvas/constants';
 
 /**
  * Desfecho de um fetchWorkflow. `status` é o código HTTP da falha (null quando ela não foi HTTP, ex.: rede): o
@@ -33,6 +34,12 @@ interface WorkflowState {
      * pelo `error` do store inteiro, e uma falha só em /executions apagava também os números de fluxos.
      */
     executionsStatus: 'idle' | 'loading' | 'loaded' | 'failed';
+    /**
+     * Quando a lista `workflows` chegou do servidor pela última vez (Date.now()), escrito só pelo fetchWorkflows que
+     * deu certo. O chat do Copilot relê a lista antes de uma mensagem quando ela não é recente (RCHFLW-307): a lista é
+     * o que o modelo recebe no contexto, e só era relida quando uma tela pedia.
+     */
+    workflowsFetchedAt: number | null;
 
     /**
      * `force`: pede de novo mesmo com uma leitura em voo — quem acabou de criar um fluxo no servidor precisa da
@@ -79,6 +86,29 @@ let workflowsRequestSeq = 0;
 // repovoar a lista do tenant novo com fluxos que ali respondem 404.
 let tenantGeneration = 0;
 
+/**
+ * Os passos que a lista conta, como o servidor (SpringWorkflowCrudController.toSummary): as anotações do canvas não são
+ * passos. O Copilot recebe o stepCount da lista no contexto (RCHFLW-307), e a nota adesiva contada aqui sumia na
+ * próxima leitura.
+ */
+function stepCountOf(doc: WorkflowDetail): number {
+    return (doc.steps ?? []).filter((s) => !isAnnotationStep(s as { componentId?: unknown; type?: unknown })).length;
+}
+
+/**
+ * A lista com a entrada do fluxo seguindo o documento lido: nome e passos (RCHFLW-307). O Salvar YAML grava por outro
+ * caminho e recarrega o documento pelo fetchWorkflow; sem isto a lista seguia com o nome e os passos de antes. A mesma
+ * lista quando o fluxo não está nela ou nada mudou: uma lista nova refaria o contexto do Copilot a cada fluxo aberto.
+ */
+function withDocumentSummary(workflows: WorkflowSummary[], id: string, doc: WorkflowDetail): WorkflowSummary[] {
+    const listed = workflows.find((w) => w.id === id);
+    if (!listed) return workflows;
+    const name = doc.metadata?.name ?? listed.name;
+    const stepCount = stepCountOf(doc);
+    if (listed.name === name && listed.stepCount === stepCount) return workflows;
+    return workflows.map((w) => (w.id === id ? { ...w, name, stepCount } : w));
+}
+
 export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     workflows: [],
     currentWorkflow: null,
@@ -88,6 +118,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
     error: null,
     workflowsStatus: 'idle',
     executionsStatus: 'idle',
+    workflowsFetchedAt: null,
 
     fetchWorkflows: async (opts) => {
         if (workflowsFetchInFlight && opts?.force !== true) return workflowsFetchInFlight;
@@ -100,7 +131,9 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
         workflowsFetchInFlight = (async () => {
             try {
                 const workflows = await workflowApi.list();
-                if (current()) set({ workflows, loading: false, workflowsStatus: 'loaded' });
+                if (current()) {
+                    set({ workflows, loading: false, workflowsStatus: 'loaded', workflowsFetchedAt: Date.now() });
+                }
             } catch (e) {
                 if (current()) {
                     set({ loading: false, error: e instanceof Error ? e.message : 'Failed to load workflows',
@@ -118,7 +151,11 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
         set({ loading: true, error: null });
         try {
             const workflow = await workflowApi.get(id);
-            set({ currentWorkflow: workflow, loading: false });
+            set((state) => ({
+                currentWorkflow: workflow,
+                loading: false,
+                workflows: withDocumentSummary(state.workflows, id, workflow),
+            }));
             return { ok: true };
         } catch (e) {
             const message = e instanceof Error ? e.message : 'Failed to load workflow';
@@ -142,7 +179,7 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
                     version: created.metadata.version,
                     status: 'draft',
                     updatedAt: new Date().toISOString(),
-                    stepCount: created.steps.length,
+                    stepCount: stepCountOf(created),
                 }],
                 loading: false,
                 saving: false,
@@ -162,9 +199,14 @@ export const useWorkflowStore = create<WorkflowState>((set, get) => ({
             const updated = await workflowApi.update(id, workflow, expectedUpdatedAt);
             set((state) => ({
                 currentWorkflow: updated,
-                workflows: state.workflows.map((w) =>
-                    w.id === id ? { ...w, name: updated.metadata.name, updatedAt: new Date().toISOString() } : w
-                ),
+                // O stepCount também (RCHFLW-307): o fluxo criado vazio, montado e salvo seguia com 0 passos na lista
+                // — e no contexto do Copilot — até alguém relê-la.
+                workflows: state.workflows.map((w) => (w.id === id ? {
+                    ...w,
+                    name: updated.metadata.name,
+                    stepCount: stepCountOf(updated),
+                    updatedAt: new Date().toISOString(),
+                } : w)),
                 loading: false,
                 saving: false,
             }));
@@ -265,6 +307,7 @@ export function onSessionEnded(): void {
     workflowsFetchInFlight = null;
     useWorkflowStore.setState({
         workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle', executionsStatus: 'idle',
+        workflowsFetchedAt: null,
     });
 }
 
@@ -273,6 +316,7 @@ export function onTenantChanged(): void {
     workflowsFetchInFlight = null;
     useWorkflowStore.setState({
         workflows: [], currentWorkflow: null, executions: [], loading: false, error: null, workflowsStatus: 'idle', executionsStatus: 'idle',
+        workflowsFetchedAt: null,
     });
     useWorkflowStore.getState().fetchWorkflows().catch(() => { /* a página que precisar mostra o erro */ });
 }

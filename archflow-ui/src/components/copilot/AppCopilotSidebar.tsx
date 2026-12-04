@@ -77,6 +77,28 @@ const TranslatedHeader = Object.assign(TranslatedHeaderView, {
 });
 
 /**
+ * Por quanto tempo a lista de fluxos lida vale no envio de uma mensagem sem ser relida (RCHFLW-307). Um limite e não
+ * um GET por mensagem: numa conversa seguida a lista do contexto já é a de segundos atrás, e um fluxo criado nesse
+ * intervalo ainda é achado pelo runWorkflow, que relê a lista antes de recusar um nome que não conhece.
+ */
+const WORKFLOWS_FRESH_MS = 15_000;
+
+/**
+ * Relê a lista de fluxos se a leitura que está no contexto do Copilot não é recente (RCHFLW-307). Sem `force`: uma
+ * leitura já em voo serve (é de agora), e duas mensagens seguidas esperam a mesma — não dois GETs, nem uma mensagem
+ * passando a outra. A falha não segura a mensagem: ela sai com a lista que já havia, que continua "loaded".
+ */
+async function refreshStaleWorkflows(): Promise<void> {
+    const { workflowsFetchedAt, fetchWorkflows } = useWorkflowStore.getState();
+    if (workflowsFetchedAt !== null && Date.now() - workflowsFetchedAt < WORKFLOWS_FRESH_MS) return;
+    try {
+        await fetchWorkflows();
+    } catch {
+        /* a mensagem sai com a lista que já havia */
+    }
+}
+
+/**
  * A caixa de mensagem do chat, que não envia enquanto a lista de fluxos carrega (RCHFLW-284, QA10 CP-01). O agente lê
  * a lista (e o total) do contexto que o CopilotAppOperator registra; carregando, o contexto diz "not loaded" e manda
  * não afirmar número nenhum — e, 1 vez em 3, o modelo respondia "Você tem 0 fluxos" mesmo assim. A regra no contexto
@@ -90,11 +112,25 @@ const TranslatedHeader = Object.assign(TranslatedHeaderView, {
  * <p>Com o agente rodando, a caixa fica como sempre (revisão do RCHFLW-284): na biblioteca, Enter sem onSubmitMessage
  * durante uma execução chama onStop, e a execução — o copiloto montando um fluxo — era abortada; com ele, a mensagem
  * espera a execução terminar. Um onSubmitMessage que não envia não serve: depois dele a biblioteca esvazia a caixa.</p>
+ *
+ * <p>Com a lista carregada, o envio a relê antes, se ela não é recente (RCHFLW-307): ela só era relida quando uma tela
+ * pedia (Fluxos, Início, Execuções, F5), e com o chat aberto um fluxo criado depois — em outra aba, por outra pessoa,
+ * pela API — não estava no contexto. O modelo dizia que ele não existia, ou rodava outro de nome parecido.</p>
  */
 function WorkflowsAwareInputView(props: CopilotChatInputProps) {
     const { t } = useTranslation();
-    const loading = useWorkflowStore((s) => s.workflowsStatus === 'loading');
-    if (!loading || props.isRunning) return <CopilotChatInput {...props} />;
+    const status = useWorkflowStore((s) => s.workflowsStatus);
+    const { onSubmitMessage } = props;
+    const submitWithFreshList = useMemo(() => (onSubmitMessage
+        ? async (value: string) => {
+            await refreshStaleWorkflows();
+            return onSubmitMessage(value);
+        }
+        : undefined), [onSubmitMessage]);
+    if (props.isRunning) return <CopilotChatInput {...props} />;
+    // "failed"/"idle": a caixa como veio — o contexto diz "not loaded", e não há lista de que reler a idade.
+    if (status === 'loaded') return <CopilotChatInput {...props} onSubmitMessage={submitWithFreshList} />;
+    if (status !== 'loading') return <CopilotChatInput {...props} />;
     return (
         <CopilotChatInput
             {...props}
