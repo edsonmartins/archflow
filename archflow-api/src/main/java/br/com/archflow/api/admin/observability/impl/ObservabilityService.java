@@ -16,6 +16,7 @@ import br.com.archflow.api.admin.observability.ObservabilityDtos.PersonaStatDto;
 import br.com.archflow.api.admin.observability.ObservabilityDtos.TraceDetailDto;
 import br.com.archflow.api.admin.observability.ObservabilityDtos.TraceSummaryDto;
 import br.com.archflow.api.audit.AuditTrail;
+import br.com.archflow.api.flow.ErroDoProvedorLegivel;
 import br.com.archflow.api.stream.SpringStreamController;
 import br.com.archflow.engine.api.FlowEngine;
 import br.com.archflow.engine.exceptions.FlowException;
@@ -253,12 +254,34 @@ public class ObservabilityService {
         long total = all.size();
         int fromIdx = Math.min(f.page() * f.pageSize(), all.size());
         int toIdx = Math.min(fromIdx + f.pageSize(), all.size());
-        List<TraceSummaryDto> page = all.subList(fromIdx, toIdx);
+        List<TraceSummaryDto> page = all.subList(fromIdx, toIdx).stream()
+                .map(ObservabilityService::comErroLegivel)
+                .toList();
         return PageDto.of(new ArrayList<>(page), f.page(), f.pageSize(), total);
     }
 
     public Optional<TraceDetailDto> getTrace(String traceId) {
-        return traceStore.findById(traceId);
+        return traceStore.findById(traceId).map(ObservabilityService::comErroLegivel);
+    }
+
+    /**
+     * O erro do trace em frase legível também na leitura (RCHFLW-298). O {@code TraceStoreRecorder} já grava assim,
+     * mas os traces são duráveis ({@code JdbcTraceStore}): os gravados antes traziam o corpo HTTP do provedor, com o
+     * {@code user_id} da conta OpenRouter, e o banner do detalhe o mostrava. Reescrever de novo não muda uma frase já
+     * legível.
+     */
+    private static TraceSummaryDto comErroLegivel(TraceSummaryDto t) {
+        String erro = ErroDoProvedorLegivel.paraUsuario(t.error());
+        return java.util.Objects.equals(erro, t.error()) ? t
+                : new TraceSummaryDto(t.traceId(), t.tenantId(), t.personaId(), t.flowId(), t.executionId(),
+                        t.startedAt(), t.durationMs(), t.status(), t.spanCount(), erro, t.flowName());
+    }
+
+    private static TraceDetailDto comErroLegivel(TraceDetailDto t) {
+        String erro = ErroDoProvedorLegivel.paraUsuario(t.error());
+        return java.util.Objects.equals(erro, t.error()) ? t
+                : new TraceDetailDto(t.traceId(), t.tenantId(), t.personaId(), t.flowId(), t.executionId(),
+                        t.startedAt(), t.durationMs(), t.status(), erro, t.attributes(), t.spans());
     }
 
     // ── Metrics ───────────────────────────────────────────────────

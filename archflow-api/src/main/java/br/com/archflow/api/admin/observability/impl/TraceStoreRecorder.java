@@ -2,6 +2,7 @@ package br.com.archflow.api.admin.observability.impl;
 
 import br.com.archflow.api.admin.observability.ObservabilityDtos.SpanDto;
 import br.com.archflow.api.admin.observability.ObservabilityDtos.TraceDetailDto;
+import br.com.archflow.api.flow.ErroDoProvedorLegivel;
 import br.com.archflow.engine.core.TraceRecorder;
 import br.com.archflow.model.enums.ExecutionStatus;
 import br.com.archflow.model.error.ExecutionError;
@@ -253,9 +254,16 @@ public class TraceStoreRecorder implements TraceRecorder {
         }
     }
 
+    /**
+     * O trace gravado. O erro entra como frase legível ({@link ErroDoProvedorLegivel}): o de um passo de LLM é o corpo
+     * HTTP do provedor, com o {@code user_id} da conta OpenRouter da plataforma, e o banner do detalhe do trace o
+     * mostrava cru (RCHFLW-298) — o registro da execução e o stream já o reescreviam. O original fica no log do
+     * {@code StepRecordingListener}; o {@code FlowResult} não muda.
+     */
     private static TraceDetailDto montar(String traceId, String tenantId, String workflowId, String executionId,
                                          Instant startedAt, long duracao, String status, String error,
                                          Map<String, String> attrs) {
+        error = ErroDoProvedorLegivel.paraUsuario(error);
         SpanDto rootSpan = InMemoryTraceStore.span(
                 "span-" + UUID.randomUUID().toString().substring(0, 8),
                 null,
