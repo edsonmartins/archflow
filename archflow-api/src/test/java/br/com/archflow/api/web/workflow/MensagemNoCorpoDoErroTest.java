@@ -86,10 +86,12 @@ class MensagemNoCorpoDoErroTest {
     static void sobe() {
         contexto = new SpringApplicationBuilder(Aplicacao.class)
                 .web(WebApplicationType.SERVLET)
-                // Porta livre qualquer; o application.yml manda 16080, que é a do servidor de verdade.
-                .properties("server.port=0", "spring.main.banner-mode=off")
-                .run();
+                .properties("spring.main.banner-mode=off")
+                // Porta livre qualquer. Como argumento de linha de comando, que vence o application.yml (16080, a do
+                // servidor de verdade); um .properties() seria só padrão e perderia para ele.
+                .run("--server.port=0");
         int porta = ((WebServerApplicationContext) contexto).getWebServer().getPort();
+        assertThat(porta).isNotEqualTo(16080);
         base = "http://localhost:" + porta;
     }
 
