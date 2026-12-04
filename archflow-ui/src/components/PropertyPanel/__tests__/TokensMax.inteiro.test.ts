@@ -5,9 +5,12 @@
  *
  * <p>O NumberInput aqui é o do Mantine de verdade (o defeito mora na formatação dele), e a digitação é tecla a tecla,
  * como no navegador.</p>
+ *
+ * <p>Revisão QA10: com zero à direita ("12,50") o Mantine entrega a string "12.50", e o aviso que "12,5" acendeu
+ * apagava — o campo mostrava "12.50", o Salvar passava e o fluxo ficava com 12.</p>
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { createElement as h, act } from 'react'
+import { createElement as h, act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MantineProvider } from '@mantine/core'
 
@@ -33,6 +36,7 @@ vi.mock('../../../services/catalog-api', () => ({
 }))
 
 import { AgentFields } from '../fields/AgentFields'
+import { IntegerNumberInput } from '../fields/IntegerNumberInput'
 import { FlowDefaultsPanel } from '../FlowDefaultsPanel'
 import { resetChatProvidersCache } from '../useChatProviders'
 import { useWorkflowStore } from '../../../stores/workflow-store'
@@ -154,5 +158,54 @@ describe('Tokens máx. com decimal (RCHFLW-279)', () => {
     expect(campoTokens().value).not.toBe('127')
     expect(container.textContent).toContain('editor.properties.fields.maxTokensInteger')
     expect(rascunhosInvalidos()).toContain('editor.properties.fields.maxTokens')
+  })
+
+  it('LLM Chat: "12,50" (zero à direita) mantém o aviso, o Salvar recusa e o gravado fica o 12 de antes da vírgula', async () => {
+    const calls: [string, unknown][] = []
+    const nodeData: FlowNodeData = { label: 'LLM', componentId: 'llm-chat', nodeType: 'llm-chat', status: 'idle',
+      config: {} }
+    await montar(h(AgentFields, { nodeData, update: (k: string, v: unknown) => { calls.push([k, v]) },
+      isAssistant: false, nodeId: 'n-1' }))
+
+    await digitar(campoTokens(), '12,50')
+    await act(async () => { campoTokens().focus(); campoTokens().blur() })
+
+    expect(calls.filter(([k]) => k === 'maxTokens').map(([, v]) => v)).toEqual([1, 12])
+    expect(campoTokens().value).toBe('12.50')
+    expect(container.textContent).toContain('editor.properties.fields.maxTokensInteger')
+    expect(rascunhosInvalidos()).toContain('editor.properties.fields.maxTokens')
+  })
+
+  it('Padrões do fluxo: "12,50" mantém o aviso e o fluxo fica com o 12 de antes da vírgula', async () => {
+    await montar(h(FlowDefaultsPanel))
+
+    await digitar(campoTokens(), '12,50')
+    await act(async () => { campoTokens().focus(); campoTokens().blur() })
+
+    const llm = (useWorkflowStore.getState().currentWorkflow?.configuration as any)?.llmConfig ?? {}
+    expect(llm.maxTokens).toBe(12)
+    expect(campoTokens().value).toBe('12.50')
+    expect(container.textContent).toContain('editor.properties.fields.maxTokensInteger')
+    expect(rascunhosInvalidos()).toContain('editor.properties.fields.maxTokens')
+  })
+
+  it('o campo não repassa nada ao pai enquanto houver separador — nem "12." nem "12.50"', async () => {
+    const recebidos: (number | string)[] = []
+    // O pai grava como o gravarNumero/patchNumber: número ou vazio; o espião vê tudo o que chega.
+    function Pai() {
+      const [valor, setValor] = useState<number | string>('')
+      return h(IntegerNumberInput, { label: 'editor.properties.fields.maxTokens', decimalError: 'inteiro', value: valor,
+        onChange: (v: number | string) => {
+          recebidos.push(v)
+          if (typeof v === 'number' || v === '') setValor(v)
+        } })
+    }
+    await montar(h(Pai))
+
+    await digitar(campoTokens(), '12,50')
+    await act(async () => { campoTokens().focus(); campoTokens().blur() })
+
+    expect(recebidos).toEqual([1, 12])
+    expect(container.textContent).toContain('inteiro')
   })
 })
