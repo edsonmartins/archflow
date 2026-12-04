@@ -598,6 +598,11 @@ public class SpringConversationController {
         // O nome só para mostrar o vínculo; nulo com o fluxo apagado — a tela diz isso, em vez de um link para 404.
         String linkedWorkflowName = linkedWorkflowId == null || flows == null
                 ? null : flows.workflowName(owner, linkedWorkflowId);
+        // Token, formulário e execução só da espera em curso: o estado retomado (RESUMED) continua no store, e a
+        // conversa já ACTIVE devolvia o formulário consumido, com um token que só serve para um 409 — no "Bruto" da
+        // tela também (RCHFLW-302).
+        Optional<SuspendedConversation> waiting = state
+                .filter(s -> s.getStatus() == SuspendedConversation.ConversationStatus.WAITING);
 
         return Optional.of(new ConversationDto(
                 conversationId,
@@ -609,13 +614,13 @@ public class SpringConversationController {
                 statusOf(record, state),
                 stringValue(context.get("persona")),
                 firstNonBlank(stringValue(context.get("title")), derivedTitle(messages)),
-                state.map(SuspendedConversation::getResumeToken).orElse(null),
-                state.map(SuspendedConversation::getForm).map(SpringConversationController::toFormData).orElse(null),
+                waiting.map(SuspendedConversation::getResumeToken).orElse(null),
+                waiting.map(SuspendedConversation::getForm).map(SpringConversationController::toFormData).orElse(null),
                 createdAt,
                 updatedAt,
                 messages.size(),
                 lastMessage,
-                state.map(SuspendedConversation::getWorkflowExecutionId).filter(id -> !id.isBlank()).orElse(null),
+                waiting.map(SuspendedConversation::getWorkflowExecutionId).filter(id -> !id.isBlank()).orElse(null),
                 linkedWorkflowId,
                 linkedWorkflowName
         ));

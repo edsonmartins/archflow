@@ -491,6 +491,28 @@ class FormularioDoFluxoNaConversaTest {
     }
 
     @Test
+    @DisplayName("RCHFLW-302: enviado o formulário, a conversa ACTIVE não devolve mais o token, o formulário nem a "
+            + "execução dele")
+    void conversaRetomadaSemOFormularioConsumido() throws Exception {
+        abreConversa();
+        String workflowId = criaFluxo(camposDoDesigner());
+        String executionId = executa(workflowId, Map.of(ExecutionKeys.CONVERSATION_ID, CONVERSA));
+        aguardaRegistro(executionId, "PAUSED");
+        String token = controller.getConversation(CONVERSA).resumeToken();
+
+        controller.resume(new ResumeRequest(token, Map.of("email", "ana@exemplo.com", "plano", "pro")));
+        aguardaRegistro(executionId, "COMPLETED");
+
+        var conversa = controller.getConversation(CONVERSA);
+        assertThat(conversa.status()).isEqualTo("ACTIVE");
+        assertThat(conversa.resumeToken()).as("o token só leva a um 409").isNull();
+        assertThat(conversa.formData()).isNull();
+        assertThat(conversa.executionId()).isNull();
+        // O fluxo de onde ela veio continua lá: é da conversa, não do formulário.
+        assertThat(conversa.workflowId()).isEqualTo(workflowId);
+    }
+
+    @Test
     @DisplayName("RCHFLW-303: vencido o prazo, a varredura retira o formulário do chat aberto mesmo com a conversa já "
             + "vencida pelo próprio relógio, a execução diz 'formulário' e o envio atrasado é recusado em português, "
             + "sem o token")
