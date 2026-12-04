@@ -105,9 +105,9 @@ class SuspensaoDeTenantTest {
         users = new InMemoryUserRepository();
         apiKeys = new ApiKeyService(new InMemoryApiKeyRepository(), users);
         cadastro = new TenantControllerImpl(false);
-        cadastro.createTenant(new CreateTenantRequest("QA2 B", SUSPENSO, "admin@b.local", null, "starter", null,
+        cadastro.createTenant(new CreateTenantRequest("QA2 B", SUSPENSO, "admin@b.local", "Other", "starter", null,
                 null, null));
-        cadastro.createTenant(new CreateTenantRequest("QA2 C", OUTRO, "admin@c.local", null, "starter", null,
+        cadastro.createTenant(new CreateTenantRequest("QA2 C", OUTRO, "admin@c.local", "Other", "starter", null,
                 null, null));
         vendax = mock(VendaxAgentDispatcher.class);
         sonda = new Sonda();
@@ -194,7 +194,7 @@ class SuspensaoDeTenantTest {
     @Test
     @DisplayName("o tenant padrão não se suspende (nem por /suspend nem por PUT status=suspended)")
     void tenantPadraoNaoSeSuspende() throws Exception {
-        cadastro.createTenant(new CreateTenantRequest("Plataforma", DefaultTenant.ID, "admin@p.local", null,
+        cadastro.createTenant(new CreateTenantRequest("Plataforma", DefaultTenant.ID, "admin@p.local", "Other",
                 "enterprise", null, null, null));
         MockMvc mvc = mvc(true);
         String admin = jwt(OUTRO, "ADMIN");

@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest'
 import { traduzirRecusa, mensagemTraduzida } from '../serverMessages'
 import ptBR from '../../i18n/locales/pt-BR.json'
+import en from '../../i18n/locales/en.json'
 
 const t = (k: string, o?: Record<string, unknown>) => `${k}${o && Object.keys(o).length ? JSON.stringify(o) : ''}`
 
@@ -35,16 +36,21 @@ describe('traduzirRecusa', () => {
       + 'code into the spawned server)', t)).toBe('serverErrors.mcpEnvNotAllowed{"variable":"NODE_OPTIONS"}')
   })
 
+  it('RCHFLW-274: tenant criado pela API sem Setor', () => {
+    expect(traduzirRecusa('sector is required', t)).toBe('serverErrors.sectorRequired')
+  })
+
   it('o resto segue como veio; sem frase, o fallback', () => {
     expect(traduzirRecusa('disk full', t)).toBe('disk full')
     expect(mensagemTraduzida({}, t, 'falhou')).toBe('falhou')
   })
 
-  it('toda chave existe no pt-BR', () => {
+  it('toda chave existe no pt-BR e no en', () => {
     for (const k of ['tenantNotFound', 'defaultNotSuspendable', 'tenantIdRequired', 'tenantSuspended', 'adminOnly',
       'requiresPermission', 'authUnavailable', 'modelDisabled', 'mcpCommandNotAllowed', 'mcpEnvNotAllowed',
-      'mcpCommandEmpty']) {
+      'mcpCommandEmpty', 'sectorRequired']) {
       expect((ptBR as any).serverErrors[k], k).toBeTruthy()
+      expect((en as any).serverErrors[k], `en ${k}`).toBeTruthy()
     }
   })
 })

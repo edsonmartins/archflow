@@ -87,6 +87,18 @@ class TenantControllerImplTest {
     }
 
     @Test
+    @DisplayName("RCHFLW-274: sem Setor (ausente, vazio ou só espaços) a criação é recusada (400), como na tela")
+    void recusaSemSetor() {
+        for (String setor : new String[] {null, "", "   "}) {
+            assertThatThrownBy(() -> controller.createTenant(new CreateTenantRequest("Sem setor", "sem_setor",
+                    "beta@empresa.com", setor, "trial", null, null, null)))
+                    .as("sector=%s", setor)
+                    .isInstanceOf(IllegalArgumentException.class).hasMessage("sector is required");
+        }
+        assertThat(controller.listTenants()).extracting(TenantDto::id).doesNotContain("sem_setor");
+    }
+
+    @Test
     @DisplayName("should create trial tenant with trial status")
     void shouldCreateTrialTenant() {
         var request = new CreateTenantRequest("Trial Co", "tenant_trial", "a@b.com",

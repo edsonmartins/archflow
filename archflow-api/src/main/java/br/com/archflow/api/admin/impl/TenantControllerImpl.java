@@ -162,6 +162,11 @@ public class TenantControllerImpl implements TenantController {
                 && !EMAIL.matcher(request.adminEmail().trim()).matches()) {
             throw new IllegalArgumentException("Invalid admin e-mail: " + request.adminEmail().trim());
         }
+        // O Setor é obrigatório na tela desde o RCHFLW-241, mas pela API um sector ausente ou "" passava e o tenant
+        // ficava cadastrado sem setor (RCHFLW-274). Só exige que venha: a lista de setores é da tela.
+        if (request.sector() == null || request.sector().isBlank()) {
+            throw new IllegalArgumentException("sector is required");
+        }
         log.info("Creating tenant: {} ({})", request.name(), request.tenantId());
         var limits = request.limits() != null ? request.limits() : planDefaults.apply(request.plan())
                 .map(p -> new TenantLimitsDto(p.executionsPerDay(), p.tokensPerMonth(), p.maxWorkflows(),

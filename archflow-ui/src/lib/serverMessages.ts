@@ -10,6 +10,8 @@ const REGRAS: { padrao: RegExp; chave: string; campos?: string[] }[] = [
     { padrao: /^The default tenant \((.+)\) cannot be suspended$/, chave: 'serverErrors.defaultNotSuspendable',
       campos: ['id'] },
     { padrao: /^tenantId is required$/, chave: 'serverErrors.tenantIdRequired' },
+    // Criação de tenant pela API sem Setor (RCHFLW-274): a tela já exige, mas a recusa do servidor chega aqui também.
+    { padrao: /^sector is required$/, chave: 'serverErrors.sectorRequired' },
     { padrao: /^Tenant (.+) is suspended$/, chave: 'serverErrors.tenantSuspended', campos: ['id'] },
     { padrao: /^Administration endpoints require the ADMIN role$/, chave: 'serverErrors.adminOnly' },
     // O 503 do login com o banco de usuários fora (JwtAuthenticationFilter).

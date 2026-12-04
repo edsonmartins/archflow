@@ -2941,6 +2941,7 @@
         "tenantNotFound": "Tenant not found: {{id}}",
         "defaultNotSuspendable": "The default tenant ({{id}}) cannot be suspended.",
         "tenantIdRequired": "Enter the tenant ID.",
+        "sectorRequired": "Choose the tenant's sector.",
         "tenantSuspended": "Tenant {{id}} is suspended.",
         "adminOnly": "Only administrators can do this.",
         "requiresPermission": "Your role does not have the {{permission}} permission for this action.",
