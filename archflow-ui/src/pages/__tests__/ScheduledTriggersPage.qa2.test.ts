@@ -85,11 +85,12 @@ function token(roles: string[], tenantId: string): string {
   return `${base64Url({ alg: 'HS256', typ: 'JWT' })}.${base64Url(payload)}.assinatura`
 }
 
-/** Uma promessa que o teste resolve quando quiser — a requisição "em andamento". */
+/** Uma promessa que o teste resolve (ou recusa) quando quiser — a requisição "em andamento". */
 function pendente<T>() {
   let resolve!: (v: T) => void
-  const promise = new Promise<T>(r => { resolve = r })
-  return { promise, resolve }
+  let reject!: (e: unknown) => void
+  const promise = new Promise<T>((r, j) => { resolve = r; reject = j })
+  return { promise, resolve, reject }
 }
 
 let root: Root | null = null
@@ -154,6 +155,11 @@ function valorDoCard(label: string): string {
 async function abrirNovo(payload = '{}') {
   const ui = await render()
   await act(async () => { fireEvent.click(ui.getByTestId('trigger-new')) })
+  await preencher(payload)
+}
+
+/** Preenche o formulário aberto de "Novo gatilho". */
+async function preencher(payload = '{}') {
   await waitFor(() => body().getByTestId('trigger-name'))
   await type(body().getByTestId('trigger-name'), 'Triagem')
   await type(body().getByTestId('trigger-cron'), '0 0 9 31 2 ? 2027')
@@ -341,6 +347,55 @@ describe('Salvar com o modal saindo (QA10 EXTRA-1)', () => {
     await act(async () => { fireEvent.click(segundo) })
 
     expect(triggersMock.update).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('Salvar pendente com o formulário reaberto (revisão QA10 do EXTRA-1)', () => {
+  /** Fecha o modal com o Salvar ainda pendente e abre "Novo gatilho" de novo, já preenchido. */
+  async function fecharEAbrirDeNovo() {
+    await act(async () => { fireEvent.click(body().getByText('common.cancel')) })
+    await waitFor(() => expect(body().queryByTestId('trigger-name')).toBeNull())
+    await act(async () => { fireEvent.click(within(container).getByTestId('trigger-new')) })
+    await preencher()
+  }
+
+  const botaoSalvar = () => body().getByTestId('trigger-save') as HTMLButtonElement
+
+  it('reabrir não solta a trava do Salvar pendente; a falha dele solta, e um clique manda um POST só', async () => {
+    const primeiro = pendente<unknown>()
+    const segundo = pendente<unknown>()
+    triggersMock.create.mockReturnValueOnce(primeiro.promise).mockReturnValueOnce(segundo.promise)
+    await abrirNovo()
+    await salvar()
+    await fecharEAbrirDeNovo()
+
+    // O POST anterior ainda está no ar: o formulário reaberto não manda outro ao lado dele.
+    await salvar()
+    expect(triggersMock.create).toHaveBeenCalledTimes(1)
+    expect(botaoSalvar().disabled).toBe(true)
+
+    // Ele falha: o formulário aberto continua e o Salvar volta.
+    await act(async () => { primeiro.reject(new ApiError(500, 'fora do ar')) })
+    await waitFor(() => expect(botaoSalvar().disabled).toBe(false))
+    await salvar()
+    await salvar()
+    expect(triggersMock.create).toHaveBeenCalledTimes(2)
+    await act(async () => { segundo.resolve(gatilho()) })
+  })
+
+  it('o sucesso do Salvar anterior não fecha nem trava o formulário reaberto', async () => {
+    const primeiro = pendente<unknown>()
+    triggersMock.create.mockReturnValueOnce(primeiro.promise).mockResolvedValueOnce(gatilho())
+    await abrirNovo()
+    await salvar()
+    await fecharEAbrirDeNovo()
+
+    await act(async () => { primeiro.resolve(gatilho()) })
+
+    await waitFor(() => expect(botaoSalvar().disabled).toBe(false))
+    expect(body().queryByTestId('trigger-name')).not.toBeNull()
+    await salvar()
+    expect(triggersMock.create).toHaveBeenCalledTimes(2)
   })
 })
 

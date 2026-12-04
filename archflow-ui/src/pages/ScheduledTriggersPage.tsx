@@ -143,12 +143,19 @@ export default function ScheduledTriggersPage() {
     // O Salvar em andamento (RCHFLW-175): o segundo clique, ou o Enter repetido, mandava outro POST.
     // A trava sobrevive ao sucesso (QA10 EXTRA-1): o modal ainda anima a saída depois da resposta, e o 2º clique de um
     // duplo clique (100–150 ms) caía no Salvar dele já com `editing` zerado — virava um POST e um gatilho duplicado.
-    // Só a falha (o formulário continua aberto para corrigir) ou a próxima abertura a soltam.
+    // São duas travas, cada uma com seu dono (revisão QA10 do EXTRA-1): a do pedido no ar (`savingRef`) só o fim dele
+    // solta — reabrir o formulário com um Salvar pendente mandava outro POST ao lado, e a falha do antigo soltava a
+    // trava do novo; a do sucesso (`salvoRef`) só a próxima abertura solta. Cada abertura conta (`aberturaRef`): o
+    // pedido de uma abertura anterior não fecha nem trava o formulário reaberto.
     const [saving, setSaving] = useState(false)
     const savingRef = useRef(false)
-    const liberarSalvar = () => {
-        savingRef.current = false
-        setSaving(false)
+    const salvoRef = useRef(false)
+    const aberturaRef = useRef(0)
+    const atualizarSalvar = () => setSaving(savingRef.current || salvoRef.current)
+    const novaAbertura = () => {
+        aberturaRef.current += 1
+        salvoRef.current = false
+        atualizarSalvar()
     }
     // Os gatilhos com "Disparar agora" em andamento (RCHFLW-176): o clique duplo disparava o agente duas vezes.
     // O ref decide na hora do clique (o estado só chega no próximo render); o estado troca o ícone da linha.
@@ -191,12 +198,12 @@ export default function ScheduledTriggersPage() {
     useEffect(() => { reload() }, [listTenant])
 
     const openCreate = () => {
-        liberarSalvar()
+        novaAbertura()
         setDraft({ ...blankDraft, tenantId: acting.tenantId ?? '' })
         setEdit({} as ScheduledTrigger)
     }
     const openEdit = (trig: ScheduledTrigger) => {
-        liberarSalvar()
+        novaAbertura()
         const { operation, ...rest } = (trig.payload ?? {}) as Record<string, unknown>
         setDraft({
             name: trig.name,
@@ -213,7 +220,7 @@ export default function ScheduledTriggersPage() {
     const save = async () => {
         // Sem formulário aberto não há o que salvar (QA10 EXTRA-1): é o Salvar do modal que está saindo, e com
         // `editing` nulo ele cairia no create.
-        if (savingRef.current || editing === null) return
+        if (savingRef.current || salvoRef.current || editing === null) return
         let parsedPayload: Record<string, unknown>
         try {
             const parsed: unknown = draft.payloadJson.trim() ? JSON.parse(draft.payloadJson) : {}
@@ -234,8 +241,9 @@ export default function ScheduledTriggersPage() {
             payload: draft.operation.trim() ? { ...parsedPayload, operation: draft.operation.trim() } : parsedPayload,
             enabled: draft.enabled,
         }
+        const abertura = aberturaRef.current
         savingRef.current = true
-        setSaving(true)
+        atualizarSalvar()
         try {
             if (editing && editing.id) {
                 // A versão que o formulário abriu: se outra pessoa salvou no meio, 409 em vez de desfazer em
@@ -244,14 +252,20 @@ export default function ScheduledTriggersPage() {
             } else {
                 await triggersApi.create(body)
             }
-            setEdit(null)
+            // O formulário na tela ainda é o que mandou este pedido: fecha e fica travado até a próxima abertura.
+            if (abertura === aberturaRef.current) {
+                salvoRef.current = true
+                setEdit(null)
+            }
             await reload()
         } catch (e) {
-            liberarSalvar()
             notifications.show({ color: 'red', title: t('triggers.saveFailed'),
                 message: saveErrorMessage(e, t, draft.cronExpression) })
             // No conflito a lista é relida: quem fechar e abrir de novo edita a versão atual.
             if (e instanceof ApiError && e.details?.code === 'TRIGGER_CONFLICT') void reload()
+        } finally {
+            savingRef.current = false
+            atualizarSalvar()
         }
     }
 
