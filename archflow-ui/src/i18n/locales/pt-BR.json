@@ -19,7 +19,8 @@
         "missingToken": "Este link de convite está incompleto. Peça ao administrador um link novo.",
         "failed": "Não foi possível aceitar o convite",
         "target": "Convite para {{email}}.",
-        "targetWithWorkspace": "Convite para {{email}} no workspace {{workspace}}."
+        "targetWithWorkspace": "Convite para {{email}} no workspace {{workspace}}.",
+        "defaultWorkspace": "padrão da plataforma"
     },
     "workspaceUserErrors": {
         "BODY_REQUIRED": "A requisição chegou sem dados. Recarregue a página e tente de novo.",

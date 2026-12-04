@@ -19,7 +19,8 @@
         "missingToken": "This invitation link is incomplete. Ask the administrator for a new link.",
         "failed": "Could not accept the invitation",
         "target": "Invitation for {{email}}.",
-        "targetWithWorkspace": "Invitation for {{email}} in workspace {{workspace}}."
+        "targetWithWorkspace": "Invitation for {{email}} in workspace {{workspace}}.",
+        "defaultWorkspace": "platform default"
     },
     "workspaceUserErrors": {
         "BODY_REQUIRED": "The request arrived without data. Reload the page and try again.",

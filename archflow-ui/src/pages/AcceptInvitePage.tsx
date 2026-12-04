@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { acceptInvitation, invitationStatus } from '../services/admin-api'
 import { MIN_INVITE_PASSWORD, mensagemDeUsuarioDoWorkspace } from '../lib/workspaceUserError'
+import { SERVER_DEFAULT_TENANT } from '../lib/actingTenant'
 import LanguageSwitcher from '../components/layout/LanguageSwitcher'
 import brandMark from '../assets/brand/mark.png'
 
@@ -32,19 +33,24 @@ export default function AcceptInvitePage() {
     // formulário e só recusar no envio. Falha na consulta (rede): segue com o formulário, e o envio decide.
     const [linkStatus, setLinkStatus] = useState<'VALID' | 'INVALID' | 'EXPIRED' | null>(null)
     // Para quem é o convite (QA8 RCHFLW-251): e-mail mascarado e workspace, só com o link válido.
-    const [destino, setDestino] = useState<{ email?: string; workspace?: string }>({})
+    const [destino, setDestino] = useState<{ email?: string; workspace?: string; workspaceName?: string }>({})
     useEffect(() => {
         if (!token) return
         let cancelled = false
         invitationStatus(token)
-            .then(({ status, email, workspace }) => {
+            .then(({ status, email, workspace, workspaceName }) => {
                 if (cancelled) return
                 setLinkStatus(status)
-                setDestino({ email, workspace })
+                setDestino({ email, workspace, workspaceName })
             })
             .catch(() => { if (!cancelled) setLinkStatus('VALID') })
         return () => { cancelled = true }
     }, [token])
+
+    // O nome do workspace, não o id (RCHFLW-298: "no workspace qa8-cliente", "no workspace __default__"): o nome
+    // cadastrado quando o servidor o manda; o tenant padrão, que não tem cadastro, com um rótulo legível.
+    const nomeDoWorkspace = destino.workspaceName
+        ?? (destino.workspace === SERVER_DEFAULT_TENANT ? t('acceptInvite.defaultWorkspace') : destino.workspace)
 
     const mismatch = confirm.length > 0 && password !== confirm
     // A mesma regra do servidor: pelo menos MIN caracteres e não só espaços (8 espaços eram aceitos pela tela e
@@ -113,8 +119,8 @@ export default function AcceptInvitePage() {
                             <Stack gap="md">
                                 {destino.email && (
                                     <Text size="sm" fw={500} data-testid="accept-invite-target">
-                                        {destino.workspace
-                                            ? t('acceptInvite.targetWithWorkspace', { email: destino.email, workspace: destino.workspace })
+                                        {nomeDoWorkspace
+                                            ? t('acceptInvite.targetWithWorkspace', { email: destino.email, workspace: nomeDoWorkspace })
                                             : t('acceptInvite.target', { email: destino.email })}
                                     </Text>
                                 )}

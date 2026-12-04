@@ -159,18 +159,22 @@ export type InvitationStatus = {
   status: 'VALID' | 'INVALID' | 'EXPIRED'
   /** Com o link válido: e-mail mascarado (a***@empresa.com) e o workspace do convite (QA8 RCHFLW-251). */
   email?: string
+  /** O id do tenant do convite. */
   workspace?: string
+  /** O nome cadastrado do tenant, quando ele tem cadastro (RCHFLW-298); o padrão não tem. */
+  workspaceName?: string
 }
 
 export async function invitationStatus(token: string): Promise<InvitationStatus> {
   const res = await fetchOuFalhaDeRede(`${API_BASE}/auth/invitations/status?token=${encodeURIComponent(token)}`)
   if (!res.ok) throw await errorFrom(res)
-  const body = await res.json() as { status?: string; email?: string; workspace?: string }
+  const body = await res.json() as { status?: string; email?: string; workspace?: string; workspaceName?: string }
   const status = body.status === 'VALID' || body.status === 'EXPIRED' ? body.status : 'INVALID'
   return {
     status,
     ...(typeof body.email === 'string' && body.email ? { email: body.email } : {}),
     ...(typeof body.workspace === 'string' && body.workspace ? { workspace: body.workspace } : {}),
+    ...(typeof body.workspaceName === 'string' && body.workspaceName ? { workspaceName: body.workspaceName } : {}),
   }
 }
 
