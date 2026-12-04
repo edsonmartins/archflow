@@ -5,7 +5,7 @@ import { notifications } from '@mantine/notifications'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { useAgentContext, useFrontendTool, type JsonSerializable } from '@copilotkit/react-core/v2'
-import { api, workflowApi } from '../../services/api'
+import { api, workflowApi, type WorkflowSummary } from '../../services/api'
 import { knowledgeApi, type KnowledgeBase } from '../../services/knowledge-api'
 import { useFlowStore, type CanvasOp } from '../FlowCanvas/store/useFlowStore'
 import { useWorkflowStore } from '../../stores/workflow-store'
@@ -122,6 +122,11 @@ export function resolveWorkflowRef<W extends { id: string; name: string }>(ref: 
     return workflows.find(w => w.id === wanted)
         ?? workflows.find(w => w.id === `wf-${wanted}`)
         ?? workflows.find(w => w.name.trim().toLowerCase() === lower)
+}
+
+/** A lista do store como o agente a vê (e o resolveWorkflowRef a lê): sem nome, o id no lugar. */
+function workflowRefs(workflows: readonly WorkflowSummary[]) {
+    return workflows.map((w) => ({ id: w.id, name: w.name ?? w.id, stepCount: w.stepCount }))
 }
 
 /** A 1ª frase da recusa, para o toast: o resto (instrução ao modelo) ficava à vista do usuário (QA8 CP-09). */
@@ -657,13 +662,11 @@ export default function CopilotAppOperator() {
     const storeWorkflows = useWorkflowStore((s) => s.workflows)
     const workflowsStatus = useWorkflowStore((s) => s.workflowsStatus)
     const fetchWorkflows = useWorkflowStore((s) => s.fetchWorkflows)
-    const workflows = useMemo(
-        () => storeWorkflows.map((w) => ({ id: w.id, name: w.name ?? w.id, stepCount: w.stepCount })),
-        [storeWorkflows])
+    const workflows = useMemo(() => workflowRefs(storeWorkflows), [storeWorkflows])
     // A lista para o runWorkflow, como o path e o canEdit acima: o useFrontendTool v2 registra o handler uma vez só (o
     // efeito do hook não depende dele), e o fechamento via a lista da 1ª renderização — vazia, carregando. Com ela,
-    // "wf-demo-001" ia à API e voltava "HTTP 404", o fluxo sem passos caía na "Execução impedida" e o aviso de entrada
-    // mostrava o id no lugar do nome (RCHFLW-284, RCHFLW-295).
+    // "wf-demo-001" ia à API e voltava "HTTP 404" e o aviso de entrada mostrava o id no lugar do nome (RCHFLW-284,
+    // RCHFLW-295). O "sem passos" não se decide por ela: o stepCount da lista fica velho depois do Salvar.
     const workflowsRef = useRef({ list: workflows, status: workflowsStatus })
     workflowsRef.current = { list: workflows, status: workflowsStatus }
     // Live mirror of the editor canvas (store is kept in sync from React Flow).
@@ -820,22 +823,32 @@ export default function CopilotAppOperator() {
         handler: async ({ workflowId: ref, input }: RunWorkflowParams) => {
             // O modelo mandava o id sem o "wf-" (3 de 4 conversas): 404 cru com o fluxo existindo (QA8 CP-08).
             const { list, status } = workflowsRef.current
-            const found = resolveWorkflowRef(ref, list)
+            let found = resolveWorkflowRef(ref, list)
+            if (status === 'loaded' && !found) {
+                // A lista é a da última leitura: um fluxo criado depois dela (outra aba, outra pessoa) não está
+                // nela, e a recusa dizia que não existe um fluxo que roda (revisão do RCHFLW-284). Relê antes de
+                // recusar; a ref só muda no próximo render, então a lista relida vem direto do store.
+                await useWorkflowStore.getState().fetchWorkflows({ force: true })
+                found = resolveWorkflowRef(ref, workflowRefs(useWorkflowStore.getState().workflows))
+            }
             if (status === 'loaded' && !found) {
                 notifications.show({ color: 'red', title: t('copilot.tools.runFailed'),
                     message: t('copilot.tools.runUnknown', { workflowId: ref }) })
                 return { ok: false, error: `there is no workflow "${ref}" in the list; use an id from the context` }
             }
-            // Fluxo sem passos: o servidor aceitava e a execução falhava na validação, sob o toast verde.
-            if (found && found.stepCount === 0) {
-                notifications.show({ color: 'orange', title: t('copilot.tools.runFailed'),
-                    message: t('copilot.tools.runEmpty', { name: found.name }) })
-                return { ok: false, error: `workflow ${found.id} has no steps: it cannot run. Tell the user` }
-            }
             const workflowId = found?.id ?? ref
             // RCHFLW-243: a mesma checagem do Rodar da lista, sobre o documento que o /execute roda. Sem ela o Copilot
             // criava a execução que terminava FAILED. Sem conseguir ler o documento, segue: o servidor recusa o mesmo.
             const check = await productionRunCheck(workflowId)
+            // Fluxo sem passos: o servidor aceitava e a execução falhava na validação, sob o toast verde. Decide
+            // pelo documento, não pelo stepCount da lista: o Salvar não o atualiza, e o fluxo criado pelo chat (0
+            // passos), montado e salvo era recusado como vazio (revisão do RCHFLW-284). Com versão publicada, segue
+            // para a "Execução impedida", que aponta a versão: "monte no editor" não resolveria.
+            if (check?.blockers.empty && check.target.kind !== 'published') {
+                notifications.show({ color: 'orange', title: t('copilot.tools.runFailed'),
+                    message: t('copilot.tools.runEmpty', { name: found?.name ?? workflowId }) })
+                return { ok: false, error: `workflow ${workflowId} has no steps: it cannot run. Tell the user` }
+            }
             if (check && hasRunBlockers(check.blockers)) {
                 notifications.show({
                     id: RUN_BLOCKED_NOTIFICATION_ID,

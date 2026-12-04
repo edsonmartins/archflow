@@ -120,6 +120,7 @@ describe('runWorkflow lê a lista de agora, não a da montagem (RCHFLW-284 CP-08
 
   it('fluxo sem passos: o aviso de que não tem passos, com o nome — não a "Execução impedida"', async () => {
     await mountThenLoad()
+    workflowApiMock.get.mockResolvedValue({ ...entradaSaida, id: 'wf-5e1f0a11', steps: [] })
 
     const r = await run({ workflowId: 'qa10-g7a-copilot-CP2-vazio' }) as { ok: boolean; error: string }
 
@@ -128,7 +129,7 @@ describe('runWorkflow lê a lista de agora, não a da montagem (RCHFLW-284 CP-08
     expect(show).toHaveBeenCalledWith(expect.objectContaining({
       message: 'copilot.tools.runEmpty {"name":"qa10-g7a-copilot-CP2-vazio"}',
     }))
-    expect(workflowApiMock.get).not.toHaveBeenCalled()
+    expect(show).not.toHaveBeenCalledWith(expect.objectContaining({ title: 'editor.notif.runBlocked' }))
     expect(post).not.toHaveBeenCalled()
   })
 
@@ -139,6 +140,67 @@ describe('runWorkflow lê a lista de agora, não a da montagem (RCHFLW-284 CP-08
 
     expect(await run({ workflowId: '01599cb5' })).toMatchObject({ ok: true, executionId: 'exec-1' })
     expect(post).toHaveBeenCalledWith('/workflows/wf-01599cb5/execute', {})
+  })
+})
+
+/**
+ * Revisão do RCHFLW-284: com a lista de agora, as recusas da lista passaram a valer — e ela fica velha. O Salvar
+ * (updateWorkflow) não mexe no stepCount dela, e um fluxo criado depois da carga (outra aba) não está nela.
+ */
+describe('runWorkflow não recusa pela lista velha (revisão do RCHFLW-284)', () => {
+  it('stepCount 0 na lista, mas o documento salvo tem passos: roda', async () => {
+    await mountThenLoad()
+    // Criado pelo chat com steps: [], montado e salvo: a lista continua dizendo 0 passos.
+    workflowApiMock.get.mockResolvedValue({ ...entradaSaida, id: 'wf-5e1f0a11', steps: [entradaSaida.steps[1]] })
+    post.mockResolvedValue({ executionId: 'exec-2', status: 'RUNNING' })
+
+    expect(await run({ workflowId: 'wf-5e1f0a11' })).toMatchObject({ ok: true, executionId: 'exec-2' })
+    expect(post).toHaveBeenCalledWith('/workflows/wf-5e1f0a11/execute', {})
+    expect(show).not.toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('copilot.tools.runEmpty'),
+    }))
+  })
+
+  it('versão publicada sem passos: a "Execução impedida" que aponta a versão, não "monte no editor"', async () => {
+    await mountThenLoad()
+    workflowApiMock.deployment.mockResolvedValue({ versionId: 'v-3' })
+    workflowApiMock.version.mockResolvedValue({ id: 'v-3', number: 3, document: { ...entradaSaida, steps: [] } })
+
+    const r = await run({ workflowId: 'wf-01599cb5' }) as { ok: boolean; error: string }
+
+    expect(r.ok).toBe(false)
+    expect(r.error).toContain('run blocked')
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ title: 'editor.notif.runBlocked' }))
+    expect(show).not.toHaveBeenCalledWith(expect.objectContaining({
+      message: expect.stringContaining('copilot.tools.runEmpty'),
+    }))
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('fluxo que não está na lista carregada: relê a lista antes de recusar, e roda o que chegou nela', async () => {
+    await mountThenLoad()
+    // Criado em outra aba depois da carga: só a releitura o traz.
+    const novo = { id: 'wf-7c0ffee1', name: 'qa10-outra-aba', stepCount: 1 }
+    const reler = vi.fn(async () => { useWorkflowStore.setState({ workflows: [...FLUXOS, novo] as never }) })
+    useWorkflowStore.setState({ fetchWorkflows: reler as never })
+    workflowApiMock.get.mockResolvedValue({ ...entradaSaida, id: 'wf-7c0ffee1', steps: [entradaSaida.steps[1]] })
+    post.mockResolvedValue({ executionId: 'exec-3', status: 'RUNNING' })
+
+    expect(await run({ workflowId: 'qa10-outra-aba' })).toMatchObject({ ok: true, executionId: 'exec-3' })
+    expect(reler).toHaveBeenCalledWith({ force: true })
+    expect(post).toHaveBeenCalledWith('/workflows/wf-7c0ffee1/execute', {})
+  })
+
+  it('nem a lista relida o tem: "não há fluxo", sem chamar a API', async () => {
+    await mountThenLoad()
+    const reler = useWorkflowStore.getState().fetchWorkflows
+
+    const r = await run({ workflowId: 'wf-demo-001' }) as { ok: boolean; error: string }
+
+    expect(reler).toHaveBeenCalledWith({ force: true })
+    expect(r.error).toContain('there is no workflow "wf-demo-001"')
+    expect(workflowApiMock.get).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
   })
 })
 
