@@ -129,4 +129,23 @@ describe('WorkflowListPage — polimento QA8', () => {
     await waitFor(() => body.getByTestId('delete-workflow-confirm'))
     expect(body.queryByTestId('delete-workflow-error')).toBeNull()
   })
+
+  it('lista indisponível: o cartão Fluxos mostra "—" sem afirmar "0 etapa no total" (RCHFLW-283)', async () => {
+    useWorkflowStore.setState({ workflowsStatus: 'idle' })
+    workflowApiMock.list.mockRejectedValue(new Error('O servidor não respondeu'))
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(h(MantineProvider, null,
+        h(MemoryRouter, { initialEntries: ['/workflows'] },
+          h(Routes, null, h(Route, { path: '/workflows', element: h(WorkflowListPage) })))))
+    })
+    const ui = within(container)
+    await waitFor(() => ui.getByText('workflows.unavailable'))
+
+    const cartao = ui.getByText('workflows.stats.total').closest('.af-stat')!
+    expect(cartao.children[1].textContent).toBe('—')
+    expect(cartao.textContent).not.toContain('workflows.hints.total')
+  })
 })

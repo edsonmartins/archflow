@@ -236,8 +236,10 @@ export default function WorkflowListPage() {
             {error && <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}>{error}</Alert>}
 
             <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing="md">
+                {/* Sem a lista, a contagem de etapas também não existe: o "—" vinha com "0 etapa no total" embaixo
+                    (RCHFLW-283). As dicas dos outros cartões descrevem o que contam, não um número, e ficam. */}
                 <StatCard label={t('workflows.stats.total')} value={indisponivel ? '—' : workflows.length} icon={IconTopologyRing}
-                          accent="blue" hint={t('workflows.hints.total', { count: totalSteps })} />
+                          accent="blue" hint={indisponivel ? undefined : t('workflows.hints.total', { count: totalSteps })} />
                 <StatCard label={t('workflows.stats.published')} value={indisponivel ? '—' : counts.published} icon={IconBolt}
                           accent="teal" hint={t('workflows.hints.published')} />
                 <StatCard label={t('workflows.stats.unpublished')} value={indisponivel ? '—' : counts.unpublished} icon={IconFileText}
