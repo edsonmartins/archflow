@@ -95,6 +95,9 @@ const ERRO_YAML = {
 /** O que o usuário pt-BR precisa ler: a frase montada com linha/coluna, só o problema do parser como está. */
 const FRASE_PT = "YAML inválido na linha 6, coluna 1: expected the node content, but found '<stream end>'"
 
+/** O corpo que a resposta do PUT /yaml traz em cada teste. */
+let corpoDoPut: Record<string, unknown> = ERRO_YAML
+
 let root: Root | null = null
 let container: HTMLDivElement
 
@@ -120,6 +123,7 @@ async function click(el: HTMLElement) {
 describe('WorkflowEditor — erro de Salvar YAML', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    corpoDoPut = ERRO_YAML
     sessionStorage.clear()
     useWorkflowStore.setState({ currentWorkflow: null, error: null, loading: false })
     useFlowStore.setState({ nodes: [], edges: [], canvasApi: null, pendingCanvasOps: [], isExecuting: false })
@@ -131,7 +135,7 @@ describe('WorkflowEditor — erro de Salvar YAML', () => {
           { status: 200 })
       }
       if (/\/workflows\/wf-1\/yaml$/.test(url) && init?.method === 'PUT') {
-        return new Response(JSON.stringify(ERRO_YAML), { status: 400, statusText: 'Bad Request' })
+        return new Response(JSON.stringify(corpoDoPut), { status: 400, statusText: 'Bad Request' })
       }
       return new Response('', { status: 404 })
     }))
@@ -161,5 +165,27 @@ describe('WorkflowEditor — erro de Salvar YAML', () => {
     expect(faixa.textContent).not.toContain('"status"')
     // O toast diz o mesmo problema, não só "Falha ao salvar o YAML".
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: 'Erro no YAML', message: FRASE_PT }))
+  })
+
+  // RCHFLW-292: as recusas do YAML vazio e do id trocado saem do @ExceptionHandler local do SpringWorkflowYamlController
+  // ({status, error: "Bad Request", message}, sem `reason`) — o erro padrão do Spring não traz mais a frase. Os corpos
+  // abaixo são os que o MensagemNoCorpoDoErroTest (archflow-api) lê de um Tomcat de verdade.
+  it.each([
+    ['YAML vazio', '', { status: 400, error: 'Bad Request', message: 'YAML payload is empty' },
+      'O YAML está vazio — escreva o fluxo ou volte ao Canvas sem salvar.'],
+    ['id trocado', 'id: outro\nsteps: []\n',
+      { status: 400, error: 'Bad Request', message: "YAML id 'outro' does not match URL id 'wf-1'" },
+      'O id do YAML («outro») não é o deste fluxo («wf-1»). Volte o id: para «wf-1» antes de salvar.'],
+  ])('recusa do servidor (%s) chega traduzida à faixa', async (_caso, texto, corpo, frase) => {
+    corpoDoPut = corpo
+    const ui = await renderEditor()
+
+    await click(ui.getByTestId('editor-tab-code'))
+    const textarea = await waitFor(() => ui.getByRole('textbox') as HTMLTextAreaElement)
+    await act(async () => { fireEvent.change(textarea, { target: { value: texto } }) })
+    await click(ui.getByTestId('editor-save'))
+
+    const faixa = await waitFor(() => within(ui.getByTestId('yaml-editor')).getByRole('alert'))
+    expect(faixa.textContent).toBe(frase)
   })
 })

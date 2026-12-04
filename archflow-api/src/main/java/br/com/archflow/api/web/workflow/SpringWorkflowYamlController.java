@@ -222,6 +222,27 @@ public class SpringWorkflowYamlController {
     }
 
     /**
+     * As recusas deste controller — YAML vazio, id trocado, fluxo inexistente — com a frase em {@code message}
+     * (RCHFLW-292). Sem isto a {@code ResponseStatusException} vira o erro padrão do Spring, que sai sem
+     * {@code message} ({@code spring.web.error.include-message} fica desligada para a API inteira, senão o corpo de
+     * qualquer 400/500 sem handler levaria assinaturas e mensagens internas do Java), e a tela mostrava só
+     * "Bad Request". Local de propósito: vale só para as rotas de YAML, cujas frases são escritas aqui para o
+     * cliente. Sem {@code reason}: nesse campo a tela lê o problema de um YAML inválido e montaria
+     * "YAML inválido: …" em vez da frase própria de cada recusa.
+     */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, Object>> handleRecusa(ResponseStatusException e) {
+        HttpStatus status = HttpStatus.resolve(e.getStatusCode().value());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", e.getStatusCode().value());
+        body.put("error", status != null ? status.getReasonPhrase() : String.valueOf(e.getStatusCode().value()));
+        if (e.getReason() != null) {
+            body.put("message", e.getReason());
+        }
+        return ResponseEntity.status(e.getStatusCode()).headers(e.getHeaders()).body(body);
+    }
+
+    /**
      * {@code configuration} depois de Salvar YAML: as chaves que o YAML representa vêm do YAML (inclusive
      * a remoção — o usuário pode apagar o {@code allowedComponents} que vê ali); as que ele não representa
      * não têm como ter sido editadas, então ficam com o valor que o documento já tinha.
