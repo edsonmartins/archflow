@@ -129,6 +129,12 @@ describe('Tokens máx. com decimal (RCHFLW-279)', () => {
     expect(container.textContent).toContain('editor.properties.fields.maxTokensInteger')
     expect(rascunhosInvalidos()).toContain('editor.properties.fields.maxTokens')
 
+    // Sair do campo (o Mantine ajusta o valor no blur) não grava nem apaga o aviso.
+    await act(async () => { campoTokens().focus(); campoTokens().blur() })
+    expect(calls.filter(([k]) => k === 'maxTokens').map(([, v]) => v)).not.toContain(127)
+    expect(container.textContent).toContain('editor.properties.fields.maxTokensInteger')
+    expect(rascunhosInvalidos()).toContain('editor.properties.fields.maxTokens')
+
     // Corrigido para um inteiro: grava e o aviso sai.
     await apagar(campoTokens())
     await digitar(campoTokens(), '13')
