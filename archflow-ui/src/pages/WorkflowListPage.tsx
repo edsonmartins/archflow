@@ -141,8 +141,10 @@ export default function WorkflowListPage() {
                         : mensagemDoErro(e, t('workflows.toggleErrorMsg')),
             });
         }
-        // Relê mesmo na falha: o fluxo pode ter sido excluído ou mudado em outra aba.
-        await fetchWorkflows().catch(() => { /* o erro da lista aparece no alerta da página */ });
+        // Relê mesmo na falha: o fluxo pode ter sido excluído ou mudado em outra aba. Com `force`, como o criar
+        // (RCHFLW-208): uma leitura no ar foi pedida antes do PATCH, e o card voltava ao status de antes (revisão do
+        // RCHFLW-307 — a releitura de fundo do chat tornou essa leitura no ar comum).
+        await fetchWorkflows({ force: true }).catch(() => { /* o erro da lista aparece no alerta da página */ });
     };
     // Rodar pede a entrada antes (RunInputModal); sem ela o fluxo rodava sempre sem input.
     const [runId, setRunId] = useState<string | null>(null);
