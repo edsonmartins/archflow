@@ -158,7 +158,10 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
         // Sem os espaços das pontas, como a URL base: a chave colada com uma quebra de linha no fim não é outra
         // chave, e o cabeçalho HTTP não a aceitaria (reteste QA10).
         String valor = incoming.trim();
-        if (LinktorConfigDto.isMaskOf(valor, previous)) return previous;
+        // A máscara também é conferida como veio: o segredo inicial sai cru das propriedades, e com espaço nas pontas
+        // a máscara do GET o leva junto — aparada, deixava de ser a máscara e virava a chave gravada (revisão QA10 do
+        // RCHFLW-255).
+        if (LinktorConfigDto.isMaskOf(incoming, previous) || LinktorConfigDto.isMaskOf(valor, previous)) return previous;
         return valor;
     }
 
