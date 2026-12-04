@@ -86,6 +86,20 @@ describe('caixa de mensagem com a lista de fluxos carregando (RCHFLW-284 CP-01)'
     expect(lib.input.at(-1)!.textArea).toBeUndefined()
   })
 
+  // Revisão do RCHFLW-284: na biblioteca, Enter com o agente rodando e sem onSubmitMessage chama onStop — a execução
+  // (o copiloto montando um fluxo) era abortada. Rodando, a caixa fica como sempre: o Enter com texto enfileira.
+  it('com o agente rodando, a caixa não muda: Enter enfileira a mensagem, não para a execução', async () => {
+    useWorkflowStore.setState({ workflowsStatus: 'loading', workflows: [] })
+    const onSubmitMessage = vi.fn()
+    const onStop = vi.fn()
+
+    await slot(p => p.input, { onSubmitMessage, onStop, isRunning: true })
+
+    expect(lib.input.at(-1)!.onSubmitMessage).toBe(onSubmitMessage)
+    expect(lib.input.at(-1)!.onStop).toBe(onStop)
+    expect(lib.input.at(-1)!.textArea).toBeUndefined()
+  })
+
   it('lista que falhou não trava o chat (nada vai carregar sozinho)', async () => {
     useWorkflowStore.setState({ workflowsStatus: 'failed', workflows: [] })
     const onSubmitMessage = vi.fn()

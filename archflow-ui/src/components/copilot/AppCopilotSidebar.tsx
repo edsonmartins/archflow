@@ -86,11 +86,15 @@ const TranslatedHeader = Object.assign(TranslatedHeaderView, {
  * <p>Só "loading": "failed" libera (o contexto segue dizendo "not loaded" e nada vai carregar sozinho), e uma releitura
  * de lista já carregada não volta a "loading" (workflow-store). Vai como componente de identidade estável no módulo,
  * pelo motivo do cabeçalho acima.</p>
+ *
+ * <p>Com o agente rodando, a caixa fica como sempre (revisão do RCHFLW-284): na biblioteca, Enter sem onSubmitMessage
+ * durante uma execução chama onStop, e a execução — o copiloto montando um fluxo — era abortada; com ele, a mensagem
+ * espera a execução terminar. Um onSubmitMessage que não envia não serve: depois dele a biblioteca esvazia a caixa.</p>
  */
 function WorkflowsAwareInputView(props: CopilotChatInputProps) {
     const { t } = useTranslation();
     const loading = useWorkflowStore((s) => s.workflowsStatus === 'loading');
-    if (!loading) return <CopilotChatInput {...props} />;
+    if (!loading || props.isRunning) return <CopilotChatInput {...props} />;
     return (
         <CopilotChatInput
             {...props}
