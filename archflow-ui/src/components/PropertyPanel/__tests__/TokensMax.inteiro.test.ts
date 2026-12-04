@@ -160,7 +160,7 @@ describe('Tokens máx. com decimal (RCHFLW-279)', () => {
     expect(rascunhosInvalidos()).toContain('editor.properties.fields.maxTokens')
   })
 
-  it('LLM Chat: "12,50" (zero à direita) mantém o aviso, o Salvar recusa e o gravado fica o 12 de antes da vírgula', async () => {
+  it('LLM Chat: "12,50" (zero à direita) mantém o aviso, o Salvar recusa e fica o 12 de antes da vírgula', async () => {
     const calls: [string, unknown][] = []
     const nodeData: FlowNodeData = { label: 'LLM', componentId: 'llm-chat', nodeType: 'llm-chat', status: 'idle',
       config: {} }

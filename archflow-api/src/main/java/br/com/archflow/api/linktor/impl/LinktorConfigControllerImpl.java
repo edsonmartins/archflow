@@ -161,7 +161,9 @@ public class LinktorConfigControllerImpl implements LinktorConfigController {
         // A máscara também é conferida como veio: o segredo inicial sai cru das propriedades, e com espaço nas pontas
         // a máscara do GET o leva junto — aparada, deixava de ser a máscara e virava a chave gravada (revisão QA10 do
         // RCHFLW-255).
-        if (LinktorConfigDto.isMaskOf(incoming, previous) || LinktorConfigDto.isMaskOf(valor, previous)) return previous;
+        if (LinktorConfigDto.isMaskOf(incoming, previous) || LinktorConfigDto.isMaskOf(valor, previous)) {
+            return previous;
+        }
         return valor;
     }
 

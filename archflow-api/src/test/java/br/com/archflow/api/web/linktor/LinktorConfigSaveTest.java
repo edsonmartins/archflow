@@ -220,8 +220,9 @@ class LinktorConfigSaveTest {
     @Test
     @DisplayName("revisão QA10: segredo inicial com espaço nas pontas — GET → PUT só do Timeout mantém o guardado")
     void segredoInicialComEspacoMantido() throws Exception {
-        // O initial vem cru das propriedades (ARCHFLOW_LINKTOR_APIKEY="...123 "). A máscara do GET leva o espaço; aparada
-        // antes de comparar, deixava de ser a máscara e virava a chave gravada — o Inbox caía em LINKTOR_BAD_CREDENTIAL.
+        // O initial vem cru das propriedades (ARCHFLOW_LINKTOR_APIKEY="...123 "). A máscara do GET leva o espaço;
+        // aparada antes de comparar, deixava de ser a máscara e virava a chave gravada — o Inbox caía em
+        // LINKTOR_BAD_CREDENTIAL.
         String chave = "qa10-fake-linktor-key-123 ";
         String token = "\tqa10-fake-access-token-654";
         mvc = build(new LinktorConfigDto(true, "http://localhost:8081/api/v1", chave, token, "npx linktor", 30));

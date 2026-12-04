@@ -142,8 +142,9 @@ class LinktorHttpClientContratoTest {
     void acentoEEspacoSaoEnviados(String chave) {
         linktor.responde("GET", "/conversations", 401,
                 "{\"success\":false,\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"invalid api key\"}}");
-        LinktorHttpClient comChave = new LinktorHttpClient(new br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl(
-                new br.com.archflow.api.linktor.dto.LinktorConfigDto(true, linktor.baseUrl(), chave, "", "", 5)));
+        var config = new br.com.archflow.api.linktor.dto.LinktorConfigDto(true, linktor.baseUrl(), chave, "", "", 5);
+        LinktorHttpClient comChave = new LinktorHttpClient(
+                new br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl(config));
 
         assertThatThrownBy(() -> comChave.listConversations(25, 0))
                 .isInstanceOfSatisfying(LinktorHttpException.class, e -> assertThat(e.status()).isEqualTo(401));

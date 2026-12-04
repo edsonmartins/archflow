@@ -16,9 +16,10 @@ public class LinktorIndisponivelException extends IllegalStateException {
     public static final String SEM_URL = "LINKTOR_NOT_CONFIGURED";
     /**
      * A chave ou o token têm caractere que não cabe num cabeçalho HTTP: acima de U+00FF ("…", aspas tipográficas,
-     * emoji) ou de controle (quebra de linha). Acento e espaço no meio não são este caso — a chave vai e o Linktor
-     * responde 401 (revisão QA10). O cliente HTTP recusava com "invalid header value: \"<o valor>\"", em inglês e
-     * repetindo o segredo na tela (reteste QA10 do RCHFLW-255, passo 6). A frase desta exceção nunca traz o valor.
+     * emoji) ou de controle (quebra de linha). Acento e espaço no meio não são este caso: a chave é enviada (o acento,
+     * trocado por "?", porque o cliente HTTP do JDK escreve o cabeçalho em ASCII) e quem responde é o Linktor (revisão
+     * QA10). O cliente HTTP recusava com "invalid header value: \"<o valor>\"", em inglês e repetindo o segredo na
+     * tela (reteste QA10 do RCHFLW-255, passo 6). A frase desta exceção nunca traz o valor.
      */
     public static final String CREDENCIAL_INVALIDA = "LINKTOR_BAD_CREDENTIAL";
 
