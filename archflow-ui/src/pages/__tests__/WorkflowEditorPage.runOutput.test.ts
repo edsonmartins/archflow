@@ -216,4 +216,24 @@ describe('WorkflowEditor — saída dos nós depois do run', () => {
     await act(async () => { fireEvent.click(within(container).getByTestId('editor-run')) })
     expect(notifications.hide).toHaveBeenCalledWith(aviso!.id)
   })
+
+  it('RUN_FINISHED FAILED: o aviso do motivo também sai no Executar com YAML não salvo na aba Código', async () => {
+    const { notifications } = await import('@mantine/notifications')
+    yamlApiMock.get.mockResolvedValue({ id: 'wf-1', yaml: 'id: wf-1\n', version: '1.0.0', updatedAt: 'v1' })
+    const emit = await startRun()
+    emit({ type: 'RUN_STARTED', runId: 'exec-9' })
+    emit({ type: 'STEP_FINISHED', stepId: 'b', status: 'STEP_FAILED', durationMs: 3, error: 'boom' })
+    emit({ type: 'RUN_FINISHED', result: { status: 'FAILED' } })
+    const aviso = vi.mocked(notifications.show).mock.calls.map(c => c[0]).at(-1)
+    expect(aviso).toMatchObject({ message: 'boom', autoClose: false })
+
+    const ui = within(container)
+    await act(async () => { fireEvent.click(ui.getByTestId('editor-tab-code')) })
+    const textarea = await waitFor(() => ui.getByRole('textbox') as HTMLTextAreaElement)
+    await act(async () => { fireEvent.change(textarea, { target: { value: 'id: wf-1\n# editado\n' } }) })
+    vi.mocked(notifications.hide).mockClear()
+    await act(async () => { fireEvent.click(ui.getByTestId('editor-run')) })
+
+    expect(notifications.hide).toHaveBeenCalledWith(aviso!.id)
+  })
 })

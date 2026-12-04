@@ -878,14 +878,15 @@ export function WorkflowEditor() {
     // Nó sem execução ou campo obrigatório vazio: o run nem começa, e o aviso diz qual nó (e qual campo)
     // corrigir (RCHFLW-11, RCHFLW-92). Com YAML não salvo na aba Código, o canvas não é o que vai rodar —
     // aí quem recusa é o servidor, no início da execução.
+    // Um aviso novo substitui o anterior (mesmo id); sem bloqueio, o que estava aberto sai (RCHFLW-214). Fora do if: o
+    // aviso de falha do run anterior (RCHFLW-302) também ocupa esse lugar e sai no Executar com YAML não salvo.
+    hideRunBlocked()
     if (!(view === 'yaml' && yamlDirty)) {
       // Com as arestas: ramo que o nó não declara (RCHFLW-147), destino inexistente e ciclo (RCHFLW-188).
       const snapshot = useFlowStore.getState().getCanvasSnapshot()
       const blockers = runBlockers(snapshot.steps.map(s => ({
         id: s.id, label: s.label, componentId: s.componentId, type: s.type, config: s.config,
       })), snapshot.connections)
-      // Um aviso novo substitui o anterior (mesmo id); sem bloqueio, o que estava aberto sai (RCHFLW-214).
-      hideRunBlocked()
       if (hasRunBlockers(blockers)) {
         runBlockedShownRef.current = true
         notifications.show({
