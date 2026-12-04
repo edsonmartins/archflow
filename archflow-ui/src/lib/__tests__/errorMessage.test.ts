@@ -113,4 +113,12 @@ describe('mensagemDeYamlInvalido', () => {
         expect(mensagemDeYamlInvalido(new TypeError('Failed to fetch'), t, 'fallback')).toBe('Failed to fetch')
         expect(mensagemDeYamlInvalido(undefined, t, 'fallback')).toBe('fallback')
     })
+
+    // RCHFLW-292: com spring.web.error.include-message o 404 do PUT /yaml chega com "Workflow not found: wf-1" — em
+    // inglês. O fluxo foi excluído em outra aba: a frase é a do 404 do Salvar.
+    it('404 (fluxo excluído) dá a frase do 404 do Salvar, não a do servidor em inglês', () => {
+        const erro = new ApiError(404, 'Workflow not found: wf-1',
+            '{"timestamp":"2026-12-04T10:00:00Z","status":404,"error":"Not Found","message":"Workflow not found: wf-1"}')
+        expect(mensagemDeYamlInvalido(erro, t, 'fallback')).toBe('editor.notif.saveErrorNotFound {}')
+    })
 })

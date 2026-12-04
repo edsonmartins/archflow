@@ -93,6 +93,11 @@ export function mensagemDeYamlInvalido(erro: unknown, t: Traduzir, fallback = ''
             return t('editor.yamlInvalid', { reason })
         }
     }
+    // 404: o fluxo foi excluído em outra aba. Com a frase do servidor chegando de novo (RCHFLW-292), a tela mostraria
+    // "Workflow not found: wf-…" em inglês; vale a mesma frase do 404 do Salvar do canvas.
+    if (erro && typeof erro === 'object' && (erro as { status?: unknown }).status === 404) {
+        return t('editor.notif.saveErrorNotFound')
+    }
     return recusaDoYamlTraduzida(mensagemDoErro(erro, fallback), t)
 }
 

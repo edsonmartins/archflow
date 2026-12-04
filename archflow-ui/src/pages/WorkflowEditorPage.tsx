@@ -167,6 +167,17 @@ function saveFailureMessage(e: unknown, t: (key: string) => string): string {
   return t('editor.notif.saveErrorMsg')
 }
 
+/**
+ * A frase de um RUN_ERROR. Fluxo excluído em outra aba (RCHFLW-292): o /ag-ui/workflows/{id} responde 200 com o RUN_ERROR
+ * "workflow not found: <id>" em vez de um 404, então o tratamento do 404 do run nunca era usado e quem só executa
+ * (EXECUTOR) lia a frase crua, em inglês. Vira a mesma frase do 404 do Salvar.
+ */
+function runErrorMessage(message: unknown, t: (key: string) => string): string {
+  if (typeof message !== 'string' || !message) return t('editor.notif.execFailedMsg')
+  if (/^workflow not found: /.test(message)) return t('editor.notif.saveErrorNotFound')
+  return message
+}
+
 /** O PUT foi recusado porque o fluxo mudou no servidor desde que o editor o leu (RCHFLW-125). */
 function isSaveConflict(e: unknown): boolean {
   return (e as { status?: unknown } | null)?.status === 409
@@ -766,9 +777,7 @@ export function WorkflowEditor() {
         void fillNodeOutputs()
         notifications.show({
           title:   t('editor.notif.execFailed'),
-          message: typeof ev.message === 'string' && ev.message
-            ? ev.message
-            : t('editor.notif.execFailedMsg'),
+          message: runErrorMessage(ev.message, t),
           color:   'red',
         })
         break
@@ -904,9 +913,11 @@ export function WorkflowEditor() {
       // Mesma mensagem que o Salvar YAML mostraria no editor: o erro de validação do backend é o que
       // diz ao usuário o que corrigir.
       if (viaYaml) setYamlError(mensagemDeYamlInvalido(e, t, t('editor.notif.yamlErrorMsg')))
+      // A frase do Salvar (RCHFLW-292): com o fluxo excluído em outra aba, o Executar do DESIGNER (que salva antes)
+      // dizia só "Falha ao salvar o fluxo", enquanto o Salvar já dizia que o fluxo não existe mais.
       notifications.show({
         title:   t('editor.notif.execStartError'),
-        message: t('editor.notif.saveErrorMsg'),
+        message: saveFailureMessage(e, t),
         color:   'red',
       })
       return
