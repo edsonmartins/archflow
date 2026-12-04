@@ -57,6 +57,8 @@ import java.util.Optional;
 @RequestMapping("/api/conversations")
 public class SpringConversationController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SpringConversationController.class);
+
     /** Chave do tenant dono nos metadados da mensagem que abre a conversa e no contexto da suspensa. */
     public static final String TENANT_METADATA = "tenantId";
 
@@ -392,6 +394,8 @@ public class SpringConversationController {
         if (refusal.isEmpty()) {
             return;
         }
+        // A mesma linha que o interceptor registrava ao recusar: a recusa desta rota saiu de lá, o rastro não.
+        log.warn("Denying POST /api/conversations/{}/messages — {}", conversationId, refusal.get().get("message"));
         Map<String, Object> body = new LinkedHashMap<>(refusal.get());
         String workflowId = flows != null && exists(conversationId) && belongsToCaller(conversationId)
                 ? flows.linkedWorkflow(conversationId).orElse(null) : null;
