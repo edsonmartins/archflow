@@ -141,8 +141,15 @@ export default function ScheduledTriggersPage() {
     const [editing, setEdit]  = useState<ScheduledTrigger | null>(null)
     const [draft, setDraft]   = useState<NewDraft>(blankDraft)
     // O Salvar em andamento (RCHFLW-175): o segundo clique, ou o Enter repetido, mandava outro POST.
+    // A trava sobrevive ao sucesso (QA10 EXTRA-1): o modal ainda anima a saída depois da resposta, e o 2º clique de um
+    // duplo clique (100–150 ms) caía no Salvar dele já com `editing` zerado — virava um POST e um gatilho duplicado.
+    // Só a falha (o formulário continua aberto para corrigir) ou a próxima abertura a soltam.
     const [saving, setSaving] = useState(false)
     const savingRef = useRef(false)
+    const liberarSalvar = () => {
+        savingRef.current = false
+        setSaving(false)
+    }
     // Os gatilhos com "Disparar agora" em andamento (RCHFLW-176): o clique duplo disparava o agente duas vezes.
     // O ref decide na hora do clique (o estado só chega no próximo render); o estado troca o ícone da linha.
     const firingRef = useRef(new Set<string>())
@@ -184,10 +191,12 @@ export default function ScheduledTriggersPage() {
     useEffect(() => { reload() }, [listTenant])
 
     const openCreate = () => {
+        liberarSalvar()
         setDraft({ ...blankDraft, tenantId: acting.tenantId ?? '' })
         setEdit({} as ScheduledTrigger)
     }
     const openEdit = (trig: ScheduledTrigger) => {
+        liberarSalvar()
         const { operation, ...rest } = (trig.payload ?? {}) as Record<string, unknown>
         setDraft({
             name: trig.name,
@@ -202,7 +211,9 @@ export default function ScheduledTriggersPage() {
     }
 
     const save = async () => {
-        if (savingRef.current) return
+        // Sem formulário aberto não há o que salvar (QA10 EXTRA-1): é o Salvar do modal que está saindo, e com
+        // `editing` nulo ele cairia no create.
+        if (savingRef.current || editing === null) return
         let parsedPayload: Record<string, unknown>
         try {
             const parsed: unknown = draft.payloadJson.trim() ? JSON.parse(draft.payloadJson) : {}
@@ -236,13 +247,11 @@ export default function ScheduledTriggersPage() {
             setEdit(null)
             await reload()
         } catch (e) {
+            liberarSalvar()
             notifications.show({ color: 'red', title: t('triggers.saveFailed'),
                 message: saveErrorMessage(e, t, draft.cronExpression) })
             // No conflito a lista é relida: quem fechar e abrir de novo edita a versão atual.
             if (e instanceof ApiError && e.details?.code === 'TRIGGER_CONFLICT') void reload()
-        } finally {
-            savingRef.current = false
-            setSaving(false)
         }
     }
 

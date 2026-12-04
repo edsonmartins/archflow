@@ -284,6 +284,66 @@ describe('Salvar (RCHFLW-175, RCHFLW-191)', () => {
   })
 })
 
+describe('Salvar com o modal saindo (QA10 EXTRA-1)', () => {
+  /**
+   * Com as transições ligadas, como no navegador: o modal fechado ainda anima a saída (~200 ms) com o Salvar na tela.
+   * Com `env: 'test'` ele desmonta na hora e o 2º clique não teria onde cair.
+   */
+  async function renderComTransicoes() {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    await act(async () => { root!.render(h(MantineProvider, null, h(ScheduledTriggersPage))) })
+    await waitFor(() => expect(tabela.records.length).toBeGreaterThan(0))
+  }
+
+  async function abrirEdicao() {
+    await act(async () => { tabela.onIconClick!('edit', tabela.records[0]) })
+    return await waitFor(() => body().getByTestId('trigger-save'))
+  }
+
+  it('editar e clicar Salvar de novo logo depois da resposta não cria um gatilho novo', async () => {
+    triggersMock.update.mockResolvedValue(gatilho())
+    await renderComTransicoes()
+    const salvarBotao = await abrirEdicao()
+
+    await act(async () => { fireEvent.click(salvarBotao) })
+    // O PUT respondeu e o modal fechou, mas ainda está saindo: o 2º clique do duplo clique cai no mesmo Salvar.
+    expect(document.body.contains(salvarBotao)).toBe(true)
+    await act(async () => { fireEvent.click(salvarBotao) })
+
+    expect(triggersMock.update).toHaveBeenCalledTimes(1)
+    expect(triggersMock.create).not.toHaveBeenCalled()
+  })
+
+  it('a falha solta a trava: o formulário continua aberto e o Salvar seguinte envia', async () => {
+    triggersMock.update.mockRejectedValueOnce(new ApiError(500, 'fora do ar'))
+    triggersMock.update.mockResolvedValueOnce(gatilho())
+    await renderComTransicoes()
+    const salvarBotao = await abrirEdicao()
+
+    await act(async () => { fireEvent.click(salvarBotao) })
+    await act(async () => { fireEvent.click(body().getByTestId('trigger-save')) })
+
+    expect(triggersMock.update).toHaveBeenCalledTimes(2)
+    expect(triggersMock.create).not.toHaveBeenCalled()
+  })
+
+  it('a próxima abertura solta a trava do sucesso anterior', async () => {
+    triggersMock.update.mockResolvedValue(gatilho())
+    await renderComTransicoes()
+    const primeiro = await abrirEdicao()
+    await act(async () => { fireEvent.click(primeiro) })
+    // O modal termina de sair antes de abrir de novo.
+    await waitFor(() => expect(body().queryByTestId('trigger-save')).toBeNull())
+
+    const segundo = await abrirEdicao()
+    await act(async () => { fireEvent.click(segundo) })
+
+    expect(triggersMock.update).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('Ver resposta (RCHFLW-191)', () => {
   it('abre a última execução e mostra a resposta do agente e o requestId', async () => {
     const disparado = gatilho({ lastRequestId: '249a5087-935a-4054-b77e-650ac2291c77', lastStatus: 'COMPLETED' })
