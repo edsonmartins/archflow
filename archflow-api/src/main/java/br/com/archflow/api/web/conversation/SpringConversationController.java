@@ -344,6 +344,7 @@ public class SpringConversationController {
     @PostMapping("/{id}/messages")
     public SendMessageResponse sendMessage(@PathVariable String id,
                                            @RequestBody SendMessageRequest request) {
+        requireCanSend(id);
         String tenantId = TenantContext.currentTenantId();
         ConversationMessage message;
         String workflowId = null;
@@ -354,7 +355,7 @@ public class SpringConversationController {
             requireNotCancelled(id);
             workflowId = flows == null ? null : flows.linkedWorkflow(id).orElse(null);
             if (workflowId != null) {
-                requireCanRunLinkedFlow(id, workflowId);
+                requireNotAwaitingForm(id);
             }
             message = ConversationMessage.user(id, request.content());
         } else {
@@ -375,24 +376,38 @@ public class SpringConversationController {
     }
 
     /**
-     * A fala numa conversa ligada a um fluxo executa o fluxo, então exige o que o {@code POST /api/workflows/{id}/execute}
-     * exige ({@code workflow:execute}) de quem envia — conferido aqui também, e não só pelo interceptor de
-     * {@code /api/conversations/**}: é esta regra que não pode afrouxar se a das conversas mudar. E, enquanto a conversa
-     * espera o formulário de uma execução, a fala livre é recusada (409): uma nova execução tentaria pedir outro
-     * formulário na mesma conversa e falharia. Nos dois casos nada é gravado.
+     * Falar na conversa exige {@code workflow:execute}: cada fala aciona o agente ou, numa conversa ligada a um fluxo,
+     * executa o fluxo — o que o {@code POST /api/workflows/{id}/execute} exige. Conferido aqui, antes de qualquer
+     * gravação, e não no interceptor de {@code /api/conversations/**} (que deixa esta rota para cá,
+     * {@link WorkflowPermissionInterceptor#refusedByController}): numa conversa ligada a recusa diz por quê, e o
+     * interceptor, que só vê o caminho, respondia antes com a frase genérica em inglês — a daqui nunca era alcançada
+     * (RCHFLW-304). Conversa de outro tenant, ou que não existe, recebe a genérica: a recusa não revela o vínculo dela.
      */
-    private void requireCanRunLinkedFlow(String conversationId, String workflowId) {
-        if (authEnabled) {
-            Optional<Map<String, Object>> refusal = WorkflowPermissionInterceptor.refusal(currentRequest(),
-                    ApiKeyScope.WORKFLOW_EXECUTE.getPermission());
-            if (refusal.isPresent()) {
-                Map<String, Object> body = new LinkedHashMap<>(refusal.get());
-                body.put("message", "Esta conversa está ligada ao fluxo " + workflowId + ": cada mensagem executa o "
-                        + "fluxo, o que exige a permissão " + ApiKeyScope.WORKFLOW_EXECUTE.getPermission()
-                        + ", que você não tem. Peça a um administrador.");
-                throw new PermissionDeniedException(body);
-            }
+    private void requireCanSend(String conversationId) {
+        if (!authEnabled) {
+            return;
         }
+        Optional<Map<String, Object>> refusal = WorkflowPermissionInterceptor.refusal(currentRequest(),
+                ApiKeyScope.WORKFLOW_EXECUTE.getPermission());
+        if (refusal.isEmpty()) {
+            return;
+        }
+        Map<String, Object> body = new LinkedHashMap<>(refusal.get());
+        String workflowId = flows != null && exists(conversationId) && belongsToCaller(conversationId)
+                ? flows.linkedWorkflow(conversationId).orElse(null) : null;
+        if (workflowId != null) {
+            body.put("message", "Esta conversa está ligada ao fluxo " + workflowId + ": cada mensagem executa o "
+                    + "fluxo, o que exige a permissão " + ApiKeyScope.WORKFLOW_EXECUTE.getPermission()
+                    + ", que você não tem. Peça a um administrador.");
+        }
+        throw new PermissionDeniedException(body);
+    }
+
+    /**
+     * Enquanto a conversa ligada a um fluxo espera o formulário de uma execução, a fala livre é recusada (409): uma
+     * nova execução tentaria pedir outro formulário na mesma conversa e falharia. Nada é gravado.
+     */
+    private void requireNotAwaitingForm(String conversationId) {
         if (conversationService.getById(conversationId)
                 .filter(s -> s.getStatus() == SuspendedConversation.ConversationStatus.WAITING).isPresent()) {
             throw new IllegalStateException("A conversa " + conversationId + " espera o envio do formulário; "

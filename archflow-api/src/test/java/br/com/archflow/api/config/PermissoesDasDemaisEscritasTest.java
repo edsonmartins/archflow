@@ -11,6 +11,7 @@ import br.com.archflow.api.agui.AgUiAgentController;
 import br.com.archflow.api.approval.ApprovalController;
 import br.com.archflow.api.brainsentry.BrainSentryConfigController;
 import br.com.archflow.api.conversation.ConversationController;
+import br.com.archflow.api.conversation.ConversationFlowService;
 import br.com.archflow.api.conversation.ConversationReplyService;
 import br.com.archflow.api.conversation.ConversationResumeService;
 import br.com.archflow.api.events.EventController;
@@ -45,6 +46,7 @@ import br.com.archflow.api.web.triggers.SpringScheduledTriggerController;
 import br.com.archflow.api.web.workflow.SpringWorkflowMcpToolsController;
 import br.com.archflow.api.workflow.WorkflowConfigController;
 import br.com.archflow.api.workflow.dto.McpServerDto;
+import br.com.archflow.conversation.domain.Conversation;
 import br.com.archflow.conversation.form.FormRegistry;
 import br.com.archflow.conversation.service.ConversationService;
 import br.com.archflow.conversation.state.SuspendedConversation;
@@ -94,6 +96,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -147,6 +150,7 @@ class PermissoesDasDemaisEscritasTest {
     private ConversationService conversations;
     private ConversationResumeService resume;
     private ConversationReplyService reply;
+    private ConversationFlowService fluxos;
     private VendaxAgentDispatcher vendax;
     private InvocacaoEmFluxo invocacaoEmFluxo;
     private MockMvc mvcAtual;
@@ -201,6 +205,7 @@ class PermissoesDasDemaisEscritasTest {
         conversations = mock(ConversationService.class);
         resume = mock(ConversationResumeService.class);
         reply = mock(ConversationReplyService.class);
+        fluxos = mock(ConversationFlowService.class);
         vendax = mock(VendaxAgentDispatcher.class);
         invocacaoEmFluxo = mock(InvocacaoEmFluxo.class);
     }
@@ -211,6 +216,7 @@ class PermissoesDasDemaisEscritasTest {
                 resume, mock(FormRegistry.class));
         // As três leem a propriedade por @Value em campo; aqui não há contexto Spring para injetá-la.
         ReflectionTestUtils.setField(conversa, "authEnabled", authEnabled);
+        conversa.setConversationFlows(fluxos);
         var invoke = new VendaxInvokeController(vendax);
         ReflectionTestUtils.setField(invoke, "invokeKey", CHAVE_DO_CORE);
         var invokeEmFluxo = new InvocacaoEmFluxoController(invocacaoEmFluxo);
@@ -651,6 +657,35 @@ class PermissoesDasDemaisEscritasTest {
             }
             assertPassou(como("VIEWER", corpo(post("/api/knowledge-bases/kb-1/search"), "{\"query\":\"x\"}")));
             assertChamado(knowledge);
+        }
+
+        @Test
+        @DisplayName("RCHFLW-304: VIEWER falando numa conversa ligada a um fluxo recebe o 403 que diz por quê; na de "
+                + "outro tenant, o genérico, sem revelar o vínculo; nada é gravado")
+        void conversaLigadaDizPorQue() throws Exception {
+            when(conversations.getRecord("conv-ligada")).thenReturn(Optional.of(new Conversation("conv-ligada",
+                    DefaultTenant.ID, "", null, null, null, null, null, null, "wf-1")));
+            when(conversations.getRecord("conv-alheia")).thenReturn(Optional.of(new Conversation("conv-alheia",
+                    "tenant-b", "", null, null, null, null, null, null, "wf-2")));
+            when(fluxos.linkedWorkflow("conv-ligada")).thenReturn(Optional.of("wf-1"));
+            when(fluxos.linkedWorkflow("conv-alheia")).thenReturn(Optional.of("wf-2"));
+            mvcAtual = mvc(true);
+
+            MvcResult ligada = como("VIEWER", corpo(post("/api/conversations/conv-ligada/messages"),
+                    "{\"content\":\"oi\"}"));
+            assertNegado(ligada, "workflow:execute", "VIEWER");
+            assertThat(json.readTree(ligada.getResponse().getContentAsString()).path("message").asText())
+                    .startsWith("Esta conversa está ligada ao fluxo wf-1:");
+
+            MvcResult alheia = como("VIEWER", corpo(post("/api/conversations/conv-alheia/messages"),
+                    "{\"content\":\"oi\"}"));
+            assertNegado(alheia, "workflow:execute", "VIEWER");
+            assertThat(json.readTree(alheia.getResponse().getContentAsString()).path("message").asText())
+                    .doesNotContain("wf-2");
+
+            verify(conversations, never()).addMessage(any());
+            verify(fluxos, never()).runAsync(any(), any(), any(), any());
+            verifyNoInteractions(reply);
         }
     }
 
