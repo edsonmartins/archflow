@@ -80,7 +80,8 @@ export interface GovernanceProfileInfo {
 
 export interface McpServerInfo {
   name:      string
-  transport: 'stdio' | 'sse'
+  // 'http': os servidores de archflow.mcp.servers.<ref>, que vêm só com o nome (RCHFLW-267).
+  transport: 'stdio' | 'sse' | 'http'
   command:   string | null
   url:       string | null
   toolCount: number

@@ -17,8 +17,8 @@ export function McpToolFields({ nodeData, update }: FieldProps) {
   const selectedTool   = getConfig(nodeData, 'mcpTool',   '') as string
 
   // Rotas do editor, não as de /api/admin/mcp (RCHFLW-267): aquelas são só do ADMIN desde o RCHFLW-233, e o DESIGNER
-  // recebia 403 e via "Nenhum servidor MCP configurado". A lista é a mesma do seletor de servidores dos agentes (o
-  // Linktor quando ligado); as ferramentas vêm de /api/workflow/mcp-servers/{nome}/tools.
+  // recebia 403 e via "Nenhum servidor MCP configurado". A lista é a da inspeção MCP (o Linktor quando ligado e os
+  // servidores de archflow.mcp.servers); as ferramentas vêm de /api/workflow/mcp-servers/{nome}/tools.
   useEffect(() => {
     workflowConfigApi.getMcpServers()
         .then(list => setServers(list.map(s => s.name)))

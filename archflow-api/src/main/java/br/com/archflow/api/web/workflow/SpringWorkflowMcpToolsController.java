@@ -3,8 +3,6 @@ package br.com.archflow.api.web.workflow;
 import br.com.archflow.api.config.WorkflowPermissionInterceptor;
 import br.com.archflow.api.mcp.McpInspectionController;
 import br.com.archflow.api.mcp.dto.McpInspectionDtos.McpToolDto;
-import br.com.archflow.api.workflow.WorkflowConfigController;
-import br.com.archflow.api.workflow.dto.McpServerDto;
 import br.com.archflow.model.security.ApiKeyScope;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,19 +29,20 @@ import java.util.Optional;
  * conecta no servidor. Por isso exige {@code workflow:update} — quem configura o nó (DESIGNER e ADMIN); VIEWER e
  * EXECUTOR veem o painel só para leitura e continuariam subindo o processo, que é o que o RCHFLW-233 impediu. E só
  * aceita os servidores que o seletor do editor lista, e só devolve as ferramentas (nada de prompts nem resources).</p>
+ *
+ * <p>A lista aceita é a de {@link McpInspectionController#listServerNames()} — a mesma de que o seletor do editor é
+ * montado, que respeita o tenant e o liga/desliga do Linktor. Conferida contra a lista do editor quando esta só tinha
+ * o Linktor, a rota recusava com 404 os servidores de {@code archflow.mcp.servers}, que o ADMIN via antes.</p>
  */
 @RestController
 @RequestMapping("/api/workflow")
 public class SpringWorkflowMcpToolsController {
 
-    private final WorkflowConfigController editor;
     private final McpInspectionController inspection;
     private final boolean authEnabled;
 
-    public SpringWorkflowMcpToolsController(WorkflowConfigController editor,
-                                            McpInspectionController inspection,
+    public SpringWorkflowMcpToolsController(McpInspectionController inspection,
                                             @Value("${archflow.security.auth.enabled:false}") boolean authEnabled) {
-        this.editor = editor;
         this.inspection = inspection;
         this.authEnabled = authEnabled;
     }
@@ -57,8 +56,7 @@ public class SpringWorkflowMcpToolsController {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).body(recusa.get());
             }
         }
-        boolean listado = editor.listMcpServers().stream().map(McpServerDto::name).anyMatch(name::equals);
-        if (!listado) {
+        if (!inspection.listServerNames().contains(name)) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("error", "MCP server not registered: " + name, "status", 404));
         }

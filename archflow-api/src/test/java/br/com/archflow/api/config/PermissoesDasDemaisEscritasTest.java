@@ -44,8 +44,6 @@ import br.com.archflow.api.web.orchestration.SpringDynamicWorkflowController;
 import br.com.archflow.api.web.skills.SpringSkillsController;
 import br.com.archflow.api.web.triggers.SpringScheduledTriggerController;
 import br.com.archflow.api.web.workflow.SpringWorkflowMcpToolsController;
-import br.com.archflow.api.workflow.WorkflowConfigController;
-import br.com.archflow.api.workflow.dto.McpServerDto;
 import br.com.archflow.conversation.domain.Conversation;
 import br.com.archflow.conversation.form.FormRegistry;
 import br.com.archflow.conversation.service.ConversationService;
@@ -144,7 +142,6 @@ class PermissoesDasDemaisEscritasTest {
     private BrainSentryConfigController brainSentry;
     private LinktorHttpClient linktorInbox;
     private McpInspectionController mcpInspection;
-    private WorkflowConfigController editorConfig;
     private EscalationChannel escalation;
     private LLMConfigResolver llm;
     private ConversationService conversations;
@@ -199,7 +196,6 @@ class PermissoesDasDemaisEscritasTest {
         brainSentry = mock(BrainSentryConfigController.class);
         linktorInbox = mock(LinktorHttpClient.class);
         mcpInspection = mock(McpInspectionController.class);
-        editorConfig = mock(WorkflowConfigController.class);
         escalation = mock(EscalationChannel.class);
         llm = mock(LLMConfigResolver.class);
         conversations = mock(ConversationService.class);
@@ -242,7 +238,7 @@ class PermissoesDasDemaisEscritasTest {
                         new SpringLinktorInboxController(linktorInbox),
                         new SpringLinktorEscalationController(escalation),
                         new SpringMcpInspectionController(mcpInspection),
-                        new SpringWorkflowMcpToolsController(editorConfig, mcpInspection, authEnabled),
+                        new SpringWorkflowMcpToolsController(mcpInspection, authEnabled),
                         conversa, invoke, invokeEmFluxo, sonda)
                 .setControllerAdvice(new QualquerFalha())
                 .addFilters(new JwtAuthenticationFilter(jwtService, null, apiKeys, authEnabled, ""),
@@ -444,7 +440,7 @@ class PermissoesDasDemaisEscritasTest {
         @Test
         @DisplayName("RCHFLW-267: ferramentas pela rota do editor — VIEWER e EXECUTOR não sobem o processo")
         void ferramentasMcpDoEditorSemEdicao() throws Exception {
-            when(editorConfig.listMcpServers()).thenReturn(List.of(new McpServerDto("linktor", "stdio", "x", null, 0)));
+            when(mcpInspection.listServerNames()).thenReturn(List.of("linktor"));
             mvcAtual = mvc(true);
             for (String papel : List.of("VIEWER", "EXECUTOR")) {
                 assertNegado(como(papel, get("/api/workflow/mcp-servers/linktor/tools")), "workflow:update", papel);
@@ -455,7 +451,7 @@ class PermissoesDasDemaisEscritasTest {
         @Test
         @DisplayName("RCHFLW-267: DESIGNER e ADMIN leem as ferramentas pela rota do editor, sem a de administração")
         void ferramentasMcpDoEditor() throws Exception {
-            when(editorConfig.listMcpServers()).thenReturn(List.of(new McpServerDto("linktor", "stdio", "x", null, 0)));
+            when(mcpInspection.listServerNames()).thenReturn(List.of("linktor"));
             when(mcpInspection.introspect("linktor")).thenReturn(new McpServerIntrospectionDto("linktor", true,
                     List.of(new McpToolDto("send_message", "Envia uma mensagem", Map.of())), List.of(), List.of(),
                     null));
@@ -472,6 +468,25 @@ class PermissoesDasDemaisEscritasTest {
             MvcResult fora = como("DESIGNER", get("/api/workflow/mcp-servers/vendax/tools"));
             assertThat(fora.getResponse().getStatus()).isEqualTo(404);
             verify(mcpInspection, org.mockito.Mockito.never()).introspect("vendax");
+        }
+
+        /**
+         * A rota aceita os servidores da inspeção, não só o Linktor: um nó com {@code mcpServer: "vendax"} (de
+         * {@code archflow.mcp.servers}) recebia 404 e abria sem ferramentas, também para o ADMIN.
+         */
+        @Test
+        @DisplayName("RCHFLW-267: servidor de archflow.mcp.servers listado pela inspeção dá as ferramentas")
+        void ferramentasMcpDeServidorDoHost() throws Exception {
+            when(mcpInspection.listServerNames()).thenReturn(List.of("linktor", "vendax"));
+            when(mcpInspection.introspect("vendax")).thenReturn(new McpServerIntrospectionDto("vendax", true,
+                    List.of(new McpToolDto("buscar_pedido", "Busca", Map.of())), List.of(), List.of(), null));
+            mvcAtual = mvc(true);
+            for (String papel : List.of("DESIGNER", "ADMIN")) {
+                MvcResult res = como(papel, get("/api/workflow/mcp-servers/vendax/tools"));
+                assertThat(res.getResponse().getStatus()).as(papel).isEqualTo(200);
+                assertThat(json.readTree(res.getResponse().getContentAsString()).get(0).path("name").asText())
+                        .isEqualTo("buscar_pedido");
+            }
         }
 
         @Test

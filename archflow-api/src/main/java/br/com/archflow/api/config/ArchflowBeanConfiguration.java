@@ -784,26 +784,26 @@ public class ArchflowBeanConfiguration {
     @ConditionalOnMissingBean
     public WorkflowConfigControllerImpl workflowConfigControllerImpl(
             br.com.archflow.api.linktor.LinktorConfigController linktorConfigController,
+            br.com.archflow.api.mcp.McpInspectionController mcpInspectionController,
             org.springframework.beans.factory.ObjectProvider<GlobalConfigControllerImpl> globalConfig,
             br.com.archflow.langchain4j.provider.TenantModelPolicy tenantModelPolicy,
             @Value("${archflow.llm.provider:openai}") String platformProvider,
             @Value("${archflow.llm.model:gpt-4o-mini}") String platformModel) {
-        // Linktor appears in the MCP dropdown as soon as the admin
-        // enables it in /admin/linktor — no restart needed. We resolve
-        // the list lazily so each /workflow/mcp-servers call sees the
-        // latest config state.
-        WorkflowConfigControllerImpl controller = new WorkflowConfigControllerImpl(() -> {
-            var cfg = linktorConfigController.get();
-            if (!cfg.enabled() || cfg.mcpCommand() == null || cfg.mcpCommand().isBlank()) {
-                return java.util.List.of();
-            }
-            return java.util.List.of(new br.com.archflow.api.workflow.dto.McpServerDto(
-                    br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME,
-                    "stdio",
-                    cfg.mcpCommand(),
-                    cfg.apiBaseUrl(),
-                    0));
-        });
+        // Os servidores do seletor do editor são os da inspeção (McpInspectionController.listServerNames): o Linktor
+        // quando ligado em /admin/linktor para o tenant da requisição — sem restart — e os de archflow.mcp.servers.<ref>.
+        // Antes a lista era só o Linktor, e o nó "MCP tool" de um fluxo com mcpServer: "vendax" abria vazio, inclusive
+        // para o ADMIN, que via esses servidores pela rota de administração (RCHFLW-267). Lida a cada pedido. Dos
+        // servidores de archflow.mcp.servers vai só o nome: a rota é de quem está autenticado (VIEWER inclusive), e o
+        // endereço e o token ficam no servidor.
+        WorkflowConfigControllerImpl controller = new WorkflowConfigControllerImpl(() ->
+                mcpInspectionController.listServerNames().stream().map(nome -> {
+                    if (!br.com.archflow.api.linktor.impl.LinktorConfigControllerImpl.SERVER_NAME.equals(nome)) {
+                        return new br.com.archflow.api.workflow.dto.McpServerDto(nome, "http", null, null, 0);
+                    }
+                    var cfg = linktorConfigController.get();
+                    return new br.com.archflow.api.workflow.dto.McpServerDto(nome, "stdio", cfg.mcpCommand(),
+                            cfg.apiBaseUrl(), 0);
+                }).toList());
         // Seletor de modelos = catálogo ativo ∩ permitidos do tenant da requisição (RCHFLW-79). O
         // tenant é o do JWT/impersonação; "nenhum tenant" (__default__) não tem restrição — a mesma
         // regra da execução, que usa a mesma política.
