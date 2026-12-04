@@ -1,9 +1,10 @@
-import { useMemo, type ComponentProps } from 'react';
+import { useEffect, useMemo, useRef, type ComponentProps } from 'react';
 import {
     CopilotChatAssistantMessage,
     CopilotChatInput,
     CopilotModalHeader,
     CopilotSidebar,
+    useCopilotChatConfiguration,
     type CopilotChatInputProps,
     type CopilotChatLabels,
     type CopilotModalHeaderProps,
@@ -77,26 +78,31 @@ const TranslatedHeader = Object.assign(TranslatedHeaderView, {
 });
 
 /**
- * Por quanto tempo a lista de fluxos lida vale no envio de uma mensagem sem ser relida (RCHFLW-307). Um limite e não
- * um GET por mensagem: numa conversa seguida a lista do contexto já é a de segundos atrás, e um fluxo criado nesse
- * intervalo ainda é achado pelo runWorkflow, que relê a lista antes de recusar um nome que não conhece.
+ * Por quanto tempo a lista de fluxos lida vale para o contexto do Copilot sem ser relida (RCHFLW-307) — e o intervalo
+ * entre duas tentativas, para uma releitura que falha não virar um GET por mensagem. Um limite e não um GET por
+ * mensagem: numa conversa seguida a lista do contexto já é a de segundos atrás, e um fluxo criado nesse intervalo ainda
+ * é achado pelo runWorkflow, que relê a lista antes de recusar um nome que não conhece.
  */
 const WORKFLOWS_FRESH_MS = 15_000;
 
 /**
- * Relê a lista de fluxos se a leitura que está no contexto do Copilot não é recente (RCHFLW-307). Sem `force`: uma
- * leitura já em voo serve (é de agora), e duas mensagens seguidas esperam a mesma — não dois GETs, nem uma mensagem
- * passando a outra. De fundo (`background`): o chat está em toda página, e a releitura não pode ligar o carregando nem
- * mexer no erro da tela aberta. A falha não segura a mensagem: ela sai com a lista que já havia, que continua "loaded".
+ * Relê de fundo a lista de fluxos do contexto do Copilot, se ela não é recente (RCHFLW-307). Não espera nem segura
+ * nada: o envio da mensagem nunca depende dela (revisão do RCHFLW-307 — segurar o envio até o GET voltar prendia a
+ * mensagem com o GET parado, soltava duas de uma vez em dois runs do agente, apagava o rascunho seguinte e mandava a
+ * mensagem depois do logout ou da troca de tenant). Sem `force`: uma leitura já em voo serve, é de agora. De fundo
+ * (`background`): o chat está em toda página, e a releitura não pode ligar o carregando nem mexer no erro da tela
+ * aberta. Só com a lista carregada — sem ela a leitura seria comum, ligaria o carregando da tela e desligaria a caixa
+ * no meio da digitação. `lastAttempt` é de quem chama: a releitura que falhou não deixa a lista mais nova, e sem ele
+ * cada mensagem repetiria o GET.
  */
-async function refreshStaleWorkflows(): Promise<void> {
-    const { workflowsFetchedAt, fetchWorkflows } = useWorkflowStore.getState();
-    if (workflowsFetchedAt !== null && Date.now() - workflowsFetchedAt < WORKFLOWS_FRESH_MS) return;
-    try {
-        await fetchWorkflows({ background: true });
-    } catch {
-        /* a mensagem sai com a lista que já havia */
-    }
+function refreshStaleWorkflows(lastAttempt: { current: number }): void {
+    const { workflowsStatus, workflowsFetchedAt, fetchWorkflows } = useWorkflowStore.getState();
+    if (workflowsStatus !== 'loaded') return;
+    const now = Date.now();
+    if (workflowsFetchedAt !== null && now - workflowsFetchedAt < WORKFLOWS_FRESH_MS) return;
+    if (now - lastAttempt.current < WORKFLOWS_FRESH_MS) return;
+    lastAttempt.current = now;
+    fetchWorkflows({ background: true }).catch(() => { /* a lista que já havia continua no contexto */ });
 }
 
 /**
@@ -114,24 +120,28 @@ async function refreshStaleWorkflows(): Promise<void> {
  * durante uma execução chama onStop, e a execução — o copiloto montando um fluxo — era abortada; com ele, a mensagem
  * espera a execução terminar. Um onSubmitMessage que não envia não serve: depois dele a biblioteca esvazia a caixa.</p>
  *
- * <p>Com a lista carregada, o envio a relê antes, se ela não é recente (RCHFLW-307): ela só era relida quando uma tela
- * pedia (Fluxos, Início, Execuções, F5), e com o chat aberto um fluxo criado depois — em outra aba, por outra pessoa,
- * pela API — não estava no contexto. O modelo dizia que ele não existia, ou rodava outro de nome parecido.</p>
+ * <p>A lista do contexto é relida de fundo quando o chat abre e na primeira tecla de uma mensagem, se não é recente
+ * (RCHFLW-307): ela só era relida quando uma tela pedia (Fluxos, Início, Execuções, F5), e com o chat aberto um fluxo
+ * criado depois — em outra aba, por outra pessoa, pela API — não estava no contexto. O modelo dizia que ele não existia,
+ * ou rodava outro de nome parecido. Também com o agente rodando: a mensagem enfileirada sai quando o run termina, com
+ * a lista que houver. O envio nunca espera essa leitura — a caixa recebe o onSubmitMessage da biblioteca como veio —, e
+ * o que ela não alcançar o runWorkflow cobre, relendo a lista antes de recusar um nome que não conhece.</p>
  */
 function WorkflowsAwareInputView(props: CopilotChatInputProps) {
     const { t } = useTranslation();
     const status = useWorkflowStore((s) => s.workflowsStatus);
-    const { onSubmitMessage } = props;
-    const submitWithFreshList = useMemo(() => (onSubmitMessage
-        ? async (value: string) => {
-            await refreshStaleWorkflows();
-            return onSubmitMessage(value);
-        }
-        : undefined), [onSubmitMessage]);
-    if (props.isRunning) return <CopilotChatInput {...props} />;
-    // "failed"/"idle": a caixa como veio — o contexto diz "not loaded", e não há lista de que reler a idade.
-    if (status === 'loaded') return <CopilotChatInput {...props} onSubmitMessage={submitWithFreshList} />;
-    if (status !== 'loading') return <CopilotChatInput {...props} />;
+    const lastAttempt = useRef(0);
+    // A barra monta a caixa fechada (defaultOpen false) e só a esconde ao fechar: abrir é o isModalOpen, não montar.
+    const open = useCopilotChatConfiguration()?.isModalOpen ?? false;
+    useEffect(() => {
+        if (open) refreshStaleWorkflows(lastAttempt);
+    }, [open]);
+    // A primeira tecla de uma mensagem: a caixa sai de vazia. As teclas seguintes não pedem de novo.
+    const typing = (props.value ?? '') !== '';
+    useEffect(() => {
+        if (typing) refreshStaleWorkflows(lastAttempt);
+    }, [typing]);
+    if (props.isRunning || status !== 'loading') return <CopilotChatInput {...props} />;
     return (
         <CopilotChatInput
             {...props}
