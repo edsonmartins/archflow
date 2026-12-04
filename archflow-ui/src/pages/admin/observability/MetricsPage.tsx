@@ -21,6 +21,7 @@ import {
     type MetricsSnapshotDto,
 } from '../../../services/observability-api';
 import EmptyState from '../../../components/EmptyState';
+import { mensagemTraduzida } from '../../../lib/serverMessages';
 import { SectionCard } from '../../../components/SectionCard';
 import { StatCard } from '../../../components/admin/StatCard';
 import { VxTable, colunaApagada, type Registro, type VxColumn } from '../../../components/VTable';
@@ -63,7 +64,8 @@ export default function MetricsPage() {
                 setSeries(seriesList[0] ?? null);
             })
             .catch((e) => {
-                if (!cancelled) setError(e instanceof Error ? e.message : t('admin.observability.metrics.loadFailed'));
+                // A recusa do servidor ao ADMIN de um tenant cliente chegava em inglês (RCHFLW-291).
+                if (!cancelled) setError(mensagemTraduzida(e, t, t('admin.observability.metrics.loadFailed')));
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);

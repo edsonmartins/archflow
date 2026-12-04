@@ -16,6 +16,7 @@ import br.com.archflow.api.admin.observability.ObservabilityDtos.PersonaStatDto;
 import br.com.archflow.api.admin.observability.ObservabilityDtos.TraceDetailDto;
 import br.com.archflow.api.admin.observability.ObservabilityDtos.TraceSummaryDto;
 import br.com.archflow.api.audit.AuditTrail;
+import br.com.archflow.api.stream.SpringStreamController;
 import br.com.archflow.engine.api.FlowEngine;
 import br.com.archflow.engine.exceptions.FlowException;
 import br.com.archflow.engine.exceptions.FlowNotFoundException;
@@ -183,7 +184,9 @@ public class ObservabilityService {
         int activeStreams = 0;
         if (eventStreamRegistry != null) {
             try {
-                activeStreams = eventStreamRegistry.getStats().activeEmitters();
+                activeStreams = tenantId == null || tenantId.isBlank()
+                        ? eventStreamRegistry.getStats().activeEmitters()
+                        : streamsAtivosDoTenant(tenantId);
             } catch (Exception ignored) {
                 activeStreams = 0;
             }
@@ -217,6 +220,19 @@ public class ObservabilityService {
                 spark,
                 paused,
                 finished);
+    }
+
+    /**
+     * Os streams abertos de um tenant, do mesmo recorte dos números ao lado. O ADMIN de um tenant cliente via a
+     * contagem da instalação inteira — 4 para ele e para o admin da plataforma no mesmo instante (RCHFLW-291). O
+     * registro sabe o tenant pelo canal: {@code <tenant>:<sessão>} (o stream do próprio tenant) e
+     * {@code __admin__:<tenant>} (os eventos ao vivo da administração dele), os dois que o
+     * {@code SpringStreamController} abre.
+     */
+    private int streamsAtivosDoTenant(String tenantId) {
+        return eventStreamRegistry.getEmittersByTenant(tenantId).size()
+                + eventStreamRegistry.getEmitters(EventStreamRegistry.tenantChannel(
+                        SpringStreamController.ADMIN_CHANNEL_TENANT, tenantId)).size();
     }
 
     private static boolean isStatus(TraceSummaryDto trace, String status) {

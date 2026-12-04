@@ -84,6 +84,19 @@ describe('Visão geral — taxa de sucesso sem execuções terminadas', () => {
     })
 })
 
+describe('Métricas — recusa ao ADMIN de um tenant cliente (RCHFLW-291)', () => {
+    it('a recusa do servidor aparece no idioma da tela, não em inglês', async () => {
+        apiMock.getMetricsSnapshot.mockRejectedValue(
+            new Error('The metrics snapshot aggregates all tenants and requires the ADMIN role'))
+        apiMock.getMetricSeries.mockResolvedValue([])
+        const ui = await montar(h(MetricsPage))
+
+        await waitFor(() => ui.getByTestId('metrics-error'))
+        expect(ui.getByTestId('metrics-error').textContent).toContain('serverErrors.metricsPlatformOnly')
+        expect(container.textContent).not.toContain('aggregates all tenants')
+    })
+})
+
 describe('Métricas — recuperação depois de uma falha', () => {
     it('o alerta tem Tentar de novo, e a nova leitura tira o alerta', async () => {
         apiMock.getMetricsSnapshot.mockRejectedValueOnce(new Error('fora do ar'))

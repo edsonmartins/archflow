@@ -2945,6 +2945,7 @@
         "tenantIdReserved": "O ID {{id}} é reservado ao tenant padrão da plataforma. Escolha outro ID.",
         "tenantSuspended": "O tenant {{id}} está suspenso.",
         "adminOnly": "Só administradores podem fazer isso.",
+        "metricsPlatformOnly": "As métricas somam todos os tenants da instalação; só o administrador da plataforma pode vê-las.",
         "requiresPermission": "Seu papel não tem a permissão {{permission}} para esta ação.",
         "modelDisabled": "O modelo {{model}} foi desligado pelo administrador da plataforma (Configuração global). Escolha outro modelo no nó ou no padrão do fluxo.",
         "mcpCommandNotAllowed": "O comando MCP {{command}} não está na lista de comandos permitidos (allow-list). Permitidos: {{allowed}}. Para liberá-lo, acrescente-o à variável de ambiente ARCHFLOW_MCP_ALLOWED_COMMANDS do servidor (separada por vírgulas; * desliga a verificação) e reinicie.",

@@ -17,6 +17,10 @@ const REGRAS: { padrao: RegExp; chave: string; campos?: string[] }[] = [
       campos: ['id'] },
     { padrao: /^Tenant (.+) is suspended$/, chave: 'serverErrors.tenantSuspended', campos: ['id'] },
     { padrao: /^Administration endpoints require the ADMIN role$/, chave: 'serverErrors.adminOnly' },
+    // O snapshot de métricas soma todos os tenants e é só do admin da plataforma (TenantScope.requirePlatformWide); o
+    // ADMIN de um tenant cliente via a recusa em inglês na aba Métricas (RCHFLW-291).
+    { padrao: /^The metrics snapshot aggregates all tenants and requires the ADMIN role$/,
+      chave: 'serverErrors.metricsPlatformOnly' },
     // O 503 do login com o banco de usuários fora (JwtAuthenticationFilter).
     { padrao: /^Authentication is temporarily unavailable/, chave: 'serverErrors.authUnavailable' },
     { padrao: /^This action requires the permission (\S+), which the current roles/, chave:

@@ -67,7 +67,7 @@ describe('traduzirRecusa', () => {
     for (const k of ['tenantNotFound', 'defaultNotSuspendable', 'tenantIdRequired', 'tenantSuspended', 'adminOnly',
       'requiresPermission', 'authUnavailable', 'modelDisabled', 'mcpCommandNotAllowed', 'mcpEnvNotAllowed',
       'mcpCommandEmpty', 'sectorRequired', 'tenantIdReserved', 'linktorUrlRequired', 'linktorUrlTooLong',
-      'linktorUrlScheme', 'linktorUrlInvalid']) {
+      'linktorUrlScheme', 'linktorUrlInvalid', 'metricsPlatformOnly']) {
       expect((ptBR as any).serverErrors[k], k).toBeTruthy()
       expect((en as any).serverErrors[k], `en ${k}`).toBeTruthy()
     }

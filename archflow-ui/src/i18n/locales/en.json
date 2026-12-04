@@ -2945,6 +2945,7 @@
         "tenantIdReserved": "The ID {{id}} is reserved for the platform's default tenant. Choose another ID.",
         "tenantSuspended": "Tenant {{id}} is suspended.",
         "adminOnly": "Only administrators can do this.",
+        "metricsPlatformOnly": "Metrics add up every tenant in the installation; only the platform administrator can see them.",
         "requiresPermission": "Your role does not have the {{permission}} permission for this action.",
         "modelDisabled": "The model {{model}} was disabled by the platform administrator (global configuration). Choose another model in the node or in the flow default.",
         "mcpCommandNotAllowed": "The MCP command {{command}} is not on the allow-list. Permitted: {{allowed}}. To allow it, add it to the server's ARCHFLOW_MCP_ALLOWED_COMMANDS environment variable (comma-separated; * disables the check) and restart.",
