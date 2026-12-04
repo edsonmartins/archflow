@@ -340,12 +340,16 @@ export default function TraceDetailPage() {
                                             <Text size="sm" fw={depth === 0 ? 600 : 500} truncate="end" style={{ minWidth: 0 }}>
                                                 {span.name}
                                             </Text>
-                                            <Badge size="xs" variant="default" style={{ flexShrink: 0 }}>
-                                                {span.kind}
+                                            {/* O tipo e o status do span saíam crus ("INTERNAL", "ERROR") ao lado do selo
+                                                já traduzido do cabeçalho (RCHFLW-298). Tipo desconhecido segue como veio. */}
+                                            <Badge size="xs" variant="default" style={{ flexShrink: 0 }}
+                                                   data-testid={`span-kind-${span.spanId}`}>
+                                                {t(`admin.observability.traceDetail.spanKinds.${span.kind}`, { defaultValue: span.kind })}
                                             </Badge>
                                             {bad && (
-                                                <Badge size="xs" variant="light" color="red" style={{ flexShrink: 0 }}>
-                                                    {span.status}
+                                                <Badge size="xs" variant="light" color="red" style={{ flexShrink: 0 }}
+                                                       data-testid={`span-status-${span.spanId}`}>
+                                                    {statusLabel(span.status, t)}
                                                 </Badge>
                                             )}
                                         </Group>

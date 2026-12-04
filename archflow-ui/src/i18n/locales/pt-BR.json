@@ -1275,6 +1275,9 @@
                 "statusOk": "Concluída"
             },
             "traceDetail": {
+                "spanKinds": {
+                    "INTERNAL": "Interno"
+                },
                 "notFoundTitle": "Trace indisponível",
                 "depthHint_one": "{{count}} nível de profundidade",
                 "depthHint_other": "{{count}} níveis de profundidade",
