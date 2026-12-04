@@ -165,6 +165,26 @@ describe('releitura do runWorkflow com prazo (revisão do RCHFLW-307)', () => {
     expect(pathname).toBe('/workflows')
   })
 
+  it('lista "loading" com o GET da tela parado: junta-se a ele sem pedir outro, e recusa no prazo', async () => {
+    // O GET da montagem fica parado: a lista segue "loading".
+    const parado = adiado<unknown[]>()
+    workflowApiMock.list.mockReset()
+    workflowApiMock.list.mockReturnValueOnce(parado.promise)
+    await mount()
+    expect(useWorkflowStore.getState().workflowsStatus).toBe('loading')
+    const getsAntes = workflowApiMock.list.mock.calls.length
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+
+    const { estado, promessa } = chama({ workflowId: 'Atendimento' })
+    await act(async () => { await vi.advanceTimersByTimeAsync(RUN_LIST_REREAD_TIMEOUT_MS) })
+
+    expect(workflowApiMock.list.mock.calls.length).toBe(getsAntes)
+    esperaRecusaDeLeitura(estado.resultado, 'Atendimento')
+    post.mockResolvedValue({ executionId: 'exec-tardia', status: 'RUNNING' })
+    await act(async () => { parado.resolver([resumo('wf-a7e0d1c3', 'Atendimento')]); await promessa })
+    expect(post).not.toHaveBeenCalled()
+  })
+
   it('a releitura que volta dentro do prazo segue valendo: roda o fluxo que chegou', async () => {
     workflowApiMock.list.mockRejectedValue(new Error('HTTP 502'))
     await mount()
