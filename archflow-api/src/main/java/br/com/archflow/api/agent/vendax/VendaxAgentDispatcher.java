@@ -764,8 +764,9 @@ public class VendaxAgentDispatcher {
         if (qp.quote() == null || qp.quote().isBlank()) {
             // O agente rodou mas não chegou a cotar (pediu confirmação, não achou o SKU). Não é
             // erro: virar agent.error poluiria a conversa a cada mensagem sem intenção de pedido.
-            log.info("QP concluiu sem cotação (conv={}): {}",
-                    invoke.conversationId(), qp.finalText());
+            log.info("QP concluiu sem cotação (conv={}, trace={}, resposta com {} caracteres)",
+                    invoke.conversationId(), invoke.traceId(),
+                    qp.finalText() == null ? 0 : qp.finalText().length());
             // Sem result, o uso não teria onde ir — e é o caso mais comum do QP. Vai pelo relato
             // SEM_RESULT, que runAndReport manda ao receber null, depois de liberar a chave
             // (relatarSemResult).

@@ -183,7 +183,8 @@ class ExecucaoReservadaTest {
         beans.addBean("motor", FlowEngineFactory.create(repositorio, null, null, estado));
         var fabrica = new DefaultFlowStepFactory(new DefaultComponentCatalog(), null, null, null, null,
                 ToolInterceptorChain.builder()
-                .addInterceptor(new LoggingInterceptor()).build());
+                // Com a entrada ligada no log: a reservada não pode aparecer nem assim.
+                .addInterceptor(new LoggingInterceptor(true, true, true)).build());
         var runner = new AgentFlowRunner(new DefaultWorkflowDeserializer(fabrica),
                 beans.getBeanProvider(FlowEngine.class), repositorio, host,
                 FlowEngineFactory.createReservado(null, null, 4, 60_000L, 2, false));

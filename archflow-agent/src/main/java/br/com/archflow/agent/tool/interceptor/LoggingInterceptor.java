@@ -23,8 +23,12 @@ public class LoggingInterceptor implements ToolInterceptor {
     private final boolean logOutput;
     private final boolean logStackTrace;
 
+    /**
+     * Sem entrada nem saída: num nó de agente, a entrada é a mensagem de quem fala com ele. Ver as
+     * duas é escolha de quem investiga, com o outro construtor.
+     */
     public LoggingInterceptor() {
-        this(true, false, false);
+        this(false, false, false);
     }
 
     public LoggingInterceptor(boolean logInput, boolean logOutput, boolean logStackTrace) {

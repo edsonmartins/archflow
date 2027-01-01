@@ -155,7 +155,7 @@ As chamadas desses sistemas são **reservadas**:
 | Conexão que cai, `erro`, prazo | resultado pelo webhook | descartado |
 | Consumo depois do prazo | `/archflow/uso` no Core | só no uso medido pelo archflow |
 | Estado (`flow_states`), documento (`flows`), trace, eventos ao vivo | gravados | nada |
-| Entrada no log | sim, cortada | não |
+| Entrada no log | só com `archflow.tools.log-input=true` | nunca |
 | Mensagem de erro do provedor | no log e no `erro` | só o tipo da falha |
 | Passos aceitos | todos | só `mcp-agent` com `"tools": []` |
 

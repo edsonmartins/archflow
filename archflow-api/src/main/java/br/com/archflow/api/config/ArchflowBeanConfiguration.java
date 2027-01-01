@@ -915,9 +915,11 @@ public class ArchflowBeanConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public br.com.archflow.agent.tool.ToolInterceptorChain toolInterceptorChain() {
+    public br.com.archflow.agent.tool.ToolInterceptorChain toolInterceptorChain(
+            @Value("${archflow.tools.log-input:false}") boolean logInput) {
         return br.com.archflow.agent.tool.ToolInterceptorChain.builder()
-                .addInterceptor(new br.com.archflow.agent.tool.interceptor.LoggingInterceptor())
+                .addInterceptor(new br.com.archflow.agent.tool.interceptor.LoggingInterceptor(
+                        logInput, false, false))
                 .addInterceptor(new br.com.archflow.agent.tool.interceptor.MetricsInterceptor())
                 .build();
     }

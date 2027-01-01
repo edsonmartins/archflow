@@ -544,8 +544,8 @@ public class McpAgentRunner {
                 if (deveRepetirPorChamadaMalformada(session, ai.text(), response)) {
                     session.repetiuMalformada = true;
                     log.warn("Provedor devolveu chamada de tool malformada (finishReason={}); "
-                                    + "repetindo UMA vez. Texto recebido: \"{}\"",
-                            response.finishReason(), resumo(ai.text()));
+                                    + "repetindo UMA vez. Texto com {} caracteres",
+                            response.finishReason(), ai.text() == null ? 0 : ai.text().length());
                     session.messages.add(UserMessage.from(AVISO_CHAMADA_MALFORMADA));
                     continue;
                 }
@@ -632,21 +632,6 @@ public class McpAgentRunner {
      */
     private static final java.util.regex.Pattern PSEUDO_CHAMADA =
             java.util.regex.Pattern.compile("^\\s*call:\\w+\\s*\\{");
-
-    /**
-     * Texto do modelo cortado para caber num log.
-     *
-     * <p>Duplica o helper homônimo do {@code McpAgentComponent} de propósito:
-     * são camadas diferentes, e expor um do outro só para não repetir seis
-     * linhas acoplaria o runner ao componente que o hospeda.
-     */
-    private static String resumo(String texto) {
-        if (texto == null || texto.isBlank()) {
-            return "(nada)";
-        }
-        String limpo = texto.strip().replaceAll("\\s+", " ");
-        return limpo.length() <= 160 ? limpo : limpo.substring(0, 160) + "…";
-    }
 
     /** O que se diz ao modelo para ele reemitir a chamada. */
     private static final String AVISO_CHAMADA_MALFORMADA =

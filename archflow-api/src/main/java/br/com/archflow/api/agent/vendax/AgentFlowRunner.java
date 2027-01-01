@@ -424,7 +424,7 @@ public class AgentFlowRunner {
             Object lido = JSON.readValue(payload, Object.class);
             return lido instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
         } catch (Exception e) {
-            log.debug("payload do invoke ilegível — fica fora do contexto: {}", e.getMessage());
+            log.debug("payload do invoke ilegível — fica fora do contexto: {}", e.getClass().getSimpleName());
             return null;
         }
     }
