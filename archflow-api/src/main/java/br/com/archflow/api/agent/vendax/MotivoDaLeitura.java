@@ -72,8 +72,9 @@ final class MotivoDaLeitura {
             JsonNode bruto = sentimento.get(CAMPO);
             String valor = bruto.isTextual() ? daTabela(bruto.asText()) : null;
             if (valor == null) {
-                // O valor veio de uma janela escrita pelo cliente: no log vai curto e sem quebra.
-                log.warn("CS devolveu motivo fora do vocabulário, retirado: '{}'", resumo(bruto));
+                // O valor veio de uma janela escrita pelo cliente: no log vai só o tipo e o tamanho.
+                log.warn("CS devolveu motivo fora do vocabulário, retirado ({}, {} caracteres)",
+                        bruto.getNodeType(), bruto.asText().length());
                 sentimento.remove(CAMPO);
             } else {
                 sentimento.put(CAMPO, valor);
@@ -96,9 +97,4 @@ final class MotivoDaLeitura {
         return VOCABULARIO.contains(forma) ? forma : null;
     }
 
-    private static String resumo(JsonNode bruto) {
-        String texto = bruto.isTextual() ? bruto.asText() : bruto.toString();
-        String limpo = texto.replaceAll("\\s+", " ").strip();
-        return limpo.length() <= 60 ? limpo : limpo.substring(0, 60) + "…";
-    }
 }

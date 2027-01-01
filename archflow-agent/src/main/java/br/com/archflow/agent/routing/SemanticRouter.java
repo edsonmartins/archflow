@@ -71,7 +71,7 @@ public class SemanticRouter {
      * @return The routing result with matched route and confidence
      */
     public RoutingResult route(String query) {
-        log.debug("Routing query: {}", query);
+        log.debug("Routing query: {} caracteres", query == null ? 0 : query.length());
 
         return switch (strategy) {
             case SEMANTIC -> routeSemantic(query);

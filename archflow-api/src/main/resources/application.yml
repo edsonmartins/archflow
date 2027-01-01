@@ -120,6 +120,11 @@ archflow:
   invoke:
     systems: ${ARCHFLOW_INVOKE_SYSTEMS:}
 
+  # A entrada de cada nó no log (até 500 caracteres). Desligada: num agente, ela é a mensagem do
+  # cliente. Ligue só para investigar, e por pouco tempo.
+  tools:
+    log-input: ${ARCHFLOW_TOOLS_LOG_INPUT:false}
+
   # Preço por modelo, em CENTAVOS DE REAL por milhão de tokens, para o `uso` de cada result e relato
   # (o VendaX soma no teto mensal do tenant). A chave é o provider/modelo da configuração resolvida.
   # Modelo sem preço sai com tokens e costCents nulo — nulo não é "de graça", e fica fora do teto.
