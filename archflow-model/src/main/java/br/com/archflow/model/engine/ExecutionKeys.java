@@ -31,6 +31,18 @@ public final class ExecutionKeys {
     public static final String TRANSIENT_PREFIX = "__archflow.transient.";
 
     /**
+     * {@code Boolean} — a execução é <b>reservada</b>: o conteúdo dela (entrada, saída e mensagens de
+     * erro que os citem) não vai a log nem a registro. Quem roda uma execução assim é
+     * {@code AgentFlowRunner}; quem escreve log a partir do contexto pergunta a {@link #reservada}.
+     */
+    public static final String RESERVADA = TRANSIENT_PREFIX + "reservada";
+
+    /** O conteúdo desta execução não pode ser registrado? */
+    public static boolean reservada(ExecutionContext contexto) {
+        return contexto != null && contexto.get(RESERVADA).filter(Boolean.TRUE::equals).isPresent();
+    }
+
+    /**
      * As variáveis que podem ser persistidas: tudo menos as de {@link #TRANSIENT_PREFIX}.
      *
      * <p>Existe como função, e não como filtro repetido em cada chamador, porque há mais de

@@ -61,6 +61,28 @@ class InvocacaoEmFluxoControllerTest {
     }
 
     @Test
+    @DisplayName("chave própria de um sistema: entra com o nome dele, mesmo sem a invoke-key")
+    void chaveDeUmSistema() {
+        String doFleet = "chave-de-teste-do-fleet-".repeat(2);
+        var comSistema = new InvocacaoEmFluxoController(invocacao,
+                SistemasChamadores.doTexto("fleet=" + doFleet, ""));
+        when(invocacao.iniciar(any(), org.mockito.ArgumentMatchers.eq("fleet"))).thenReturn(
+                new InvocacaoEmFluxo.Admissao.Aceita(new SseEmitter(0L)));
+        when(invocacao.cancelar("k1", "fleet")).thenReturn(true);
+
+        assertThat(comSistema.invocar(invoke(fluxo()), "Bearer " + doFleet).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(comSistema.cancelar("k1", "Bearer " + doFleet).getStatusCode())
+                .isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(comSistema.invocar(invoke(fluxo()), "Bearer outra").getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        // Sem invoke-key, uma chave vazia não pode "conferir" com ela.
+        assertThat(comSistema.invocar(invoke(fluxo()), "Bearer ").getStatusCode())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+        verify(invocacao, never()).iniciar(any());
+    }
+
+    @Test
     @DisplayName("sem definição do tipo FLUXO: 400")
     void exigeFluxo() {
         comChave("segredo");

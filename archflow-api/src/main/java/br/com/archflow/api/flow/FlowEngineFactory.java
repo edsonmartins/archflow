@@ -5,6 +5,7 @@ import br.com.archflow.agent.execution.DefaultExecutionManager;
 import br.com.archflow.agent.execution.DefaultFlowExecutor;
 import br.com.archflow.agent.execution.DefaultParallelExecutor;
 import br.com.archflow.agent.metrics.MetricsCollector;
+import br.com.archflow.agent.persistence.InMemoryFlowRepository;
 import br.com.archflow.agent.streaming.EventStreamRegistry;
 import br.com.archflow.agent.streaming.RegistryFlowLifecycleListener;
 import br.com.archflow.agent.streaming.RunningFlowsRegistry;
@@ -71,6 +72,68 @@ public final class FlowEngineFactory {
                                     int maxConcurrentFlows, long flowTimeoutMs, int maxParallelSteps) {
         return create(flowRepository, streamRegistry, runningFlows, stateManager,
                 null, null, maxConcurrentFlows, flowTimeoutMs, maxParallelSteps);
+    }
+
+    /**
+     * O motor das execuções reservadas: o mesmo executor e a mesma validação, sem nada que grave.
+     *
+     * <p>Sem estado durável (e, portanto, sem retomada), sem registro de passos, sem trace, sem eventos
+     * ao vivo e sem os ouvintes do processo. A garantia vem da montagem: o que não está ligado aqui não
+     * tem como receber o conteúdo, e um ouvinte novo registrado no processo não entra sozinho.</p>
+     *
+     * @param consumo o ouvinte que conta tokens e custo, que não leva conteúdo; {@code null} para nenhum
+     */
+    public static FlowEngine createReservado(MetricsCollector metricsCollector, FlowLifecycleListener consumo,
+                                             int maxConcurrentFlows, long flowTimeoutMs, int maxParallelSteps,
+                                             boolean strictConditions) {
+        ExecutorService executorService = Executors.newVirtualThreadPerTaskExecutor();
+        MetricsCollector metrics = metricsCollector != null
+                ? metricsCollector
+                : new MetricsCollector(AgentConfig.builder().build());
+        CompositeFlowLifecycleListener lifecycle = new CompositeFlowLifecycleListener();
+        if (consumo != null) {
+            lifecycle.add(consumo);
+        }
+        DefaultFlowExecutor flowExecutor = new DefaultFlowExecutor(
+                Thread.currentThread().getContextClassLoader(), metrics, lifecycle,
+                DEFAULT_STEP_TIMEOUT_MS, null, strictConditions);
+        return new DefaultFlowEngine(
+                new DefaultExecutionManager(flowExecutor,
+                        new DefaultParallelExecutor(executorService, maxParallelSteps), executorService),
+                new InMemoryFlowRepository(),
+                new EstadoDescartado(),
+                new ExecutableNodesValidator(new DefaultFlowValidator()),
+                new FlowStateChatMemory(),
+                null,
+                maxConcurrentFlows,
+                flowTimeoutMs,
+                lifecycle,
+                null);
+    }
+
+    /** Não guarda nada: quem pergunta por uma execução reservada não a encontra. */
+    private static final class EstadoDescartado implements StateManager {
+
+        @Override
+        public void saveState(String flowId, br.com.archflow.model.flow.FlowState state) {
+            // de propósito
+        }
+
+        @Override
+        public br.com.archflow.model.flow.FlowState loadState(String flowId) {
+            return null;
+        }
+
+        @Override
+        public void updateState(String flowId, br.com.archflow.model.flow.StateUpdate update) {
+            // de propósito
+        }
+
+        @Override
+        public java.util.List<br.com.archflow.model.flow.FlowState> findByStatus(
+                br.com.archflow.model.flow.FlowStatus status) {
+            return java.util.List.of();
+        }
     }
 
     /**

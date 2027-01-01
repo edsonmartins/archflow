@@ -100,6 +100,8 @@ public class AgentFlowRunner {
     private final ObjectProvider<FlowEngine> flowEngine;
     private final FlowRepository flowRepository;
     private final McpAgentHost mcpAgentHost;
+    /** O motor das execuções reservadas, que nada grava; nulo = este runtime não as aceita. */
+    private final FlowEngine motorReservado;
 
     /**
      * O motor vem por {@link ObjectProvider} porque o grafo dele é
@@ -108,6 +110,14 @@ public class AgentFlowRunner {
      */
     public AgentFlowRunner(WorkflowDeserializer deserializer, ObjectProvider<FlowEngine> flowEngine,
                            FlowRepository flowRepository, McpAgentHost mcpAgentHost) {
+        this(deserializer, flowEngine, flowRepository, mcpAgentHost, null);
+    }
+
+    /** @param motorReservado ver {@code FlowEngineFactory.createReservado} */
+    public AgentFlowRunner(WorkflowDeserializer deserializer, ObjectProvider<FlowEngine> flowEngine,
+                           FlowRepository flowRepository, McpAgentHost mcpAgentHost,
+                           FlowEngine motorReservado) {
+        this.motorReservado = motorReservado;
         this.deserializer = deserializer;
         this.flowEngine = flowEngine;
         this.flowRepository = flowRepository;
@@ -150,6 +160,11 @@ public class AgentFlowRunner {
         // retomada durável ficava quebrada, o que ninguém percebe até precisar dela.
         String execucaoId = UUID.randomUUID().toString();
 
+        boolean reservada = saida != null && saida.reservada();
+        if (reservada) {
+            exigirQueCaibaNaReservada(fluxo);
+        }
+
         Map<String, Object> documento = new HashMap<>(fluxo);
         documento.put("id", execucaoId);
         if (saida != null && transmitirTexto) {
@@ -167,7 +182,9 @@ public class AgentFlowRunner {
         }
         // Registrar é o que permite retomar depois de uma suspensão por aprovação: sem isto, o
         // fluxo suspende de forma durável e não há como continuá-lo.
-        flowRepository.save(flow);
+        if (!reservada) {
+            flowRepository.save(flow);
+        }
 
         ExecutionContext contexto = new DefaultExecutionContext(
                 invoke.tenantId(), "vendax", execucaoId,
@@ -201,6 +218,9 @@ public class AgentFlowRunner {
         // decide política a conhecer nome de modelo de provedor.
         definirSeHouver(contexto, br.com.archflow.api.agent.mcp.McpAgentComponent.CTX_TIER,
                 invoke.tier());
+        if (reservada) {
+            contexto.set(br.com.archflow.model.engine.ExecutionKeys.RESERVADA, Boolean.TRUE);
+        }
         McpAgentHost.inject(contexto, mcpAgentHost);
         br.com.archflow.api.agent.mcp.ContadorDeUso.injetar(contexto, uso);
         br.com.archflow.api.agent.mcp.SaidaDeTexto.injetar(contexto, saida);
@@ -221,7 +241,7 @@ public class AgentFlowRunner {
 
         FlowResult resultado;
         java.util.concurrent.CompletableFuture<FlowResult> execucao = null;
-        FlowEngine motor = flowEngine.getObject();
+        FlowEngine motor = reservada ? motorReservado : flowEngine.getObject();
         long timeoutMs = timeoutDe(invoke);
         long limite = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
         try {
@@ -290,6 +310,38 @@ public class AgentFlowRunner {
         log.debug("Fluxo {} do agente {} concluiu com status {} (conv={})",
                 execucaoId, invoke.agent(), resultado.getStatus(), invoke.conversationId());
         return reduzir(produzido);
+    }
+
+    /**
+     * Uma execução reservada só aceita agentes <b>sem ferramenta</b>. Os outros nós escrevem por conta
+     * própria — a fila de aprovação, a orquestração, a base de conhecimento, o laço suspenso, um plugin —
+     * e a promessa de não gravar o conteúdo dependeria de cada um deles. Recusar antes do primeiro passo
+     * é o que a mantém verdadeira quando um nó novo aparecer.
+     */
+    private void exigirQueCaibaNaReservada(Map<String, Object> fluxo) {
+        if (motorReservado == null) {
+            throw new IllegalStateException("Execução reservada não configurada neste runtime");
+        }
+        boolean cabe = fluxo != null && fluxo.get("steps") instanceof List<?> passos && !passos.isEmpty()
+                && passos.stream().allMatch(AgentFlowRunner::agenteSemFerramenta);
+        if (!cabe) {
+            throw new FluxoInvalido("A chave deste sistema só executa passos mcp-agent com \"tools\": []", null);
+        }
+    }
+
+    private static boolean agenteSemFerramenta(Object item) {
+        if (!(item instanceof Map<?, ?> passo)) {
+            return false;
+        }
+        String agente = br.com.archflow.api.agent.mcp.McpAgentComponent.COMPONENT_ID;
+        // As duas grafias da configuração: nenhuma das presentes pode trazer ferramenta.
+        List<?> configuracoes = java.util.stream.Stream.of("config", "configuration")
+                .filter(passo::containsKey).map(passo::get).toList();
+        return agente.equals(passo.get("type"))
+                && (passo.get("componentId") == null || agente.equals(passo.get("componentId")))
+                && !configuracoes.isEmpty()
+                && configuracoes.stream().allMatch(c -> c instanceof Map<?, ?> config
+                        && config.get("tools") instanceof List<?> tools && tools.isEmpty());
     }
 
     /**

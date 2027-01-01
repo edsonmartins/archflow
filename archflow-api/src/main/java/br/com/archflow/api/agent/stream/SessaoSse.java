@@ -24,6 +24,7 @@ public final class SessaoSse implements SaidaDeTexto {
     private final SseEmitter emitter;
     private final CompletableFuture<Void> cancelamento = new CompletableFuture<>();
     private final boolean transmiteTexto;
+    private final boolean reservada;
     private final LongSupplier relogioNanos;
     private final StringBuilder texto = new StringBuilder();
     private long seq;
@@ -32,10 +33,21 @@ public final class SessaoSse implements SaidaDeTexto {
     private long ultimoEnvioNanos;
 
     public SessaoSse(SseEmitter emitter, boolean transmiteTexto) {
-        this(emitter, transmiteTexto, System::nanoTime);
+        this(emitter, transmiteTexto, false);
+    }
+
+    /** @param reservada ver {@link SaidaDeTexto#reservada()} */
+    public SessaoSse(SseEmitter emitter, boolean transmiteTexto, boolean reservada) {
+        this(emitter, transmiteTexto, reservada, System::nanoTime);
     }
 
     SessaoSse(SseEmitter emitter, boolean transmiteTexto, LongSupplier relogioNanos) {
+        this(emitter, transmiteTexto, false, relogioNanos);
+    }
+
+    private SessaoSse(SseEmitter emitter, boolean transmiteTexto, boolean reservada,
+                      LongSupplier relogioNanos) {
+        this.reservada = reservada;
         this.emitter = emitter;
         this.transmiteTexto = transmiteTexto;
         this.relogioNanos = relogioNanos;
@@ -58,6 +70,11 @@ public final class SessaoSse implements SaidaDeTexto {
     @Override
     public boolean transmite() {
         return transmiteTexto;
+    }
+
+    @Override
+    public boolean reservada() {
+        return reservada;
     }
 
     @Override

@@ -34,6 +34,15 @@ public interface SaidaDeTexto {
         return true;
     }
 
+    /**
+     * O conteúdo é só de quem está na conexão: nada vai por webhook, nada fica em estado durável e
+     * nada aparece em log. É o caso das chamadas de um sistema com chave própria
+     * ({@code SistemasChamadores}).
+     */
+    default boolean reservada() {
+        return false;
+    }
+
     /** Um pedaço do texto da resposta final. */
     void delta(String texto);
 
@@ -58,6 +67,11 @@ public interface SaidaDeTexto {
 
             @Override
             public void delta(String texto) {
+            }
+
+            @Override
+            public boolean reservada() {
+                return origem.reservada();
             }
 
             @Override

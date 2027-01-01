@@ -1,6 +1,7 @@
 package br.com.archflow.api.agent.stream;
 
 import br.com.archflow.api.agent.vendax.VendaxInvoke;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
@@ -15,17 +16,16 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Map;
 
 /**
  * A segunda forma de invocar um fluxo: a resposta volta em {@code text/event-stream}, na mesma
  * conexão, à medida que o modelo escreve — e fechar a conexão cancela.
  *
- * <p>A autenticação é a mesma do {@code POST /api/agents/invoke}: a chave de serviço
- * {@code archflow.vendax.invoke-key}, recusando tudo (503) enquanto ela não estiver configurada. A
- * rota liga e desliga por {@code archflow.agent.stream.enabled} (padrão: ligada).</p>
+ * <p>A autenticação é a do {@code POST /api/agents/invoke}, a chave {@code archflow.vendax.invoke-key},
+ * ou a chave própria de um sistema ({@link SistemasChamadores}) — que só vale aqui, porque a rota
+ * assíncrona responde por webhook e esses sistemas não têm um. Sem nenhuma configurada, recusa tudo
+ * (503). A rota liga e desliga por {@code archflow.agent.stream.enabled} (padrão: ligada).</p>
  *
  * <p>O contrato dos eventos está em {@code docs/streaming-invoke.md}.</p>
  */
@@ -36,21 +36,29 @@ import java.util.Map;
 public class InvocacaoEmFluxoController {
 
     private final InvocacaoEmFluxo invocacao;
+    private final SistemasChamadores sistemas;
 
     @Value("${archflow.vendax.invoke-key:}")
     private String chaveDeServico;
 
-    public InvocacaoEmFluxoController(InvocacaoEmFluxo invocacao) {
+    @Autowired
+    public InvocacaoEmFluxoController(InvocacaoEmFluxo invocacao, SistemasChamadores sistemas) {
         this.invocacao = invocacao;
+        this.sistemas = sistemas;
+    }
+
+    /** Sem sistemas com chave própria. */
+    public InvocacaoEmFluxoController(InvocacaoEmFluxo invocacao) {
+        this(invocacao, SistemasChamadores.NENHUM);
     }
 
     @PostMapping("/stream")
     public ResponseEntity<?> invocar(
             @RequestBody VendaxInvoke invoke,
             @RequestHeader(value = "Authorization", required = false) String authorization) {
-        ResponseEntity<?> recusa = autenticar(authorization);
-        if (recusa != null) {
-            return recusa;
+        Chamador chamador = autenticar(authorization);
+        if (chamador.recusa() != null) {
+            return chamador.recusa();
         }
         if (invoke == null || branco(invoke.tenantId()) || branco(invoke.agent())
                 || (branco(invoke.conversationId()) && branco(invoke.idempotencyKey()))) {
@@ -61,7 +69,8 @@ public class InvocacaoEmFluxoController {
             return json(HttpStatus.BAD_REQUEST, Map.of("error",
                     "a resposta em fluxo exige uma definição do tipo FLUXO"));
         }
-        InvocacaoEmFluxo.Admissao admissao = invocacao.iniciar(invoke);
+        InvocacaoEmFluxo.Admissao admissao = chamador.sistema() == null
+                ? invocacao.iniciar(invoke) : invocacao.iniciar(invoke, chamador.sistema());
         if (admissao instanceof InvocacaoEmFluxo.Admissao.Aceita aceita) {
             return ResponseEntity.ok()
                     .contentType(MediaType.TEXT_EVENT_STREAM)
@@ -88,11 +97,13 @@ public class InvocacaoEmFluxoController {
     public ResponseEntity<?> cancelar(
             @PathVariable String idempotencyKey,
             @RequestHeader(value = "Authorization", required = false) String authorization) {
-        ResponseEntity<?> recusa = autenticar(authorization);
-        if (recusa != null) {
-            return recusa;
+        Chamador chamador = autenticar(authorization);
+        if (chamador.recusa() != null) {
+            return chamador.recusa();
         }
-        return invocacao.cancelar(idempotencyKey)
+        boolean cancelada = chamador.sistema() == null ? invocacao.cancelar(idempotencyKey)
+                : invocacao.cancelar(idempotencyKey, chamador.sistema());
+        return cancelada
                 ? json(HttpStatus.ACCEPTED, Map.of("status", "cancelling"))
                 : json(HttpStatus.NOT_FOUND, Map.of("error", "nenhuma execução em andamento"
                         + " com esta chave nesta instância"));
@@ -119,15 +130,23 @@ public class InvocacaoEmFluxoController {
         return cancelar(caminho.substring(1, caminho.length() - sufixo.length()), authorization);
     }
 
-    private ResponseEntity<?> autenticar(String authorization) {
-        if (chaveDeServico == null || chaveDeServico.isBlank()) {
-            return json(HttpStatus.SERVICE_UNAVAILABLE,
-                    Map.of("error", "archflow.vendax.invoke-key não configurada"));
+    /** Quem chamou: {@code recusa} quando não entra; {@code sistema} nulo é o da {@code invoke-key}. */
+    private record Chamador(String sistema, ResponseEntity<?> recusa) {
+    }
+
+    private Chamador autenticar(String authorization) {
+        boolean semChaveComum = chaveDeServico == null || chaveDeServico.isBlank();
+        if (semChaveComum && sistemas.vazio()) {
+            return new Chamador(null, json(HttpStatus.SERVICE_UNAVAILABLE,
+                    Map.of("error", "archflow.vendax.invoke-key não configurada")));
         }
-        if (!confere(authorization)) {
-            return json(HttpStatus.UNAUTHORIZED, Map.of("error", "chave de serviço inválida"));
+        String apresentada = apresentada(authorization);
+        if (!semChaveComum && SistemasChamadores.iguais(apresentada, chaveDeServico)) {
+            return new Chamador(null, null);
         }
-        return null;
+        return sistemas.quem(apresentada).map(sistema -> new Chamador(sistema, null))
+                .orElseGet(() -> new Chamador(null, json(HttpStatus.UNAUTHORIZED,
+                        Map.of("error", "chave de serviço inválida"))));
     }
 
     private static ResponseEntity<Map<String, String>> json(HttpStatus status,
@@ -139,15 +158,12 @@ public class InvocacaoEmFluxoController {
         return valor == null || valor.isBlank();
     }
 
-    /** Em tempo constante: um equals comum vaza o prefixo correto pelo tempo de resposta. */
-    private boolean confere(String authorization) {
+    private static String apresentada(String authorization) {
         if (authorization == null) {
-            return false;
+            return "";
         }
-        String apresentada = authorization.regionMatches(true, 0, "Bearer ", 0, 7)
+        return authorization.regionMatches(true, 0, "Bearer ", 0, 7)
                 ? authorization.substring(7).trim()
                 : authorization.trim();
-        return MessageDigest.isEqual(apresentada.getBytes(StandardCharsets.UTF_8),
-                chaveDeServico.getBytes(StandardCharsets.UTF_8));
     }
 }

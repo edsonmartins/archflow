@@ -260,9 +260,16 @@ public class VendaxAgentDispatcher {
             return new ResultadoEmFluxo(comUso(r, uso), false);
         } catch (Exception e) {
             if (metrics != null) metrics.failed(startedAt, e);
-            log.error("Agente {} falhou em fluxo (conv={}): {}",
-                    invoke.agent(), invoke.conversationId(), e.getMessage(), e);
-            relatarOQueAindaRoda(invoke, uso, e);
+            if (saida.reservada()) {
+                // Sem mensagem nem pilha: podem citar a entrada. Sem relato de uso: ele vai ao Core.
+                log.error("Agente {} falhou em execução reservada (trace={}): {}",
+                        invoke.agent(), invoke.traceId(), e.getClass().getSimpleName());
+                uso.cortar();
+            } else {
+                log.error("Agente {} falhou em fluxo (conv={}): {}",
+                        invoke.agent(), invoke.conversationId(), e.getMessage(), e);
+                relatarOQueAindaRoda(invoke, uso, e);
+            }
             // Documento que não passa (não se lê, ou recusado na validação) falha igual na próxima
             // vez: `recuperavel: false`. Antes, toda exceção dizia ao chamador que valia repetir
             // (RCHFLW-190). O resto — passo que falhou, prazo, provedor — segue recuperável: pode ser
@@ -641,7 +648,9 @@ public class VendaxAgentDispatcher {
             // `e.execucao()` é a thread do fluxo; ela desiste do motor no teto do timeout_ms e
             // termina com a execução dele (ExecucaoEmCurso), e o relato espera as duas: vê o turno
             // que estava em voo mesmo que ele termine depois desse teto.
-            relatarDepoisDoPrazo(invoke, uso, ate, e.execucao());
+            if (saida == null || !saida.reservada()) {
+                relatarDepoisDoPrazo(invoke, uso, ate, e.execucao());
+            }
             VendaxResult erro = VendaxResult.error(invoke, "O fluxo de " + invoke.agent()
                     + " não respondeu até " + invoke.validoAte());
             return ate == null ? erro : erro.comUso(usoDe(ate));
