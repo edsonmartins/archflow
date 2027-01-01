@@ -22,6 +22,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   <li>{@code fim} escrito na conexão: não há webhook.</li>
  *   <li>Conexão encerrada antes do {@code fim} (queda, cancelamento, {@code erro}): o resultado
  *       vai pelo webhook, com a mesma chave.</li>
+ *   <li>Chamada de um sistema com chave própria: nunca há webhook. Sem o {@code fim}, o resultado
+ *       se perde e quem chamou repete — ver {@link SistemasChamadores}.</li>
  * </ul>
  *
  * <p>Nada aqui conhece um agente ou uma aplicação: o fluxo vem na definição, e o que o motor
@@ -94,8 +96,31 @@ public final class InvocacaoEmFluxo implements AutoCloseable {
         return execucoes.cancelar(chave);
     }
 
+    /** Idem, só entre as execuções daquele sistema; {@code null} é o chamador de {@code invoke-key}. */
+    public boolean cancelar(String chave, String sistema) {
+        return execucoes.cancelar(chaveDe(sistema, chave));
+    }
+
+    /**
+     * A chave de idempotência dentro do espaço de quem chamou: dois sistemas podem usar a mesma sem
+     * que um leia, cancele ou barre a execução do outro. O separador é um caractere de controle, que
+     * o nome do sistema não aceita.
+     */
+    private static String chaveDe(String sistema, String chave) {
+        return sistema == null || chave == null ? chave : sistema + '\u001f' + chave;
+    }
+
     public Admissao iniciar(VendaxInvoke invoke) {
-        String chave = VendaxResult.idempotencyKeyOf(invoke);
+        return iniciar(invoke, null);
+    }
+
+    /**
+     * @param sistema quem chamou, quando tem chave própria ({@link SistemasChamadores}); {@code null}
+     *                é o chamador de {@code archflow.vendax.invoke-key}, com o comportamento de sempre.
+     *                Com um sistema, a execução é reservada: sem webhook e sem conteúdo gravado
+     */
+    public Admissao iniciar(VendaxInvoke invoke, String sistema) {
+        String chave = chaveDe(sistema, VendaxResult.idempotencyKeyOf(invoke));
         // SÓ SE REAPROVEITA O QUE É DA MESMA MENSAGEM. Sem idempotencyKey nem sourceMessageId a chave é
         // derivada da sessão (traceId) ou da conversa, e a pergunta seguinte da mesma conversa — ou
         // outra conversa com o mesmo traceId — recebia o fim guardado da anterior, sem executar
@@ -122,7 +147,7 @@ public final class InvocacaoEmFluxo implements AutoCloseable {
 
         SseEmitter emitter = fabrica.get();
         boolean texto = !temSchema(invoke);
-        SessaoSse sessao = new SessaoSse(emitter, texto);
+        SessaoSse sessao = new SessaoSse(emitter, texto, sistema != null);
         // A thread nasce antes do registro (é ela que o cancelamento interrompe) e só conhece a
         // própria Execucao depois dele; o start() abaixo publica o valor para ela.
         var dono = new java.util.concurrent.atomic.AtomicReference<ExecucoesEmAndamento.Execucao>();
@@ -164,7 +189,7 @@ public final class InvocacaoEmFluxo implements AutoCloseable {
         VendaxResult resultado;
         boolean recuperavel = false;
         try {
-            sessao.inicio(chave, invoke.traceId());
+            sessao.inicio(VendaxResult.idempotencyKeyOf(invoke), invoke.traceId());
             var feito = dispatcher.executarEmFluxo(invoke, sessao, uso);
             resultado = feito.resultado();
             recuperavel = feito.recuperavel();
@@ -182,7 +207,12 @@ public final class InvocacaoEmFluxo implements AutoCloseable {
                 sessao.delta(resultado.richObject());
             }
         } catch (RuntimeException e) {
-            log.error("Execução em fluxo falhou (chave={}): {}", chave, e.getMessage(), e);
+            if (sessao.reservada()) {
+                log.error("Execução reservada falhou (trace={}): {}", invoke.traceId(),
+                        e.getClass().getSimpleName());
+            } else {
+                log.error("Execução em fluxo falhou (chave={}): {}", chave, e.getMessage(), e);
+            }
             resultado = dispatcher.comUsoDe(
                     VendaxResult.error(invoke, "falha interna na execução em fluxo"), uso);
             recuperavel = true;
@@ -213,6 +243,11 @@ public final class InvocacaoEmFluxo implements AutoCloseable {
             // `erro` encerra a conexão antes do fim; o resultado vai pelo webhook.
             sessao.erro(resultado.error(), recuperavel);
         } else if (sessao.fim(resultado)) {
+            return;
+        }
+        if (sessao.reservada()) {
+            log.info("Resultado reservado não entregue na conexão e descartado (trace={}, status={})",
+                    invoke.traceId(), resultado.status());
             return;
         }
         try {

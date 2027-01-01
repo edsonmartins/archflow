@@ -20,7 +20,8 @@ Uma chave **com barra** (`pedido/123`) é cancelada com as barras **sem codifica
 (Tomcat) recusa barra codificada no caminho com um `400` em HTML, antes da aplicação.
 
 Autenticação: a mesma do `invoke` assíncrono — `Authorization: Bearer <archflow.vendax.invoke-key>`.
-Sem a chave configurada a rota recusa tudo (`503`). A definição do corpo precisa ser do tipo `FLUXO`
+Um sistema pode ter **chave própria** nesta rota e no cancelamento (ver "Sistemas com chave própria").
+Sem nenhuma chave configurada a rota recusa tudo (`503`). A definição do corpo precisa ser do tipo `FLUXO`
 (`400` caso contrário).
 
 ## Eventos
@@ -126,6 +127,43 @@ Um fluxo que **suspende para aprovação** nesta rota também sai como `erro` + 
 consumo vai **só** no `uso` desse `ERROR` — não há relato `SUSPENSO` em `/archflow/uso` (esse relato é da
 rota assíncrona, onde a suspensão não manda result).
 
+Nas chamadas de um sistema com chave própria não há webhook: sem o `fim`, o resultado se perde, e quem
+chamou repete a mesma chave.
+
+## Sistemas com chave própria
+
+A `archflow.vendax.invoke-key` é do VendaX Core. Outro sistema que use a resposta em fluxo recebe a sua:
+
+```
+ARCHFLOW_INVOKE_SYSTEMS="fleet=<chave nova>|<chave antiga>;outro=<chave>"
+```
+
+- **Troca sem parada:** duas chaves do mesmo sistema convivem. Inclua a nova, troque no sistema, retire a
+  antiga. Cada mudança pede reinício do archflow; retirar a chave de um sistema não afeta os outros.
+- Nome em minúsculas, números e hífen; chave de 32 caracteres ou mais, sem `;` nem `|`. Entrada errada,
+  chave repetida entre sistemas ou igual à `invoke-key` é **ignorada**, com erro no log sem o valor dela: o
+  sistema recebe `401` e os outros seguem.
+- A chave vale em `/invoke/stream` e no `/cancel`. O `/invoke` assíncrono a recusa (`401`): ele responde
+  pelo webhook.
+- `idempotencyKey` e cancelamento são **por sistema**: a mesma chave em dois deles são duas execuções.
+- A chave diz qual sistema chamou, não quais tenants ele pode usar: o `tenantId` continua vindo do corpo.
+
+As chamadas desses sistemas são **reservadas**:
+
+| | Rota comum | Reservada |
+|---|---|---|
+| Conexão que cai, `erro`, prazo | resultado pelo webhook | descartado |
+| Consumo depois do prazo | `/archflow/uso` no Core | só no uso medido pelo archflow |
+| Estado (`flow_states`), documento (`flows`), trace, eventos ao vivo | gravados | nada |
+| Entrada no log | sim, cortada | não |
+| Mensagem de erro do provedor | no log e no `erro` | só o tipo da falha |
+| Passos aceitos | todos | só `mcp-agent` com `"tools": []` |
+
+Um fluxo com outro passo sai como `erro` com `recuperavel: false`, antes de chamar o modelo. Ferramenta,
+aprovação, orquestração e base de conhecimento gravam por conta própria, e a garantia dependeria de cada
+uma. O `fim` continua guardado **em memória** por `result-ttl`, para a repetição. O archflow não controla o
+que o provedor do modelo guarda: ver `archflow.llm.provider-preferences`.
+
 ## Idempotência
 
 - Mesma chave com execução **em andamento**: `409`.
@@ -155,6 +193,7 @@ dele: `429` com `Retry-After` (`archflow.agent.stream.retry-after-seconds`, padr
 
 | Propriedade | Padrão | |
 |---|---|---|
+| `archflow.invoke.systems` | vazio | sistemas com chave própria (`ARCHFLOW_INVOKE_SYSTEMS`) |
 | `archflow.agent.stream.enabled` | `true` | liga/desliga a rota (desligada: 404) |
 | `archflow.agent.stream.heartbeat` | `PT15S` | batimento sem evento |
 | `archflow.agent.stream.result-ttl` | `PT10M` | guarda do resultado de uma chave terminada |

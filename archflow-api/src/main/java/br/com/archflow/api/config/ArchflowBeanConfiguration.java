@@ -1836,9 +1836,17 @@ public class ArchflowBeanConfiguration {
             br.com.archflow.api.flow.WorkflowDeserializer workflowDeserializer,
             org.springframework.beans.factory.ObjectProvider<br.com.archflow.engine.api.FlowEngine> flowEngine,
             br.com.archflow.engine.persistence.FlowRepository flowRepository,
-            br.com.archflow.api.agent.mcp.McpAgentHost mcpAgentHost) {
+            br.com.archflow.api.agent.mcp.McpAgentHost mcpAgentHost,
+            br.com.archflow.agent.metrics.MetricsCollector metricsCollector,
+            br.com.archflow.api.usage.RegistroDeUso registroDeUso,
+            @Value("${archflow.flow.strict-conditions:false}") boolean strictConditions) {
+        // O motor reservado não é um bean: com dois FlowEngine no contexto, quem injeta o motor ficaria
+        // ambíguo, e pegar este por engano faria uma execução comum sumir sem registro.
         return new br.com.archflow.api.agent.vendax.AgentFlowRunner(
-                workflowDeserializer, flowEngine, flowRepository, mcpAgentHost);
+                workflowDeserializer, flowEngine, flowRepository, mcpAgentHost,
+                br.com.archflow.api.flow.FlowEngineFactory.createReservado(metricsCollector,
+                        new br.com.archflow.api.usage.RegistroDeUsoListener(registroDeUso),
+                        16, 3_600_000L, 8, strictConditions));
     }
 
     /**
@@ -1937,6 +1945,15 @@ public class ArchflowBeanConfiguration {
     }
 
     // ── Invocação com resposta em fluxo ─────────────────────────────
+
+    /** Os sistemas com chave própria na rota em fluxo (o Core segue com a invoke-key). */
+    @Bean
+    @ConditionalOnMissingBean
+    public br.com.archflow.api.agent.stream.SistemasChamadores sistemasChamadores(
+            @Value("${archflow.invoke.systems:}") String sistemas,
+            @Value("${archflow.vendax.invoke-key:}") String chaveComum) {
+        return br.com.archflow.api.agent.stream.SistemasChamadores.doTexto(sistemas, chaveComum);
+    }
 
     /** As execuções em andamento desta réplica: cancelamento por chave e 409 em andamento. */
     @Bean

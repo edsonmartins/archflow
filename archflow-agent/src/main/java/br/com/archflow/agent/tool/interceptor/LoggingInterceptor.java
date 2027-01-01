@@ -38,7 +38,7 @@ public class LoggingInterceptor implements ToolInterceptor {
         String executionId = context.getExecutionId();
         String toolName = context.getToolName();
 
-        if (logInput && context.getInput() != null) {
+        if (logInput && context.getInput() != null && !reservada(context)) {
             log.info("[{}] Iniciando execução da tool {} com input: {}",
                     executionId, toolName, sanitizeInput(context.getInput()));
         } else {
@@ -53,7 +53,7 @@ public class LoggingInterceptor implements ToolInterceptor {
         long duration = context.getDurationMillis();
 
         if (result.isSuccess()) {
-            if (logOutput && result.getData().isPresent()) {
+            if (logOutput && result.getData().isPresent() && !reservada(context)) {
                 log.info("[{}] Tool {} executada com sucesso em {}ms. Output: {}",
                         executionId, toolName, duration, sanitizeOutput(result.getData().get()));
             } else {
@@ -82,6 +82,11 @@ public class LoggingInterceptor implements ToolInterceptor {
                     executionId, toolName, context.getDurationMillis(),
                     error.getMessage());
         }
+    }
+
+    /** A execução pediu que o conteúdo dela não fosse a log. */
+    private static boolean reservada(ToolContext context) {
+        return br.com.archflow.model.engine.ExecutionKeys.reservada(context.getExecutionContext());
     }
 
     @Override

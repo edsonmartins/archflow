@@ -297,6 +297,14 @@ public class McpAgentComponent implements AIComponent, ComponentPlugin {
         try {
             result = host.runner().run(
                     tenantId, texto(config.get("systemPrompt")), mensagemDe(input), client, options);
+        } catch (RuntimeException e) {
+            // RESERVADA: a mensagem de um provedor pode citar a entrada, e daqui para cima ela vai a log,
+            // com a pilha, em mais de um lugar. Fica só o tipo da falha, sem a causa pendurada.
+            if (br.com.archflow.model.engine.ExecutionKeys.reservada(context)) {
+                throw new IllegalStateException(COMPONENT_ID + ": falha na execução reservada ("
+                        + raiz(e).getClass().getSimpleName() + ")");
+            }
+            throw e;
         } finally {
             // A thread é do pool do motor de fluxo e será reusada por outro passo, de outra
             // execução, possivelmente de outro tenant.
@@ -319,6 +327,14 @@ public class McpAgentComponent implements AIComponent, ComponentPlugin {
         }
 
         return saida(result, saidaDaTool);
+    }
+
+    private static Throwable raiz(Throwable erro) {
+        Throwable t = erro;
+        for (int i = 0; i < 20 && t.getCause() != null && t.getCause() != t; i++) {
+            t = t.getCause();
+        }
+        return t;
     }
 
     /**

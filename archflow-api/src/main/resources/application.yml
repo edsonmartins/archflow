@@ -113,6 +113,13 @@ archflow:
       # aperte (ex.: PT8S) só depois de medir a latência do modelo em uso.
       prazo-roteiro-cpa: ${ARCHFLOW_VENDAX_AGENT_PRAZO_ROTEIRO_CPA:}
 
+  # Sistemas que chamam POST /api/agents/invoke/stream com chave PRÓPRIA, separada da invoke-key:
+  #   ARCHFLOW_INVOKE_SYSTEMS="fleet=chaveNova|chaveAntiga;outro=chave"
+  # Cada chave com 32 caracteres ou mais. As chamadas deles são reservadas: o resultado só sai na
+  # conexão (sem webhook) e o conteúdo não é gravado. Ver docs/streaming-invoke.md.
+  invoke:
+    systems: ${ARCHFLOW_INVOKE_SYSTEMS:}
+
   # Preço por modelo, em CENTAVOS DE REAL por milhão de tokens, para o `uso` de cada result e relato
   # (o VendaX soma no teto mensal do tenant). A chave é o provider/modelo da configuração resolvida.
   # Modelo sem preço sai com tokens e costCents nulo — nulo não é "de graça", e fica fora do teto.
